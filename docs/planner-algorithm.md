@@ -18,6 +18,17 @@ Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'ta
 - Demo planı 14 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
 - Gecikme `{ jobId, days }` şeklinde verilir. `days`, 1 ile 14 arasında bir tam sayıdır. İş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 
+### Bilinen sınırlamalar
+
+Bu model hackathon kapsamı için bilinçli olarak basit tutuldu. Sonuçları yorumlarken şunları bilin:
+
+- **Kazı sayımı ortak hendek varsayar.** Aynı sokakta arada boş gün kalmadan art arda yapılan işler, farklı kurumların olsalar da tek kazı sayılır. Demo ilk planında beş kurumun altı işi 1 kazıdır.
+- **Tek günlük boşluk bile yeni kazıdır.** İki iş arasında 1 gün boşluk kalırsa sonraki iş yeni kazı ve yeniden asfalt sayılır (50.000 + 25.000 = 75.000 TL). Bir gecikme günü ise 10.000 TL'dir. Bu yüzden sonuçlar küçük boşluklara çok duyarlıdır.
+- **Gecikme yalnızca başlangıç kaymasıdır.** İşin süresinin uzaması modellenmez.
+- **Aynı anda tek aktif gecikme vardır.** Yeni gecikme bildirimi öncekinin yerine geçer (`POST /delay`).
+- **"Bugün" kavramı yoktur.** Yeniden planlama 0. günden yapılır; gecikme bildirildiğinde geçmişte kalmış işler kilitlenmez. Demo verisinde bu bir fark yaratmaz.
+- **Tek kış yasağı dönemi vardır.** Plan bir yıldan uzun sürerse sonraki kış modellenmez.
+
 ## Tahmini maliyet
 
 Tutarlar sentetiktir ve TL cinsindendir. Birim tutarlar `planner/src/cost-parameters.ts` dosyasında tanımlıdır.
