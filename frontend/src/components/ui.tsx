@@ -79,7 +79,7 @@ export function StatCard({
   );
 }
 
-type StreetPick = { value: string; options: { id: string; name: string }[]; onChange: (streetId: string) => void };
+export type StreetPick = { value: string; options: { id: string; name: string }[]; onChange: (streetId: string) => void };
 
 export function PageHeader({ crumb, title, street, children }: { crumb: string; title: string; street?: StreetPick; children?: ReactNode }) {
   return (
