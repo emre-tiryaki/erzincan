@@ -253,6 +253,14 @@ function optionsFor(
     });
   }
 
+  // Son karar günü: seçeneğin A'dan farklı başlayan ilk işinden bir gün öncesi (planın ilk gününden önce değil).
+  const aStart = new Map(candidates[0].plan.jobs.map((s) => [s.jobId, s.startDay]));
+  // A elendiğinde bir seçenek A ile aynı olabilir: o zaman alan gelmez.
+  const decideBy = (p: Plan) => {
+    const moved = p.jobs.filter((s) => aStart.get(s.jobId) !== s.startDay).map((s) => s.startDay);
+    return moved.length ? { decideBy: Math.max(0, Math.min(...moved) - 1) } : {};
+  };
+
   const options: Option[] = [];
   for (const c of candidates) {
     const violations = checkRules(c.jobs ?? jobs, c.plan);
@@ -286,6 +294,7 @@ function optionsFor(
       violations,
       winterBan: banned.length > 0,
       ...(c.savings && { savings: c.savings(p) }),
+      ...(c.id !== 'A' && decideBy(p)),
       rationale: [
         c.why(p),
         banned.length

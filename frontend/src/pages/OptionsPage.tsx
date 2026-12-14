@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { recommend, streetName, type Option, type OptionsData } from '../api.ts';
 import { Notice, usePlanData } from '../plan-data.tsx';
 import { tl } from '../format.ts';
-import { finishDate } from '../demo-date.ts';
+import { finishDate, dayDate } from '../demo-date.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
@@ -168,6 +168,9 @@ function OptionCard({ option: o, recommended, span, streetId }: { option: Option
           <span className="text-label-lg">Gerekçe: </span>
           {o.rationale}
         </p>
+        {o.decideBy !== undefined && (
+          <p className="text-body-sm text-warning-text">Son karar günü: {dayDate(startDate, o.decideBy)}</p>
+        )}
         {o.savings !== undefined && (
           <p className="text-body-sm text-success-text">Ayrı yapılsaydı +{tl(o.savings)} daha pahalı olurdu.</p>
         )}
