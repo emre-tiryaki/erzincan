@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { buildInitialPlan } from '../../planner/src/planner.ts';
-import { demoJobs } from '../../shared/demo-data.ts';
+import type { DemoStore } from './demo-store.ts';
 
 // Response schemas follow shared/types.ts.
 const jobSchema = {
@@ -42,8 +41,7 @@ export const planSchema = {
   },
 } as const;
 
-// shortcut: reads the demo data directly; switch to the in-memory store when #9 lands.
-export async function planRoutes(app: FastifyInstance) {
+export async function planRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
   app.get(
     '/plan',
     {
@@ -57,6 +55,6 @@ export async function planRoutes(app: FastifyInstance) {
         },
       },
     },
-    async () => ({ jobs: demoJobs, plan: buildInitialPlan(demoJobs) }),
+    async () => store.getPlan(),
   );
 }
