@@ -11,3 +11,23 @@ it('draws a later dated job as its own row in the plan Gantt', () => {
   expect(screen.getByText('İleri tarihli (ayrı kazı)')).toBeInTheDocument();
   expect(screen.queryByRole('list', { name: 'İleri tarihli işler' })).toBeNull();
 });
+
+const twoStreets = {
+  ...demoPlanFixture,
+  streets: [...demoPlanFixture.streets, { id: 'ikinci-sokak', name: 'Mavi Taş Sokağı', lines: [] }],
+  jobs: demoPlanFixture.jobs.map((j) => (j.id === 'icme-suyu' ? { ...j, streetId: 'ikinci-sokak' } : j)),
+};
+
+it('names the street of each Gantt row and the streets with work in the header', () => {
+  render(<PlanDataProvider value={twoStreets}><PlanPage /></PlanDataProvider>);
+  expect(screen.getByRole('row', { name: /İçme suyu hattı/ })).toHaveTextContent('Mavi Taş Sokağı');
+  expect(screen.getByRole('row', { name: /Doğalgaz arıza/ })).toHaveTextContent('Renkli Çakıl Sokağı');
+  expect(screen.getByText('2 sokak: Renkli Çakıl Sokağı, Mavi Taş Sokağı')).toBeInTheDocument();
+});
+
+it('names the only street with work even when the database has other streets', () => {
+  const data = { ...demoPlanFixture, streets: [...demoPlanFixture.streets, { id: 'bos-sokak', name: 'Boş Sokak', lines: [] }] };
+  render(<PlanDataProvider value={data}><PlanPage /></PlanDataProvider>);
+  expect(screen.getByRole('banner')).toHaveTextContent('Renkli Çakıl Sokağı');
+  expect(screen.getByRole('banner')).not.toHaveTextContent('Boş Sokak');
+});

@@ -93,6 +93,7 @@ export function replan(delay: Delay): Promise<ReplanResult> {
 
 export const agencyName = (j: Job, agencies: Agency[]) =>
   agencies.find((agency) => agency.id === j.agencyId)?.name ?? j.agencyId;
+export const streetName = (j: Job, streets: Street[]) => streets.find((s) => s.id === j.streetId)?.name ?? j.streetId;
 
 // The plan as it breaks when nothing is re-planned: keep the order and wait (option A).
 export const brokenPlan = (options: Option[]): Plan => (options.find((o) => o.id === 'A') ?? options[0]).plan;

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { recommend, type Option, type OptionsData } from '../api.ts';
+import { recommend, streetName, type Option, type OptionsData } from '../api.ts';
 import { Notice, usePlanData } from '../plan-data.tsx';
 import { tl } from '../format.ts';
 import { finishDate } from '../demo-date.ts';
@@ -10,14 +10,14 @@ import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
 type Props = { data?: OptionsData; error?: string; onReset: () => void; resetting: boolean; resetError?: string };
 
 export function OptionsPage({ data, error, onReset, resetting, resetError }: Props) {
-  const { jobs } = usePlanData();
+  const { jobs, streets } = usePlanData();
   const delay = data?.delay;
   const job = jobs.find((j) => j.id === delay?.jobId);
 
   return (
     <main className="flex min-h-screen flex-1 flex-col justify-between gap-6 overflow-x-hidden p-8">
       <div className="flex flex-col gap-6">
-        <PageHeader crumb={delay ? `${job?.type ?? delay.jobId} gecikmesi: ${delay.days} gün` : 'Gecikme yok'} title="Seçenekler">
+        <PageHeader crumb={delay ? `${job ? `${streetName(job, streets)} · ` : ''}${job?.type ?? delay.jobId} gecikmesi: ${delay.days} gün` : 'Gecikme yok'} title="Seçenekler">
           {delay && (
             <Button variant="secondary" onClick={onReset} disabled={resetting}>
               <Icon name="restart_alt" className="text-[18px]" />
