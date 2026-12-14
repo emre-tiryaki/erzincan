@@ -34,13 +34,16 @@ export interface Permit {
   work: Work;
 }
 
-// The registered work at a location: the one being dug now, else the next planned. Null if none.
+// The registered work at a location, on the nearest street with works within the buffer:
+// the one being dug now, else the next planned. Null if none.
 export function checkPermit(point: LatLng, data: ServerData, today = new Date()): Permit | null {
+  let best: { permit: Permit; distance: number } | null = null;
   for (const street of data.streets) {
-    if (distanceToStreet(point, street) > PERMIT_BUFFER_M) continue;
+    const distance = distanceToStreet(point, street);
+    if (distance > PERMIT_BUFFER_M || (best && distance >= best.distance)) continue;
     const { road, works } = streetWorks(street.id, data, today);
     const work = works.find((w) => w.status === 'active') ?? works.find((w) => w.status === 'planned');
-    if (work) return { road, work };
+    if (work) best = { permit: { road, work }, distance };
   }
-  return null;
+  return best?.permit ?? null;
 }
