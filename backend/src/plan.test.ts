@@ -27,6 +27,19 @@ describe('GET /plan', () => {
     });
   });
 
+  it('returns each line job with its depth in meters', async () => {
+    const app = buildApp({ logger: false });
+    const jobs = (await app.inject('/plan')).json().jobs as { id: string; depthMeters: number }[];
+    expect(Object.fromEntries(jobs.map((j) => [j.id, j.depthMeters]))).toEqual({
+      'dogalgaz-ariza': 0.8,
+      'icme-suyu': 1.5,
+      kanalizasyon: 2,
+      elektrik: 1,
+      fiber: 0.5,
+      asfalt: 0.1,
+    });
+  });
+
   it('puts the final asphalt last in the returned plan', async () => {
     const app = buildApp({ logger: false });
     const { jobs, plan } = (await app.inject({ method: 'GET', url: '/plan' })).json();

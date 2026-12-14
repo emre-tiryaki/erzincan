@@ -5,7 +5,9 @@ import { demoPlanFixture } from '../plan-fixture.ts';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { roads } from '../data/roads.ts';
-import { MapPanel } from './MapPage.tsx';
+import { MapPage, MapPanel } from './MapPage.tsx';
+
+vi.mock('@deck.gl/react', () => ({ default: () => <div data-testid="deck" /> }));
 
 const render = (ui: ReactNode) =>
   rtlRender(<PlanDataProvider value={demoPlanFixture}>{ui}</PlanDataProvider>);
@@ -55,5 +57,20 @@ describe('MapPanel', () => {
     panel({ assignments: [{ roadId: road.id, jobId: 'fiber', startDay: 3 }] });
     expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Fiber hat17 Kasım – 18 Kasım');
     expect(screen.getByRole('radio', { name: /Fiber hat/ })).toBeDisabled();
+  });
+});
+
+describe('MapPage', () => {
+  it('switches between the 2D street map and the 3D depth view', async () => {
+    render(<MapPage roadId={null} onSelect={() => {}} assignments={[{ roadId: roads[0].id, jobId: 'fiber', startDay: 0 }]} />);
+    const toggle = screen.getByRole('button', { name: '3B görünüm' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('deck')).toBeNull();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByTestId('deck')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Çakışma kontrolü' })).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.queryByTestId('deck')).toBeNull();
   });
 });

@@ -83,4 +83,27 @@ describe('file-backed demo database', () => {
       expect(saved).toMatchObject({ startDate: '2027-11-14', suggestedDelay: { ...demoDelay, days: 5 } });
     });
   });
+
+  it('upgrades a version 1 database by adding the demo depths', async () => {
+    await withApp(async (app) => {
+      expect((await app.inject('/plan')).statusCode).toBe(200);
+    });
+    const db = new DatabaseSync(path);
+    try {
+      db.exec('ALTER TABLE jobs DROP COLUMN depth_meters; PRAGMA user_version = 1;');
+    } finally {
+      db.close();
+    }
+    await withApp(async (app) => {
+      const saved = (await app.inject('/plan')).json();
+      expect(saved.jobs).toEqual(demoJobs);
+      expect(saved.futureJobs).toEqual(demoFutureJobs);
+    });
+    const reopened = new DatabaseSync(path);
+    try {
+      expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    } finally {
+      reopened.close();
+    }
+  });
 });

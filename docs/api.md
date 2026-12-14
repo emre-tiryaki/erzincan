@@ -64,18 +64,18 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
   "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı" }],
   "agencies": [{ "id": "su-kanalizasyon", "name": "Duru Pınar Su ve Kanalizasyon İdaresi" }],
   "futureJobs": [
-    { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
+    { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
   ],
   "startDate": "2026-11-14",
   "suggestedDelay": { "jobId": "icme-suyu", "days": 6 },
   "streetScenarios": [{ "roadId": "fevzi-pasa-caddesi", "startedDaysAgo": 4, "delayed": true }],
   "jobs": [
-    { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "durationDays": 1, "cost": 20000, "urgent": true },
-    { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "durationDays": 5, "cost": 300000, "urgent": false },
-    { "id": "kanalizasyon", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "Kanalizasyon hattı", "depth": "deep", "durationDays": 4, "cost": 250000, "urgent": false },
-    { "id": "elektrik", "streetId": "demo-sokak", "agencyId": "elektrik", "type": "Elektrik kablosu", "depth": "shallow", "durationDays": 3, "cost": 120000, "urgent": false },
-    { "id": "fiber", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false },
-    { "id": "asfalt", "streetId": "demo-sokak", "agencyId": "belediye", "type": "Nihai asfalt", "depth": "surface", "durationDays": 2, "cost": 150000, "urgent": false, "finalAsphalt": true }
+    { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "depthMeters": 0.8, "durationDays": 1, "cost": 20000, "urgent": true },
+    { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "depthMeters": 1.5, "durationDays": 5, "cost": 300000, "urgent": false },
+    { "id": "kanalizasyon", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "Kanalizasyon hattı", "depth": "deep", "depthMeters": 2, "durationDays": 4, "cost": 250000, "urgent": false },
+    { "id": "elektrik", "streetId": "demo-sokak", "agencyId": "elektrik", "type": "Elektrik kablosu", "depth": "shallow", "depthMeters": 1, "durationDays": 3, "cost": 120000, "urgent": false },
+    { "id": "fiber", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false },
+    { "id": "asfalt", "streetId": "demo-sokak", "agencyId": "belediye", "type": "Nihai asfalt", "depth": "surface", "depthMeters": 0.1, "durationDays": 2, "cost": 150000, "urgent": false, "finalAsphalt": true }
   ],
   "plan": {
     "jobs": [

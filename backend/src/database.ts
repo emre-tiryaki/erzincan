@@ -22,6 +22,7 @@ const schema = `
     agency_id TEXT NOT NULL REFERENCES agencies(id),
     type TEXT NOT NULL,
     depth TEXT NOT NULL CHECK (depth IN ('deep', 'shallow', 'surface')),
+    depth_meters REAL CHECK (depth_meters >= 0),
     duration_days INTEGER NOT NULL CHECK (duration_days > 0),
     cost REAL NOT NULL CHECK (cost >= 0),
     urgent INTEGER NOT NULL CHECK (urgent IN (0, 1)),
@@ -65,8 +66,8 @@ function seed(db: DatabaseSync) {
   const jobs = [...demoJobs, ...demoFutureJobs];
   const insertJob = db.prepare(`
     INSERT INTO jobs
-      (id, street_id, agency_id, type, depth, duration_days, cost, urgent, final_asphalt, planned_day, position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, planned_day, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const [position, job] of jobs.entries()) {
     insertJob.run(
@@ -75,6 +76,7 @@ function seed(db: DatabaseSync) {
       job.agencyId,
       job.type,
       job.depth,
+      job.depthMeters ?? null,
       job.durationDays,
       job.cost,
       Number(job.urgent),
@@ -101,6 +103,13 @@ function seed(db: DatabaseSync) {
   }
 }
 
+// Version 2 adds line depths in meters (#67); older files get the demo depths by job id.
+function addDepthMeters(db: DatabaseSync) {
+  db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
+  const update = db.prepare('UPDATE jobs SET depth_meters = ? WHERE id = ?');
+  for (const job of [...demoJobs, ...demoFutureJobs]) update.run(job.depthMeters ?? null, job.id);
+}
+
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -110,8 +119,11 @@ export function openDatabase(path: string): DatabaseSync {
     if (version === 0) {
       db.exec(schema);
       seed(db);
-      db.exec('PRAGMA user_version = 1');
-    } else if (version !== 1) {
+      db.exec('PRAGMA user_version = 2');
+    } else if (version === 1) {
+      addDepthMeters(db);
+      db.exec('PRAGMA user_version = 2');
+    } else if (version !== 2) {
       throw new Error(`Unsupported database schema version: ${version}`);
     }
     db.exec('COMMIT');
