@@ -16,7 +16,7 @@ A 3-person team works in this repo. Follow these rules exactly so everyone's wor
 
 ## Documentation
 
-- Keep all project documentation as Markdown (`.md`) files under `docs/`.
+- Keep all project documentation as Markdown (`.md`) files under `docs/`, except `README.md` and `CLAUDE.md`, which stay in the root.
 - One document per topic, e.g. `docs/backend-architecture.md`, `docs/database-architecture.md`. Use lowercase kebab-case file names.
 - Read the relevant `docs/` file before changing that area. When a change alters a documented design, update its document in the same branch.
 
