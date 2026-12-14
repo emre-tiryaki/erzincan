@@ -128,3 +128,7 @@ body {
 .leaflet-interactive {
   transition: stroke-width 120ms ease-out;
 }
+/* Mute the colourful OSM tiles so the street overlays carry the colour. */
+.leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.06) contrast(0.9);
+}
