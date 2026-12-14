@@ -8,6 +8,8 @@ import { go } from '../route.ts';
 import { usePlanData } from '../plan-data.tsx';
 import { roadById, roads, type Assignment } from '../data/roads.ts';
 import { Button, Icon, IconButton } from '../components/ui.tsx';
+import { ConflictCheck, conflictsFor } from '../components/ConflictCheck.tsx';
+import { DepthView } from '../components/DepthView.tsx';
 
 const bounds = latLngBounds(roads.flatMap((r) => r.lines.flat()));
 
@@ -38,11 +40,22 @@ export function MapPage({
   const [hover, setHover] = useState<string | null>(null);
   const [map, setMap] = useState<LeafletMap | null>(null);
   const planned = new Set(assignments.map((a) => a.roadId));
+  const [threeD, setThreeD] = useState(false);
+  const { jobs } = usePlanData();
+  const { of } = conflictsFor(jobs, assignments);
+  const depthItems = assignments.flatMap((a) => {
+    const road = roadById(a.roadId);
+    const job = jobs.find((j) => j.id === a.jobId);
+    return road && job ? [{ road, job, conflict: of(a).length > 0 }] : [];
+  });
 
   return (
     <div className="flex min-h-screen flex-1">
       <div className="flex flex-1 p-6">
         <div className="relative isolate flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
+          {threeD ? (
+            <DepthView items={depthItems} />
+          ) : (
           <MapContainer
             bounds={bounds}
             boundsOptions={{ padding: [32, 32] }}
@@ -78,17 +91,35 @@ export function MapPage({
               );
             })}
           </MapContainer>
+          )}
 
-          <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
-            <ZoomControls map={map} roadId={roadId} />
+          {!threeD && (
+            <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
+              <ZoomControls map={map} roadId={roadId} />
+            </div>
+          )}
+
+          <div className="absolute top-4 right-4 z-[1000]">
+            <ConflictCheck assignments={assignments} />
           </div>
 
           <div className="glass absolute top-4 left-4 z-[1000] flex items-center gap-4 rounded-lg border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <h1 className="text-title-md">Harita</h1>
             <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
             <span className="text-body-sm text-on-surface-variant tabular-nums">{planned.size} planlı sokak</span>
+            <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
+            <button
+              type="button"
+              aria-pressed={threeD}
+              onClick={() => setThreeD((v) => !v)}
+              className={`flex min-h-[32px] items-center gap-1 rounded px-2 text-label-lg ${threeD ? 'bg-primary text-white' : 'border border-outline-variant'}`}
+            >
+              <Icon name="view_in_ar" className="text-[18px]" />
+              3B görünüm
+            </button>
           </div>
 
+          {!threeD && (
           <div className="glass absolute bottom-8 left-4 z-[1000] flex items-center gap-4 rounded border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <span className="flex items-center gap-1 text-label-sm">
               <span className="inline-block h-1.5 w-3 rounded-full bg-accent" aria-hidden="true" />
@@ -99,6 +130,7 @@ export function MapPage({
               Planlı çalışma
             </span>
           </div>
+          )}
         </div>
       </div>
     </div>
