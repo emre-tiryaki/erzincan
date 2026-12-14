@@ -6,7 +6,7 @@ export function useBackendFetch() {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const res = await app.inject({
       method: (init?.method ?? 'GET') as 'GET',
-      url: new URL(String(input)).pathname,
+      url: ((u) => u.pathname + u.search)(new URL(String(input))),
       headers: init?.headers as Record<string, string> | undefined,
       payload: init?.body as string | undefined,
     });

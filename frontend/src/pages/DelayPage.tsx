@@ -2,6 +2,7 @@ import { MAX_DELAY_DAYS } from '../../../shared/types.ts';
 import { agencyName, type Delay, type DelayImpact as DelayImpactData } from '../api.ts';
 import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
 import { go } from '../route.ts';
+import { Breakpoints } from '../components/Breakpoints.tsx';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, IconButton, PageHeader, StatCard } from '../components/ui.tsx';
 
@@ -144,6 +145,8 @@ export function DelayPanel({ replanned, ...props }: PanelProps) {
                   />
                 </div>
               </div>
+
+              <Breakpoints jobId={delay.jobId} />
             </div>
 
           </div>

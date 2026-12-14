@@ -1,9 +1,9 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
 import { demoAgencies, demoDelay } from '../../shared/demo-data.ts';
-import type { Delay, Job, Option, Plan, ScheduledJob } from '../../shared/types.ts';
+import type { Breakpoint, Delay, Job, Option, Plan, ScheduledJob } from '../../shared/types.ts';
 
-export type { Delay, Job, Option, Plan };
+export type { Breakpoint, Delay, Job, Option, Plan };
 
 export interface PlanData {
   jobs: Job[];
@@ -51,6 +51,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const fetchPlan = () => request<PlanData>('/plan');
 
 export const fetchOptions = () => request<OptionsData>('/options');
+
+export interface BreakpointsData {
+  jobId: string;
+  maxDays: number;
+  bands: Breakpoint[];
+}
+
+export const fetchBreakpoints = (jobId: string) =>
+  request<BreakpointsData>(`/breakpoints?jobId=${encodeURIComponent(jobId)}`);
 
 // Apply edits and resets in UI order, even when the previous request is still pending.
 let pendingWrite: Promise<unknown> = Promise.resolve();
