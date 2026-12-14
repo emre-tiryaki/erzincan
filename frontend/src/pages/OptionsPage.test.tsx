@@ -35,6 +35,44 @@ it('does not explain when several options are left', () => {
   expect(screen.queryByRole('list', { name: 'Neden tek seçenek?' })).toBeNull();
 });
 
+it('lists the four checked rules on a compliant option card', () => {
+  render(
+    <PlanDataProvider value={demoPlanFixture}>
+      <OptionsPage data={{ delay: demoDelay, ...explainOptions(demoJobs, demoDelay) }} onReset={() => {}} resetting={false} />
+    </PlanDataProvider>,
+  );
+
+  const card = within(screen.getByRole('article', { name: 'Seçenek A' }));
+  expect(card.getByText('Kurallara uygun')).toBeVisible();
+  expect(
+    card.getByText('Acil arıza ertelenmez · Derin hat önce · Nihai asfalt en son · Bağlı iş, öncekinden sonra'),
+  ).toBeVisible();
+});
+
+it('shows every violation message under the warning on the affected card', () => {
+  const { options, excluded } = explainOptions(demoJobs, demoDelay);
+  const option = options.find((candidate) => candidate.id === 'A')!;
+  const violations = [
+    { rule: 'deep-first', jobId: 'fiber', message: 'Sığ hat, derin hattan önce yapılıyor.' },
+    { rule: 'dependency', jobId: 'fiber', message: 'Bağlı iş tamamlanmadan başlıyor.' },
+  ] as const;
+  render(
+    <PlanDataProvider value={demoPlanFixture}>
+      <OptionsPage
+        data={{ delay: demoDelay, options: [{ ...option, violations: [...violations] }], excluded }}
+        onReset={() => {}}
+        resetting={false}
+      />
+    </PlanDataProvider>,
+  );
+
+  const card = within(screen.getByRole('article', { name: 'Seçenek A' }));
+  const alert = within(card.getByRole('alert'));
+  expect(alert.getByText('Teknik uygunluk doğrulanmadı')).toBeVisible();
+  expect(alert.getAllByRole('listitem').map((item) => item.textContent)).toEqual(violations.map(({ message }) => message));
+  expect(card.queryByText('Kurallara uygun')).toBeNull();
+});
+
 it('shows on the D card what doing the future job separately would cost', () => {
   render(
     <PlanDataProvider value={demoPlanFixture}>

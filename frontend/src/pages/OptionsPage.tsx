@@ -152,14 +152,26 @@ function OptionCard({ option: o, recommended, span }: { option: Option; recommen
       </div>
 
       {o.violations.length > 0 ? (
-        <div role="alert" className="flex items-center gap-2 rounded border border-outline-variant bg-warning-tint px-4 py-2">
+        <div role="alert" className="flex items-start gap-2 rounded border border-outline-variant bg-warning-tint px-4 py-2">
           <Icon name="warning" className="shrink-0 text-[18px] text-warning" />
-          <span className="text-label-lg text-warning-text">Teknik uygunluk doğrulanmadı</span>
+          <div className="flex min-w-0 flex-col gap-1 text-warning-text">
+            <span className="text-label-lg">Teknik uygunluk doğrulanmadı</span>
+            <ul className="list-disc pl-4 text-body-sm">
+              {o.violations.map((violation, index) => (
+                <li key={index}>{violation.message}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between border-t border-outline-variant pt-4">
-          <span className={`text-body-sm ${recommended ? 'text-accent-text' : 'text-on-surface-variant'}`}>Kurallara uygun</span>
-          <Icon name="check_circle" fill className={`text-[20px] ${recommended ? 'text-accent' : 'text-success'}`} />
+        <div className="flex items-start justify-between gap-2 border-t border-outline-variant pt-4">
+          <div className="flex min-w-0 flex-col gap-1 text-body-sm">
+            <span className={recommended ? 'text-accent-text' : 'text-on-surface-variant'}>Kurallara uygun</span>
+            <p className="text-on-surface-variant">
+              Acil arıza ertelenmez · Derin hat önce · Nihai asfalt en son · Bağlı iş, öncekinden sonra
+            </p>
+          </div>
+          <Icon name="check_circle" fill className={`shrink-0 text-[20px] ${recommended ? 'text-accent' : 'text-success'}`} />
         </div>
       )}
     </article>
