@@ -14,7 +14,7 @@ function serve(data: ServerData) {
   ) as jest.Mock;
 }
 
-beforeAll(() => jest.useFakeTimers({ now: new Date(2026, 10, 21), doNotFake: ['nextTick', 'setImmediate'] }));
+beforeAll(() => jest.useFakeTimers({ now: new Date(2026, 10, 16), doNotFake: ['nextTick', 'setImmediate'] }));
 afterAll(() => jest.useRealTimers());
 beforeEach(() => serve(delayed));
 

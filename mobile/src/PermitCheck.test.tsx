@@ -4,7 +4,7 @@ import { onTime } from './fixtures.ts';
 import { PermitCheck, PermitResult } from './PermitCheck.tsx';
 import { checkPermit } from './permits.ts';
 
-const today = new Date(2026, 10, 21);
+const today = new Date(2026, 10, 16);
 const onStreet = { coords: { latitude: 39.746, longitude: 39.501 } }; // on the test street, which has works
 
 jest.mock('expo-location', () => ({

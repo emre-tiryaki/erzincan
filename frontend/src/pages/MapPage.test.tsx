@@ -37,7 +37,7 @@ describe('MapPanel', () => {
     render(<MapPanel roadId="demo-sokak" />);
     expect(screen.getByRole('heading', { name: 'Renkli Çakıl Sokağı' })).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Kayıtlı işler' });
-    expect(list).toHaveTextContent('Doğalgaz arıza onarımı14 Kasım – 14 Kasım');
+    expect(list).toHaveTextContent('Doğalgaz arıza onarımı9 Kasım – 9 Kasım');
     expect(list).toHaveTextContent('Fiber hat genişletme');
   });
 
