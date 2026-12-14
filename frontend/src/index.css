@@ -85,6 +85,24 @@ body {
   font-variation-settings: 'FILL' 1;
 }
 
+/* Job icons on a planned street: a small glass pill centred on the street. */
+.map-badge {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  color: #ff9500;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.map-badge .icon {
+  font-size: 16px;
+}
+
 /* Instant press feedback on pointer-down. */
 .pressable {
   transition:
@@ -102,7 +120,8 @@ body {
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass {
+  .glass,
+  .map-badge {
     background: var(--color-surface) !important;
     backdrop-filter: none !important;
   }
