@@ -33,6 +33,7 @@ export interface Job {
   urgent: boolean;
   dependsOn?: string[];
   finalAsphalt?: boolean;
+  earliestDay?: number; // the job enters the initial plan but never starts before this day
   plannedDay?: number; // ileri tarihli iş: planın dışında, bu günde kendi kazısıyla yapılacak
 }
 
@@ -73,6 +74,7 @@ export interface Delay {
 export interface NewJob extends Pick<Job, 'streetId' | 'type' | 'depth' | 'depthMeters' | 'durationDays' | 'cost' | 'urgent'> {
   agencyName: string;
   finalAsphalt?: boolean;
+  earliestDay?: number;
   plannedDay?: number;
 }
 
