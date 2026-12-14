@@ -29,6 +29,13 @@ Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3
 
 Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturup demo kayıtlarını yükler. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
 
+Mobil uygulamayı (vatandaş görünümü) denemek için API çalışırken üçüncü bir terminalde başlatın ve QR kodu Expo Go ile okutun. Telefon ile bilgisayar aynı ağda olmalıdır.
+
+```sh
+npm ci --prefix mobile
+cd mobile && npx expo start
+```
+
 ## Docker ile çalıştırma
 
 Yalnızca Docker (Compose ile) gerekir. Depo kökünde çalıştırın.
@@ -43,7 +50,8 @@ Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağl
 
 1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.
 2. **Gecikme Bildir** ile içme suyu işinin altı günlük gecikmesini açın. Kanalizasyon ve elektrik işleriyle oluşan iki çakışmayı kontrol edin.
-3. **Yeniden Planla** ile A, B ve C seçeneklerini karşılaştırın. A ve C, kış kazı yasağı nedeniyle mart ayına sarkar. B saha doğrulaması gerektirir. C, kurallara uyan en düşük maliyetli seçenek olarak vurgulanır.
+   Sağ paneldeki **Kırılma noktaları** kaydırıcısıyla erken uyarıyı gösterin: içme suyu işi 0–4 gün gecikirse plan esner, 5 gün ve üstünde iş kış yasağı nedeniyle bahara kalır.
+3. **Yeniden Planla** ile A, B, C ve D seçeneklerini karşılaştırın. A ve C, kış kazı yasağı nedeniyle mart ayına sarkar. B saha doğrulaması gerektirir. C, kurallara uyan en düşük maliyetli seçenek olarak vurgulanır. D, 150. günde ayrıca kazılacak fiber genişletmeyi aynı hendeğe alır ve gerekçede kazı ile TL tasarrufunu yazar.
 4. **Sıfırla** ile ilk plana dönün. Aynı akışı sunucuyu yeniden başlatmadan tekrarlayın.
 
 Sistem yalnızca öneri verir. Karar ve izin AYKOME'ye aittir. Veriler ve maliyetler sentetiktir.
