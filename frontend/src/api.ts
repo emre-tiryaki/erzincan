@@ -8,6 +8,7 @@ export interface OptionsData {
   delay: Delay | null;
   options: Option[];
   excluded: ExcludedOption[]; // candidates the planner left out, with the reason
+  streetIds: string[]; // streets whose own plan the delay breaks; options are shown only for these
 }
 
 export interface DelayImpact {

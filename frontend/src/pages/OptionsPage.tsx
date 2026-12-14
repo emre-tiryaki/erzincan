@@ -27,10 +27,22 @@ export function OptionsPage({ data, error, onReset, resetting, resetError }: Pro
         </PageHeader>
         {resetError && <p role="alert">{resetError}</p>}
         {!data ? <Notice error={error} /> : delay ? (
-          <>
-            <Compare options={data.options} />
-            {data.options.length === 1 && <Excluded data={data} />}
-          </>
+          data.streetIds.length > 0 ? (
+            <>
+              {data.streetIds.map((id) => {
+                const name = streets.find((s) => s.id === id)?.name ?? id;
+                return (
+                  <section key={id} aria-label={name} className="flex flex-col gap-4">
+                    <h2 className="text-title-md">{name}</h2>
+                    <Compare options={data.options} streetId={id} />
+                  </section>
+                );
+              })}
+              {data.options.length === 1 && <Excluded data={data} />}
+            </>
+          ) : (
+            <NoConflict />
+          )
         ) : (
           <Empty />
         )}
@@ -49,6 +61,17 @@ function Empty() {
       <Icon name="schedule" className="text-[32px] text-on-surface-variant" />
       <p className="text-body-md text-on-surface-variant">Seçenekleri görmek için önce bir gecikme bildirin.</p>
       <Button onClick={() => go('gecikme')}>Gecikme Bildir</Button>
+    </Card>
+  );
+}
+
+function NoConflict() {
+  return (
+    <Card className="flex flex-col items-center gap-4 p-12 text-center">
+      <Icon name="check_circle" className="text-[32px] text-success" />
+      <p className="text-body-md text-on-surface-variant">
+        Gecikme hiçbir sokağın planında çakışma oluşturmuyor; yeniden planlama gerekmiyor.
+      </p>
     </Card>
   );
 }
@@ -72,7 +95,7 @@ function Excluded({ data }: { data: OptionsData }) {
   );
 }
 
-function Compare({ options }: { options: Option[] }) {
+function Compare({ options, streetId }: { options: Option[]; streetId: string }) {
   const best = recommend(options);
   const { plan: initial } = usePlanData();
   const span = Math.max(initial.finishDay, ...options.map((o) => o.finishDay));
@@ -89,14 +112,14 @@ function Compare({ options }: { options: Option[] }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: 'spring', bounce: 0, duration: 0.45, delay: i * 0.06 }}
         >
-          <OptionCard option={o} recommended={o.id === best} span={span} />
+          <OptionCard option={o} recommended={o.id === best} span={span} streetId={streetId} />
         </motion.div>
       ))}
     </section>
   );
 }
 
-function OptionCard({ option: o, recommended, span }: { option: Option; recommended: boolean; span: number }) {
+function OptionCard({ option: o, recommended, span, streetId }: { option: Option; recommended: boolean; span: number; streetId: string }) {
   const { startDate } = usePlanData();
   const metrics = [
     { label: 'Bitiş', value: finishDate(startDate, o.finishDay), cls: 'text-on-surface' },
@@ -129,7 +152,7 @@ function OptionCard({ option: o, recommended, span }: { option: Option; recommen
 
         <div className="flex flex-col gap-2 rounded border border-outline-variant bg-bg p-4 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
           <span className="text-label-sm text-on-surface-variant">Mini Zaman Çizelgesi</span>
-          <Gantt plan={o.plan} span={span} compact />
+          <Gantt plan={o.plan} span={span} compact streetId={streetId} />
         </div>
 
         <dl className="grid grid-cols-2 gap-4">

@@ -16,7 +16,7 @@ describe('GET /options', () => {
     const res = await app.inject({ method: 'GET', url: '/options' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ delay: null, options: [], excluded: [] });
+    expect(res.json()).toEqual({ delay: null, options: [], excluded: [], streetIds: [] });
   });
 
   it('returns the planner options for the active delay', async () => {
@@ -26,7 +26,17 @@ describe('GET /options', () => {
     expect(res.json()).toEqual({
       delay: demoDelay,
       ...explainOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs),
+      streetIds: ['demo-sokak'],
     });
+  });
+
+  it('lists no street when the delay breaks no street plan', async () => {
+    const app = buildApp({ logger: false }, ':memory:', demoData);
+    await app.inject({ method: 'POST', url: '/delay', payload: { jobId: 'asfalt', days: 3 } });
+    const res = await app.inject({ method: 'GET', url: '/options' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().streetIds).toEqual([]);
   });
 
   it('lists each candidate left out with its reason', async () => {
@@ -100,6 +110,7 @@ describe('GET /options', () => {
       delay: null,
       options: [],
       excluded: [],
+      streetIds: [],
     });
   });
 
