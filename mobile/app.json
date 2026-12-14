@@ -23,7 +23,11 @@
     },
     "plugins": [
       "expo-font",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-location",
+        { "locationWhenInUsePermission": "Kazının kayıtlı olup olmadığını kontrol etmek için konumunuz kullanılır." }
+      ]
     ]
   }
 }

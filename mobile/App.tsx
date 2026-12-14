@@ -8,6 +8,7 @@ import { neighborhood, streetWorks, type ServerData } from './src/neighborhood.t
 import { StreetList } from './src/StreetList.tsx';
 import { StreetDetail } from './src/StreetDetail.tsx';
 import { StreetMap } from './src/StreetMap.tsx';
+import { PermitCheck } from './src/PermitCheck.tsx';
 import { color } from './src/theme.ts';
 
 const SHEET = 0.4; // bottom sheet height as a share of the screen; the map fills the rest and sits behind it
@@ -74,7 +75,10 @@ function Screen() {
           ) : selected ? (
             <StreetDetail street={streetWorks(selected, data)} agencies={data.agencies} onBack={() => setSelected(null)} />
           ) : (
-            <StreetList streets={streets} onSelect={setSelected} />
+            <>
+              <PermitCheck data={data} />
+              <StreetList streets={streets} onSelect={setSelected} />
+            </>
           )}
           <Text style={styles.note}>Kazı kararı ve izinler AYKOME'dedir. Tüm veriler sentetiktir.</Text>
         </ScrollView>

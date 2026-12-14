@@ -10,6 +10,17 @@ Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar 
 - **Liste**: çalışması olan sokaklar, kazısı sürenler önce.
 - **Sokak detayı**: gecikme uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
 
+## "Bu kazı kayıtlı mı?" (vatandaş denetçi)
+
+Sokak listesinin üstündeki düğme, telefonun GPS konumunu (`expo-location`) ruhsatlı kazı alanlarıyla karşılaştırır (`mobile/src/permits.ts`):
+
+- Konum bir alanın içindeyse ve o sokakta süren ya da planlı iş varsa: "Kayıtlı: kurum, iş, bitiş tarihi".
+- Değilse: "Bu konumda kayıtlı kazı yok. Ruhsatsız olabilir. 153'e bildir." ve 153'ü arayan düğme.
+
+Kazı alanları sentetiktir: sokak senaryosu olan her sokak için sokağı ~20 m payla saran bir dikdörtgen poligon. Kontrol saf bir nokta-poligon fonksiyonudur (ışın atma). Uygulama yalnızca işaretler; karar AYKOME'dedir.
+
+Sahnede GPS'e güvenmemek için "Demo konumu" anahtarı açılınca konum Fevzi Paşa Caddesi üzerindeki sabit bir noktaya (`demoLocation`) sabitlenir.
+
 ## Web ile ortak kod
 
 `mobile/src/shared.ts` tek köprüdür. Web'in API istemcisini (`frontend/src/api.ts`), biçimlendirmesini (`frontend/src/format.ts`) ve sokak verisini (`frontend/src/data/roads.ts`) olduğu gibi yeniden dışa aktarır. Böylece iki istemci backend'le aynı biçimde konuşur.
