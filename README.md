@@ -29,9 +29,9 @@ Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3
 
 ## Demo provası
 
-1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Aralık 2026'da başlar.
+1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.
 2. **Gecikme Bildir** ile içme suyu işinin altı günlük gecikmesini açın. Kanalizasyon ve elektrik işleriyle oluşan iki çakışmayı kontrol edin.
-3. **Yeniden Planla** ile A, B ve C seçeneklerini karşılaştırın. B saha doğrulaması gerektirir. C, kurallara uyan en düşük maliyetli seçenek olarak vurgulanır.
+3. **Yeniden Planla** ile A, B ve C seçeneklerini karşılaştırın. A ve C, kış kazı yasağı nedeniyle mart ayına sarkar. B saha doğrulaması gerektirir. C, kurallara uyan en düşük maliyetli seçenek olarak vurgulanır.
 4. **Sıfırla** ile ilk plana dönün. Aynı akışı sunucuyu yeniden başlatmadan tekrarlayın.
 
 Sistem yalnızca öneri verir. Karar ve izin AYKOME'ye aittir. Veriler ve maliyetler sentetiktir.

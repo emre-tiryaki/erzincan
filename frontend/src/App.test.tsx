@@ -41,7 +41,8 @@ describe('App demo flow', () => {
     open('gecikme');
     await userEvent.click(await screen.findByRole('button', { name: 'Gecikmeyi azalt' }));
     expect(screen.getByRole('status', { name: 'Gecikme süresi' })).toHaveTextContent('5 gün');
-    await waitFor(() => expect(screen.getByRole('alert', { name: 'Plan çakışmaları' })).toHaveTextContent('Elektrik kablosu'));
+    await waitFor(() => expect(screen.getByRole('row', { name: 'İçme suyu hattı: gün 6–11' })).toBeInTheDocument());
+    expect(screen.getByRole('alert', { name: 'Plan çakışmaları' })).toHaveTextContent('Elektrik kablosu');
     expect((await fetchOptions()).delay).toEqual({ jobId: 'icme-suyu', days: 5 });
   });
 
@@ -52,7 +53,10 @@ describe('App demo flow', () => {
     const b = screen.getByRole('article', { name: 'Seçenek B' });
     const c = screen.getByRole('article', { name: 'Seçenek C' });
     expect(within(c).getByText('Önerilen')).toBeInTheDocument();
-    expect(within(c).getByText('1 Ocak 2027')).toBeInTheDocument();
+    expect(within(c).getByText('2 Mart 2027')).toBeInTheDocument();
+    expect(within(c).getByText('92 gün')).toBeInTheDocument();
+    expect(within(c).getByText('Kış kazı yasağından etkileniyor')).toBeInTheDocument();
+    expect(within(b).getByText('30 Kasım 2026')).toBeInTheDocument();
     expect(within(a).queryByText('Önerilen')).toBeNull();
     expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
     expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();

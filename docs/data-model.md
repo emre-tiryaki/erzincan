@@ -29,6 +29,8 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `Option` | `finishDay`, `excavationCount`, `cost` | Seçenek planının bitişi, kazı sayısı ve tahmini TL maliyeti. |
 | `Option` | `delayDays` | Seçenek planının ilk plandan kaç gün geç bittiği. Gecikme telafi edilirse sıfır olabilir. |
 | `Option` | `violations`, `rationale` | Kural ihlalleri ve kullanıcıya gösterilen gerekçe. |
+| `Option` | `winterBan` | Gecikme planı kış kazı yasağına taşıdı ve en az bir iş yasak sonrasına kaydı. |
+| `WinterBan` | `startDay`, `endDay` | Acil olmayan işlerin yapılamadığı kış yasağı aralığı (`endDay` hariç). Demo: `demoWinterBan`, 17–107. günler. |
 | `Violation` | `rule`, `jobId`, `message` | İhlal edilen kural, ilgili iş ve açıklama. |
 
 `Rule` değerleri `urgent-first` (acil iş önce), `deep-first` (derin hat önce), `asphalt-last` (nihai asfalt son) ve `dependency` (ön koşul işler önce) şeklindedir.

@@ -29,7 +29,8 @@ describe('api', () => {
 
   it('breaks the plan by keeping the order and waiting (option A)', async () => {
     const { options } = await replan(defaultDelay);
-    expect(brokenPlan(options).finishDay).toBe(23);
+    expect(brokenPlan(options).finishDay).toBe(114);
+    expect(options.find((option) => option.id === 'A')?.winterBan).toBe(true);
   });
 
   it('recommends the cheapest option without rule violations', async () => {

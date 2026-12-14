@@ -1,4 +1,4 @@
-import type { Agency, Delay, Job, Street } from './types.ts';
+import type { Agency, Delay, Job, Street, WinterBan } from './types.ts';
 
 export const demoStreets: Street[] = [
   { id: 'demo-sokak', name: 'Renkli Çakıl Sokağı' },
@@ -79,3 +79,7 @@ export const demoJobs: Job[] = [
 
 // Demo gecikmesi: su işi 6 gün gecikir.
 export const demoDelay: Delay = { jobId: 'icme-suyu', days: 6 };
+
+// Demo planı 14 Kasım 2026'da başlar. Kış yasağı 1 Aralık (17. gün) – 28 Şubat; 1 Mart 2027 (107. gün) serbest.
+export const demoStartDate = '2026-11-14';
+export const demoWinterBan: WinterBan = { startDay: 17, endDay: 107 };

@@ -124,7 +124,7 @@ Hatalar (durum değişmez):
 
 ## GET /options
 
-Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`) ve kullanıcıya gösterilecek gerekçeyi (`rationale`) taşır. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. Bu yüzden dizi iki veya üç elemanlı olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
+Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`) kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. Bu yüzden dizi iki veya üç elemanlı olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
 
 Gecikme yokken karşılaştırılacak bir şey yoktur:
 
@@ -150,20 +150,21 @@ curl localhost:3000/options
           { "jobId": "dogalgaz-ariza", "startDay": 0, "endDay": 1 },
           { "jobId": "icme-suyu", "startDay": 7, "endDay": 12 },
           { "jobId": "kanalizasyon", "startDay": 12, "endDay": 16 },
-          { "jobId": "elektrik", "startDay": 16, "endDay": 19 },
-          { "jobId": "fiber", "startDay": 19, "endDay": 21 },
-          { "jobId": "asfalt", "startDay": 21, "endDay": 23 }
+          { "jobId": "elektrik", "startDay": 107, "endDay": 110 },
+          { "jobId": "fiber", "startDay": 110, "endDay": 112 },
+          { "jobId": "asfalt", "startDay": 112, "endDay": 114 }
         ],
-        "finishDay": 23,
-        "excavationCount": 2,
-        "cost": 1085000
+        "finishDay": 114,
+        "excavationCount": 3,
+        "cost": 2070000
       },
-      "finishDay": 23,
-      "delayDays": 6,
-      "excavationCount": 2,
-      "cost": 1085000,
+      "finishDay": 114,
+      "delayDays": 97,
+      "excavationCount": 3,
+      "cost": 2070000,
       "violations": [],
-      "rationale": "İçme suyu hattı hazır olana kadar (7. gün) beklenir, iş sırası korunur. Kurallara uygundur. Geçici kapatma nedeniyle 1 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 23. gün (ilk plana göre +6 gün), 2 kazı, tahmini maliyet 1.085.000 TL."
+      "rationale": "İçme suyu hattı hazır olana kadar (7. gün) beklenir, iş sırası korunur. Kurallara uygundur. Elektrik kablosu, Fiber hat, Nihai asfalt kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 97 gün. Geçici kapatma nedeniyle 2 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 114. gün (ilk plana göre +97 gün), 3 kazı, tahmini maliyet 2.070.000 TL.",
+      "winterBan": true
     },
     {
       "id": "B",
@@ -192,7 +193,8 @@ curl localhost:3000/options
           "message": "Sığ hat (Elektrik kablosu), derin hattan (İçme suyu hattı) önce yapılıyor."
         }
       ],
-      "rationale": "Bekleme süresinde şu işler İçme suyu hattı işinden önce yapılır: Kanalizasyon hattı, Elektrik kablosu. Derin hat önce kuralına istisnadır: derin kazının yeni döşenen sığ hatlara zarar vermeyeceği sahada doğrulanmadan uygulanmamalıdır. Bitiş: 17. gün (ilk plana göre +0 gün), 1 kazı, tahmini maliyet 950.000 TL."
+      "rationale": "Bekleme süresinde şu işler İçme suyu hattı işinden önce yapılır: Kanalizasyon hattı, Elektrik kablosu. Derin hat önce kuralına istisnadır: derin kazının yeni döşenen sığ hatlara zarar vermeyeceği sahada doğrulanmadan uygulanmamalıdır. Bitiş: 17. gün (ilk plana göre +0 gün), 1 kazı, tahmini maliyet 950.000 TL.",
+      "winterBan": false
     },
     {
       "id": "C",
@@ -204,18 +206,19 @@ curl localhost:3000/options
           { "jobId": "icme-suyu", "startDay": 7, "endDay": 12 },
           { "jobId": "elektrik", "startDay": 12, "endDay": 15 },
           { "jobId": "fiber", "startDay": 15, "endDay": 17 },
-          { "jobId": "asfalt", "startDay": 17, "endDay": 19 }
+          { "jobId": "asfalt", "startDay": 107, "endDay": 109 }
         ],
-        "finishDay": 19,
-        "excavationCount": 2,
-        "cost": 1045000
+        "finishDay": 109,
+        "excavationCount": 3,
+        "cost": 2020000
       },
-      "finishDay": 19,
-      "delayDays": 2,
-      "excavationCount": 2,
-      "cost": 1045000,
+      "finishDay": 109,
+      "delayDays": 92,
+      "excavationCount": 3,
+      "cost": 2020000,
       "violations": [],
-      "rationale": "Bekleme süresi kurallara uyan işlerle doldurulur: Kanalizasyon hattı. Kurallara uygundur. Geçici kapatma nedeniyle 1 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 19. gün (ilk plana göre +2 gün), 2 kazı, tahmini maliyet 1.045.000 TL."
+      "rationale": "Bekleme süresi kurallara uyan işlerle doldurulur: Kanalizasyon hattı. Kurallara uygundur. Nihai asfalt kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 92 gün. Geçici kapatma nedeniyle 2 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 109. gün (ilk plana göre +92 gün), 3 kazı, tahmini maliyet 2.020.000 TL.",
+      "winterBan": true
     }
   ]
 }

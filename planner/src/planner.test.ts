@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
-import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { demoDelay, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 
@@ -101,4 +101,34 @@ test('farkli sokaklarin kazilari ve nihai asfaltlari ayri degerlendirilir', () =
   assert.equal(plan.excavationCount, 2);
   assert.equal(plan.cost, 1_150_000);
   assert.deepEqual(checkRules(jobs, plan), []);
+});
+
+test('kış yasağı: ilk plan yasaktan önce biter, değişmez', () => {
+  assert.deepEqual(buildInitialPlan(demoJobs, demoWinterBan), buildInitialPlan(demoJobs));
+});
+
+test('kış yasağı: yasağa düşen iş bahara kayar, gerçek gecikme ve gerekçe döner', () => {
+  const options = generateOptions(demoJobs, demoDelay, demoWinterBan);
+  const pushed = options.filter((o) => o.winterBan);
+  assert.ok(pushed.length > 0);
+  for (const o of pushed) {
+    assert.ok(o.delayDays >= 90, `${o.id}: ${o.delayDays}`);
+    assert.match(o.rationale, /kış yasağına girdi/);
+    for (const s of o.plan.jobs)
+      assert.ok(s.endDay <= demoWinterBan.startDay || s.startDay >= demoWinterBan.endDay, `${s.jobId} yasakta`);
+  }
+  for (const o of options.filter((o) => !o.winterBan)) assert.doesNotMatch(o.rationale, /kış yasağı/);
+});
+
+test('kış yasağı: acil iş kaymaz, nihai asfalt yine en son', () => {
+  const ban = { startDay: 0, endDay: 50 };
+  const plan = buildInitialPlan(demoJobs, ban);
+  assert.deepEqual(plan.jobs[0], { jobId: 'dogalgaz-ariza', startDay: 0, endDay: 1 });
+  assert.ok(plan.jobs.slice(1).every((s) => s.startDay >= 50));
+  for (const o of generateOptions(demoJobs, demoDelay, ban)) {
+    assert.equal(o.plan.jobs[0].jobId, 'dogalgaz-ariza');
+    assert.equal(o.plan.jobs[0].startDay, 0);
+    assert.equal(o.plan.jobs.at(-1)!.jobId, 'asfalt');
+    assert.deepEqual(checkRules(demoJobs, o.plan).filter((v) => v.rule !== 'deep-first'), []);
+  }
 });

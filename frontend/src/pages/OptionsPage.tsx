@@ -117,6 +117,7 @@ function OptionCard({ option: o, recommended, span }: { option: Option; recommen
           <span className="text-label-lg">Gerekçe: </span>
           {o.rationale}
         </p>
+        {o.winterBan && <Badge tone="warning">Kış kazı yasağından etkileniyor</Badge>}
       </div>
 
       {o.violations.length > 0 ? (
