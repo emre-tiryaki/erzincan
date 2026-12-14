@@ -79,12 +79,30 @@ export function StatCard({
   );
 }
 
-export function PageHeader({ crumb, title, children }: { crumb: string; title: string; children?: ReactNode }) {
+type StreetPick = { value: string; options: { id: string; name: string }[]; onChange: (streetId: string) => void };
+
+export function PageHeader({ crumb, title, street, children }: { crumb: string; title: string; street?: StreetPick; children?: ReactNode }) {
   return (
     <header className="flex items-center justify-between gap-4">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2 text-label-sm">
-          <span className="text-accent-text">Örnek Sokak</span>
+          {street ? (
+            <select
+              aria-label="Sokak"
+              value={street.value}
+              onChange={(e) => street.onChange(e.target.value)}
+              className="rounded bg-transparent text-accent-text"
+            >
+              <option value="">Tüm sokaklar</option>
+              {street.options.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-accent-text">Örnek Sokak</span>
+          )}
           <span className="text-outline" aria-hidden="true">
             /
           </span>

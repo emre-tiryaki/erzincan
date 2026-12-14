@@ -19,10 +19,11 @@ type Props = {
   marker?: { day: number; label: string };
   compact?: boolean;
   showFuture?: boolean; // draw later dated jobs missing from the plan at their plannedDay (plan page only)
+  streetId?: string; // only this street's rows; all streets when empty
 };
 
 // Gantt-style timeline. Rows follow the job list order so bars slide sideways when the plan changes.
-export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFuture = false }: Props) {
+export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFuture = false, streetId }: Props) {
   const { jobs, futureJobs, agencies, streets, startDate } = usePlanData();
   const step = compact ? 5 : 7;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
@@ -82,7 +83,7 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
           </div>
         </div>
 
-        {[...jobs, ...futureJobs].map((job) => {
+        {[...jobs, ...futureJobs].filter((job) => !streetId || job.streetId === streetId).map((job) => {
           const later = showFuture && job.plannedDay != null && !plan.jobs.some((x) => x.jobId === job.id);
           const s = later
             ? { startDay: job.plannedDay!, endDay: job.plannedDay! + job.durationDays }
