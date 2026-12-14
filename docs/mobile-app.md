@@ -12,12 +12,18 @@ Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar 
 
 ## Web ile ortak kod
 
-`mobile/src/shared.ts` tek köprüdür. Web'in veri katmanını (`frontend/src/api.ts`), biçimlendirmesini (`frontend/src/format.ts`) ve sokak verisini (`frontend/src/data/roads.ts`) olduğu gibi yeniden dışa aktarır. Böylece iki istemci aynı planı gösterir. API gelince yalnızca `frontend/src/api.ts` değişir.
+`mobile/src/shared.ts` tek köprüdür. Web'in API istemcisini (`frontend/src/api.ts`), biçimlendirmesini (`frontend/src/format.ts`) ve sokak verisini (`frontend/src/data/roads.ts`) olduğu gibi yeniden dışa aktarır. Böylece iki istemci backend'le aynı biçimde konuşur.
 
 Web bileşenleri DOM ve Tailwind kullandığı için React Native'de çalışmaz. Bu yüzden görsel bileşenler ayrıdır; renkler `mobile/src/theme.ts` içinde `frontend/src/index.css` token'larıyla aynıdır.
 
 Metro, depo dışındaki dosyaları `metro.config.js` içindeki `watchFolders` ile çözer.
 
+## Backend bağlantısı
+
+Uygulama açılışta `GET /plan` ve `GET /options` çağırır ([API](api.md)). Mobil hiçbir zaman gecikme göndermez; yalnızca sunucudaki aktif gecikmeyi okur. Web panelinden bildirilen gecikme, panel aşağı çekilerek yenilenince mobilde görünür.
+
+API adresi `mobile/src/api-base.ts` içinde belirlenir: `EXPO_PUBLIC_API_URL` verilmişse o, yoksa Expo dev sunucusunun çalıştığı bilgisayarın IP'si ve 3000 portu. Telefon ile bilgisayar aynı ağda olmalı ve backend çalışmalıdır (`cd backend && npm run dev`). Sunucuya ulaşılamazsa uygulama adresi gösterir ve "Tekrar dene" düğmesi sunar.
+
 ## Sentetik senaryo
 
-`mobile/src/neighborhood.ts` dört sokağa demo planını bugüne göre farklı başlangıçlarla yerleştirir. Fevzi Paşa Caddesi'nde içme suyu işi 6 gün gecikir (A seçeneği planı: sıra korunur, beklenir).
+`mobile/src/neighborhood.ts` dört sokağa API'den gelen planı bugüne göre farklı başlangıçlarla yerleştirir. Sunucuda aktif gecikme varsa Fevzi Paşa Caddesi onu gösterir (A seçeneği planı: sıra korunur, beklenir); yoksa orada da gecikme görünmez.
