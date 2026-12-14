@@ -1,4 +1,16 @@
-import type { Job } from '../../shared/types.ts';
+import type { Agency, Delay, Job, Street } from './types.ts';
+
+export const demoStreets: Street[] = [
+  { id: 'demo-sokak', name: 'Renkli ?ak?l Soka??' },
+];
+
+export const demoAgencies: Agency[] = [
+  { id: 'su-kanalizasyon', name: 'Duru P?nar Su ve Kanalizasyon ?daresi' },
+  { id: 'dogalgaz', name: 'Mavi K?v?lc?m Do?algaz' },
+  { id: 'elektrik', name: 'I??l Vadi Elektrik' },
+  { id: 'telekom', name: 'Bulut ?rg? Telekom' },
+  { id: 'belediye', name: '?ak?lkent Belediyesi' },
+];
 
 // Sentetik demo verisi: tek sokak, birkaç kurumun işleri ve nihai asfalt.
 export const demoJobs: Job[] = [
@@ -66,4 +78,4 @@ export const demoJobs: Job[] = [
 ];
 
 // Demo gecikmesi: su işi 6 gün gecikir.
-export const demoDelay = { jobId: 'icme-suyu', days: 6 };
+export const demoDelay: Delay = { jobId: 'icme-suyu', days: 6 };
