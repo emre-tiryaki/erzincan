@@ -130,7 +130,7 @@ Hatalar `POST /jobs` ile aynıdır: bilinmeyen sokak ve planlayıcının yerleş
 
 ## POST /demo
 
-Jüri demosu için: [demo işlerini](../shared/test-data.ts) (doğalgaz arıza, içme suyu, kanalizasyon, elektrik, fiber, nihai asfalt ve ileri tarihli fiber genişletme) gerçek bir sokağa, Fevzi Paşa Caddesi'ne yazar. Önerilen gecikmeyi su işi için 6 gün olarak ayarlar ve `GET /plan` ile aynı biçimde plan verisini `200` ile döndürür. Haritadaki "Demo verisini yükle" düğmesi bunu çağırır; düğme yalnızca veritabanında iş yokken görünür.
+Jüri demosu için: [demo işlerini](../shared/test-data.ts) (doğalgaz arıza, içme suyu, kanalizasyon, elektrik, fiber, nihai asfalt ve ileri tarihli fiber genişletme) gerçek bir sokağa, Fevzi Paşa Caddesi'ne yazar. Demo başlangıç tarihini (2026-11-14) ve kış kazı yasağını (17.–107. gün) yazar, önerilen gecikmeyi su işi için 6 gün olarak ayarlar ve `GET /plan` ile aynı biçimde plan verisini `200` ile döndürür. Haritadaki "Demo verisini yükle" düğmesi bunu çağırır; düğme yalnızca veritabanında iş yokken görünür.
 
 ```bash
 curl -X POST localhost:3000/demo
