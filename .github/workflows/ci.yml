@@ -35,3 +35,26 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  backend:
+    name: backend (typecheck + lint + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22.18+ is needed to run the TypeScript sources directly.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      # Includes the build smoke test and the end-to-end demo flow.
+      - run: npm test
