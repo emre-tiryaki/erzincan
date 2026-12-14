@@ -19,7 +19,7 @@ describe('api', () => {
 
   it('records the delay and returns the replanned options', async () => {
     const options = await replan(defaultDelay);
-    expect(options.map((o) => o.id)).toEqual(['A', 'B', 'C']);
+    expect(options.map((o) => o.id)).toEqual(['A', 'B', 'C', 'D']);
     expect((await fetchOptions()).delay).toEqual(defaultDelay);
   });
 

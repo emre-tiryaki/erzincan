@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateOptions } from '../../planner/src/planner.ts';
-import { demoDelay, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
 import { buildApp } from './app.ts';
 import type { Option } from './domain/types.ts';
 
@@ -23,7 +23,10 @@ describe('GET /options', () => {
     const res = await optionsAfterDemoDelay();
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ delay: demoDelay, options: generateOptions(demoJobs, demoDelay, demoWinterBan) });
+    expect(res.json()).toEqual({
+      delay: demoDelay,
+      options: generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs),
+    });
   });
 
   it('returns at least two options, each with finish day, delay days, digs, cost and rationale', async () => {
@@ -49,6 +52,16 @@ describe('GET /options', () => {
     expect(a.delayDays).toBeGreaterThanOrEqual(90); // not 6 days: work waits until spring
     expect(a.rationale).toMatch(/kış yasağına girdi/);
     expect(options.find((o) => o.id === 'B')!.winterBan).toBe(false);
+  });
+
+  it('offers to pull the future fiber job forward into the same trench (D)', async () => {
+    const { options } = (await optionsAfterDemoDelay()).json() as { options: Option[] };
+    const c = options.find((o) => o.id === 'C')!;
+    const d = options.find((o) => o.id === 'D')!;
+
+    expect(d.plan.jobs.map((s) => s.jobId)).toContain('fiber-genisleme');
+    expect(d.excavationCount).toBe(c.excavationCount); // the fiber's own dig is saved
+    expect(d.rationale).toMatch(/1 kazı ve [\d.]+ TL tasarruf/);
   });
 
   it('keeps the scheduling rules in every option', async () => {
