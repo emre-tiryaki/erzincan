@@ -285,6 +285,8 @@ function JobForm({ road }: { road: Street | undefined }) {
   const [duration, setDuration] = useState('');
   const [cost, setCost] = useState('');
   const [startDay, setStartDay] = useState(0);
+  // Default: the date is the earliest start in the initial plan; checked: a later dated job dug separately.
+  const [separate, setSeparate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const kind = jobKinds.find((k) => k.type === type);
@@ -308,13 +310,14 @@ function JobForm({ road }: { road: Street | undefined }) {
         cost: Number(cost),
         urgent: !!kind.urgent,
         ...(kind.finalAsphalt && { finalAsphalt: true }),
-        ...(startDay > 0 && { plannedDay: startDay }),
+        ...(startDay > 0 && (separate ? { plannedDay: startDay } : { earliestDay: startDay })),
       });
       setPlanData(plan);
       setType('');
       setDuration('');
       setCost('');
       setStartDay(0);
+      setSeparate(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Sunucuya ulaşılamadı. Backend çalışıyor mu?');
     } finally {
@@ -418,7 +421,11 @@ function JobForm({ road }: { road: Street | undefined }) {
           <span className="text-title-md">
             {startDay === 0 ? 'Planlayıcı yerleştirir' : dayDate(startDate, startDay)}
           </span>
-          {startDay > 0 && <span className="text-body-sm text-on-surface-variant">İleri tarihli, ayrı kazı</span>}
+          {startDay > 0 && (
+            <span className="text-body-sm text-on-surface-variant">
+              {separate ? 'İleri tarihli, ayrı kazı' : 'En erken başlangıç'}
+            </span>
+          )}
         </div>
         <DayDial
           value={startDay}
@@ -432,6 +439,15 @@ function JobForm({ road }: { road: Street | undefined }) {
           <span>{startDay === 0 ? 'İlk plan' : `+${startDay} gün`}</span>
           <span>Sürükleyin veya kaydırın</span>
         </div>
+        <label className="flex items-center gap-2 text-body-sm">
+          <input
+            type="checkbox"
+            checked={separate}
+            disabled={!road || startDay === 0}
+            onChange={(e) => setSeparate(e.target.checked)}
+          />
+          Ayrı kazı olarak planla (ileri tarihli)
+        </label>
       </div>
 
       {error && (
