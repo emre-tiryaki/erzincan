@@ -2,9 +2,20 @@
 
 export type Depth = 'deep' | 'shallow' | 'surface';
 
+export interface Street {
+  id: string;
+  name: string;
+}
+
+export interface Agency {
+  id: string;
+  name: string;
+}
+
 export interface Job {
   id: string;
-  agency: string;
+  streetId: Street['id'];
+  agencyId: Agency['id'];
   type: string;
   depth: Depth;
   durationDays: number;

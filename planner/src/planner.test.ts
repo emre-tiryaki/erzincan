@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
 import { demoDelay, demoJobs } from './demo-data.ts';
-import type { Job } from './types.ts';
+import type { Job } from '../../shared/types.ts';
 
 const order = (o: { jobs: { jobId: string }[] }) => o.jobs.map((s) => s.jobId);
 
@@ -86,4 +86,12 @@ test('hatalı girdi reddedilir', () => {
   assert.throws(() => generateOptions(demoJobs, { jobId: 'yok', days: 3 }), /Bilinmeyen iş/);
   assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 0 }), /pozitif/);
   assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 2.5 }), /tam sayı/);
+});
+
+test('farkli sokaklarin kazilari ve nihai asfaltlari ayri degerlendirilir', () => {
+  const asphalt = demoJobs.find((job) => job.id === 'asfalt')!;
+  const jobs = [...demoJobs, { ...asphalt, id: 'ikinci-asfalt', streetId: 'ikinci-sokak' }];
+  const plan = buildInitialPlan(jobs);
+  assert.equal(plan.excavationCount, 2);
+  assert.deepEqual(checkRules(jobs, plan), []);
 });
