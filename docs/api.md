@@ -127,7 +127,7 @@ curl -X POST localhost:3000/demo
 
 ## POST /delay
 
-Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 14 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır. Acil iş (`urgent`) ertelenmez kuralı gereği acil işin gecikmesi `400` ile reddedilir; Gecikme panelinin iş listesinde acil işler yoktur.
+Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 14 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır. Acil iş (`urgent`) ertelenmez kuralı gereği acil işin gecikmesi `400` ile reddedilir; Gecikme panelinin iş listesinde acil işler yoktur; sayfa başlığında bir sokak seçiliyse liste yalnız o sokağın işlerini gösterir.
 
 Yanıt, yeniden planlamadan önceki **bozulan planı** gösterir: `jobs` ilk planın yalnızca geciken iş kaydırılmış hâlidir (`ScheduledJob[]`, toplamlar yoktur). `conflicts`, kaydırılan işin aynı sokakta artık çakıştığı işleri listeler.
 

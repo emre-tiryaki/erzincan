@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { resetDelay, type Delay } from './api.ts';
-import { Notice, PlanDataLoader, useOptions, usePlanData, useReplan } from './plan-data.tsx';
+import { Notice, PlanDataLoader, useOptions, usePlanData, useReplan, useStreetPick } from './plan-data.tsx';
 import { go, useRoute } from './route.ts';
 import { Sidebar } from './components/Sidebar.tsx';
 import { MapPage, MapPanel } from './pages/MapPage.tsx';
@@ -29,11 +29,22 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
   const [roadId, setRoadId] = useState<string | null>(null);
   const replanned = useReplan(route === 'gecikme' ? current : null);
   const options = useOptions(route === 'secenekler');
+  const streetPick = useStreetPick();
+  // The delay panel lists only the picked street's jobs: move the delay onto that street when it is elsewhere.
+  const street = {
+    ...streetPick,
+    onChange: (streetId: string) => {
+      streetPick.onChange(streetId);
+      const onStreet = jobs.filter((j) => !j.urgent && j.streetId === streetId);
+      if (streetId && current && !onStreet.some((j) => j.id === current.jobId) && onStreet[0])
+        setDelay({ jobId: onStreet[0].id, days: current.days });
+    },
+  };
 
   const page = {
     harita: <MapPage roadId={roadId} onSelect={setRoadId} />,
     plan: <PlanPage />,
-    gecikme: current ? <DelayPage replanned={replanned} /> : <Notice error="İlk planda geciktirilebilecek iş yok." />,
+    gecikme: current ? <DelayPage replanned={replanned} street={street} /> : <Notice error="İlk planda geciktirilebilecek iş yok." />,
     secenekler: (
       <OptionsPage
         data={options.data}
@@ -63,6 +74,7 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
     gecikme: current ? (
       <DelayPanel
         delay={current}
+        streetId={street.value}
         replanned={replanned}
         onChange={setDelay}
         onReplan={() => go('secenekler')}

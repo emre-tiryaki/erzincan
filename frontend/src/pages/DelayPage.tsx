@@ -1,17 +1,17 @@
 import { MAX_DELAY_DAYS } from '../../../shared/types.ts';
 import { agencyName, type Delay, type DelayImpact as DelayImpactData } from '../api.ts';
-import { Notice, usePlanData, useStreetPick, type Replanned } from '../plan-data.tsx';
+import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
 import { go } from '../route.ts';
 import { Breakpoints } from '../components/Breakpoints.tsx';
 import { Gantt } from '../components/Gantt.tsx';
-import { Badge, Button, Card, Icon, IconButton, PageHeader, StatCard } from '../components/ui.tsx';
+import { Badge, Button, Card, Icon, IconButton, PageHeader, StatCard, type StreetPick } from '../components/ui.tsx';
 
-export function DelayPage({ replanned }: { replanned: Replanned }) {
+export function DelayPage({ replanned, street }: { replanned: Replanned; street: StreetPick }) {
   if (!replanned.result) return <Notice error={replanned.error} />;
-  return <DelayImpact impact={replanned.result.impact} />;
+  return <DelayImpact impact={replanned.result.impact} street={street} />;
 }
 
-function DelayImpact({ impact }: { impact: DelayImpactData }) {
+function DelayImpact({ impact, street }: { impact: DelayImpactData; street: StreetPick }) {
   const { jobs, streets, plan: initial } = usePlanData();
   const finish = Math.max(...impact.jobs.map((job) => job.endDay));
   const extraDays = Math.max(0, finish - initial.finishDay);
@@ -20,7 +20,6 @@ function DelayImpact({ impact }: { impact: DelayImpactData }) {
   const span = Math.max(finish, initial.finishDay);
   const jobName = (id: string) => jobs.find((job) => job.id === id)?.type ?? id;
   const streetId = jobs.find((job) => job.id === impact.delay.jobId)?.streetId;
-  const street = useStreetPick();
 
   return (
     <div className="flex min-h-screen min-w-0 flex-1">
@@ -94,11 +93,12 @@ function DelayImpact({ impact }: { impact: DelayImpactData }) {
   );
 }
 
-type PanelProps = { delay: Delay; replanned: Replanned; onChange: (d: Delay) => void; onReplan: () => void };
+// streetId: the street picked in the page header; '' lists the jobs of every street.
+type PanelProps = { delay: Delay; streetId: string; replanned: Replanned; onChange: (d: Delay) => void; onReplan: () => void };
 
 // Shown in the app's right rail, beside the content sheet.
 export function DelayPanel({ replanned, ...props }: PanelProps) {
-  const { delay, onChange, onReplan } = props;
+  const { delay, streetId: picked, onChange, onReplan } = props;
   const { jobs, agencies, streets } = usePlanData();
   const streetId = jobs.find((job) => job.id === delay.jobId)?.streetId;
   const street = streets.find(({ id }) => id === streetId);
@@ -125,7 +125,7 @@ export function DelayPanel({ replanned, ...props }: PanelProps) {
                   className="w-full rounded border border-outline-variant bg-surface px-4 py-2.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] text-body-md focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
                 >
                   {/* Emergency repairs are never postponed: the API rejects their delay. */}
-                  {jobs.filter((j) => !j.urgent).map((j) => (
+                  {jobs.filter((j) => !j.urgent && (!picked || j.streetId === picked)).map((j) => (
                     <option key={j.id} value={j.id}>
                       {j.type} ({agencyName(j, agencies)})
                     </option>
