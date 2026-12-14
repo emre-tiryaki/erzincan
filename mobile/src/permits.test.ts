@@ -1,5 +1,6 @@
-import { onTime, quietStreet } from './fixtures.ts';
-import { checkPermit, distanceToStreet, PERMIT_BUFFER_M, type LatLng } from './permits.ts';
+import { neighborhood } from './neighborhood.ts';
+import { onTime, quietStreet, withSideStreet } from './fixtures.ts';
+import { byDistance, checkPermit, distanceToStreet, PERMIT_BUFFER_M, type LatLng } from './permits.ts';
 
 const today = new Date(2026, 10, 16);
 const street = onTime.streets[0]; // its line runs east along latitude 39.746
@@ -42,5 +43,16 @@ describe('checkPermit', () => {
     const data = { ...onTime, streets: [side, ...onTime.streets], jobs: [...onTime.jobs, job], plan: { ...onTime.plan, jobs: [...onTime.plan.jobs, slot] } };
     expect(checkPermit(metresNorth(3), data, today)?.road.id).toBe('demo-sokak');
     expect(checkPermit(metresNorth(12), data, today)?.work.job.id).toBe('yan-kanal');
+  });
+});
+
+describe('byDistance', () => {
+  it('sorts streets nearest first and gives each its distance', () => {
+    const streets = neighborhood(withSideStreet(350), today);
+    expect(streets.map((s) => s.road.id)).toEqual(['demo-sokak', 'yan-sokak']);
+    const near = byDistance(streets, metresNorth(400));
+    expect(near.map((s) => s.road.id)).toEqual(['yan-sokak', 'demo-sokak']);
+    expect(near[0].distance).toBeCloseTo(50, 0);
+    expect(near[1].distance).toBeCloseTo(400, 0);
   });
 });

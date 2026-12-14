@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
 import type { LatLng } from './shared.ts';
 import { streetStatus, streetWorks, type ServerData } from './neighborhood.ts';
+import { statusInfo } from './ui.tsx';
 import { color } from './theme.ts';
 
 const toCoords = (line: LatLng[]) => line.map(([latitude, longitude]) => ({ latitude, longitude }));
@@ -11,6 +12,20 @@ const toCoords = (line: LatLng[]) => line.map(([latitude, longitude]) => ({ lati
 const region = { latitude: 39.746, longitude: 39.492, latitudeDelta: 0.04, longitudeDelta: 0.04 };
 
 const statusColor = { active: '#df342a', planned: color.planned, done: '#24883d', none: color.muted };
+
+// What the street colours on the map mean.
+export function MapLegend() {
+  return (
+    <View style={styles.legend}>
+      {(['active', 'planned', 'done', 'none'] as const).map((s) => (
+        <View key={s} style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: statusColor[s] }]} />
+          <Text style={styles.legendText}>{statusInfo[s].label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 type Props = {
   data: ServerData | null; // null while loading: no streets yet
@@ -65,3 +80,10 @@ export function StreetMap({ data, selected, onSelect, top, bottom }: Props) {
     </MapView>
   );
 }
+
+const styles = StyleSheet.create({
+  legend: { gap: 2, marginTop: 6 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 11, color: color.onSurfaceVariant },
+});

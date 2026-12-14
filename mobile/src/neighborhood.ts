@@ -24,6 +24,7 @@ export interface StreetWorks {
   finish: Date; // day the street's final asphalt (else its last plan work) is done
   delayDays: number;
   delayedJob?: Job;
+  distance?: number; // metres from the citizen, when their location is known
 }
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);

@@ -21,6 +21,9 @@ export function StatusPill({ status }: { status: StreetStatus | WorkStatus }) {
 
 export const Card = ({ children }: { children: ReactNode }) => <View style={styles.card}>{children}</View>;
 
+export const formatDistance = (m: number) =>
+  m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} km`;
+
 export const formatDate = (d: Date) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
 
 const styles = StyleSheet.create({
