@@ -8,7 +8,7 @@ const spring = { type: 'spring', bounce: 0, duration: 0.5 } as const;
 const pct = (day: number, span: number) => `${(day / span) * 100}%`;
 
 type Props = {
-  plan: Plan;
+  plan: Pick<Plan, 'jobs'>;
   span: number;
   ghost?: Plan; // the initial plan, drawn faded behind the bars
   tone?: (jobId: string) => Tone | undefined; // overrides the job's own color

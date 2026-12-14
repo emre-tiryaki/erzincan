@@ -14,25 +14,37 @@ export function App() {
   const route = useRoute();
   const [delay, setDelay] = useState<Delay>(defaultDelay);
   const [reported, setReported] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string>();
   const [roadId, setRoadId] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   // The server keeps the active delay: the delay page sends every change, options show the reported one.
-  const replanned = useReplan(route === 'gecikme' || (route === 'secenekler' && reported) ? delay : null);
+  const replanned = useReplan(!resetting && (route === 'gecikme' || (route === 'secenekler' && reported)) ? delay : null);
 
   const page = {
     harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
     plan: <PlanPage />,
-    gecikme: <DelayPage delay={delay} replanned={replanned} />,
+    gecikme: <DelayPage replanned={replanned} />,
     secenekler: (
       <OptionsPage
         delay={delay}
         reported={reported}
         replanned={replanned}
+        resetting={resetting}
+        resetError={resetError}
         onReset={async () => {
-          await resetDelay();
-          setDelay(defaultDelay);
-          setReported(false);
-          go('plan');
+          setResetting(true);
+          setResetError(undefined);
+          try {
+            await resetDelay();
+            setDelay(defaultDelay);
+            setReported(false);
+            go('plan');
+          } catch {
+            setResetError('Demo sıfırlanamadı. Tekrar deneyin.');
+          } finally {
+            setResetting(false);
+          }
         }}
       />
     ),
@@ -68,10 +80,24 @@ export function App() {
         <Sidebar route={route} />
         {/* Content sits on a white sheet with rounded corners; the sidebar color shows around them. */}
         <div
-          className={`relative z-10 flex min-w-0 flex-1 overflow-y-auto rounded-l-3xl border-l border-outline-variant bg-white ${
+          className={`relative z-10 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-l-3xl border-l border-outline-variant bg-white ${
             panel ? 'rounded-r-3xl border-r shadow-[0_0_24px_rgba(0,0,0,0.06)]' : 'shadow-[-6px_0_24px_rgba(0,0,0,0.06)]'
           }`}
         >
+        {route !== 'harita' && (
+          <nav aria-label="Demo adımları" className="flex flex-wrap gap-4 border-b border-outline-variant px-8 py-3 text-label-lg">
+            {([
+              ['plan', 'İlk plan'],
+              ['gecikme', 'Gecikme ve çakışmalar'],
+              ['secenekler', 'Seçenekler'],
+            ] as const).map(([step, label]) => (
+              <a key={step} href={`#${step}`} aria-current={route === step ? 'step' : undefined}
+                className={route === step ? 'text-accent underline' : 'text-on-surface-variant'}>
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={route}

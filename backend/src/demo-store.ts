@@ -1,6 +1,7 @@
 import { buildInitialPlan } from '../../planner/src/planner.ts';
 import { demoAgencies, demoJobs, demoStreets } from '../../shared/demo-data.ts';
 import type { Delay } from './domain/types.ts';
+import { isValidDelayDays, MAX_DELAY_DAYS } from '../../shared/types.ts';
 
 export function createDemoStore() {
   const jobs = structuredClone(demoJobs);
@@ -20,8 +21,8 @@ export function createDemoStore() {
       if (!jobs.some((job) => job.id === delay.jobId)) {
         throw new RangeError(`Unknown job: ${delay.jobId}`);
       }
-      if (!Number.isSafeInteger(delay.days) || delay.days <= 0) {
-        throw new RangeError('Delay days must be a positive integer');
+      if (!isValidDelayDays(delay.days)) {
+        throw new RangeError(`Delay days must be an integer from 1 to ${MAX_DELAY_DAYS}`);
       }
       activeDelay = { jobId: delay.jobId, days: delay.days };
     },

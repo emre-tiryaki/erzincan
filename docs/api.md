@@ -31,7 +31,7 @@ Tüm hatalar aynı biçimdedir:
 
 | HTTP | `code` | Ne zaman? |
 | ---: | --- | --- |
-| 400 | `VALIDATION_ERROR` | İstek gövdesi şemaya uymuyor (eksik alan, yanlış tip, `days < 1`). |
+| 400 | `VALIDATION_ERROR` | İstek gövdesi şemaya uymuyor. Örneğin alan eksik, tip yanlış veya `days` 1–14 aralığının dışında. |
 | 400 | `BAD_REQUEST` | Gövde geçerli ama anlamsız, örneğin bilinmeyen `jobId`. |
 | 404 | `NOT_FOUND` | Böyle bir yol yok. |
 | 500 | `INTERNAL_ERROR` | Sunucu hatası. Mesaj her zaman `Internal Server Error`. |
@@ -86,7 +86,7 @@ curl localhost:3000/plan
 
 ## POST /delay
 
-Bir işin ilk plandaki başlangıcını `days` gün erteler. Gövde `Delay` tipindedir: `jobId` boş olmayan bir iş kimliği, `days` en az 1 olan bir tam sayı. Yeni bir gecikme öncekinin yerini alır; gecikmeler toplanmaz.
+Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 14 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır.
 
 Yanıt, yeniden planlamadan önceki **bozulan planı** gösterir: `jobs` ilk planın yalnızca geciken iş kaydırılmış hâlidir (`ScheduledJob[]`, toplamlar yoktur). `conflicts`, kaydırılan işin aynı sokakta artık çakıştığı işleri listeler.
 
