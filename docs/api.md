@@ -94,18 +94,18 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 }
 ```
 
-İsteğe bağlı iş alanları (`dependsOn`, `finalAsphalt`, `plannedDay`) değer taşıdıklarında gelir. D seçeneğindeki iş kimlikleri için `futureJobs` listesini de kullanın.
+İsteğe bağlı iş alanları (`dependsOn`, `finalAsphalt`, `earliestDay`, `plannedDay`) değer taşıdıklarında gelir. D seçeneğindeki iş kimlikleri için `futureJobs` listesini de kullanın.
 
 ## POST /jobs
 
-Web haritasında bir sokağa tanımlanan işi veritabanına yazar ve `GET /plan` ile aynı biçimde güncel plan verisini `201` ile döndürür. Kurum `agencyName` ile aranır; yoksa oluşturulur. İş kimliği türden üretilir (`icme-suyu-hatti`, `icme-suyu-hatti-2`). `plannedDay` verilirse iş ilk plana girmez, o günde ayrı kazıyla yapılacak ileri tarihli iş olur (`futureJobs`).
+Web haritasında bir sokağa tanımlanan işi veritabanına yazar ve `GET /plan` ile aynı biçimde güncel plan verisini `201` ile döndürür. Kurum `agencyName` ile aranır; yoksa oluşturulur. İş kimliği türden üretilir (`icme-suyu-hatti`, `icme-suyu-hatti-2`). `earliestDay` verilirse iş ilk plana girer ama o günden önce başlamaz; harita, formda seçilen tarihi varsayılan olarak bu alanla gönderir. `plannedDay` verilirse iş ilk plana girmez, o günde ayrı kazıyla yapılacak ileri tarihli iş olur (`futureJobs`); harita bunu "Ayrı kazı olarak planla (ileri tarihli)" işaretliyken gönderir.
 
 ```bash
 curl -X POST localhost:3000/jobs -H 'content-type: application/json' \
   -d '{"streetId":"fevzi-pasa-caddesi","agencyName":"Erzincan Belediyesi","type":"İçme suyu hattı","depth":"deep","depthMeters":1.5,"durationDays":5,"cost":300000,"urgent":false}'
 ```
 
-Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `surface`), `durationDays` (1 veya üstü tam sayı), `cost` (0 veya üstü), `urgent`. İsteğe bağlı: `depthMeters` (hattın metre cinsinden derinliği, 0 veya üstü; harita bunu iş türünden gönderir), `finalAsphalt`, `plannedDay` (0 veya üstü tam sayı).
+Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `surface`), `durationDays` (1 veya üstü tam sayı), `cost` (0 veya üstü), `urgent`. İsteğe bağlı: `depthMeters` (hattın metre cinsinden derinliği, 0 veya üstü; harita bunu iş türünden gönderir), `finalAsphalt`, `earliestDay` ve `plannedDay` (0 veya üstü tam sayı).
 
 | İstek | Durum | Yanıt |
 | --- | --- | --- |

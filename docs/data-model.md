@@ -37,6 +37,7 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `Option` | `violations`, `rationale` | Kural ihlalleri ve kullanıcıya gösterilen gerekçe. |
 | `Option` | `winterBan` | Gecikme planı kış kazı yasağına taşıdı ve en az bir iş yasak sonrasına kaydı. |
 | `WinterBan` | `startDay`, `endDay` | Acil olmayan işlerin yapılamadığı kış yasağı aralığı (`endDay` hariç). Demo: `demoWinterBan`, 17–107. günler. |
+| `Job` | `earliestDay` | İsteğe bağlı. İş ilk plana girer ama bu günden önce başlamaz. Haritadaki formda seçilen tarih varsayılan olarak bu alana yazılır. |
 | `Job` | `plannedDay` | İsteğe bağlı. İleri tarihli iş: ilk planın dışında, bu günde kendi kazısıyla yapılacak. Demo: `demoFutureJobs`. |
 | `Violation` | `rule`, `jobId`, `message` | İhlal edilen kural, ilgili iş ve açıklama. |
 
@@ -81,7 +82,7 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 
 ## SQLite deposu
 
-[SQLite deposu](../backend/src/demo-store.ts) ilk planı veritabanındaki işlerden hesaplar ve aktif gecikmeyi ayrı saklar. Bir işte `plannedDay` varsa o iş ilk plana girmez ve D seçeneğinde değerlendirilebilir.
+[SQLite deposu](../backend/src/demo-store.ts) ilk planı veritabanındaki işlerden hesaplar ve aktif gecikmeyi ayrı saklar. Bir işte `plannedDay` varsa o iş ilk plana girmez ve D seçeneğinde değerlendirilebilir. `earliestDay` (`jobs.earliest_day`) olan iş ilk plana girer, o günden önce başlamaz.
 
 | Tablo | İçerik |
 | --- | --- |
@@ -92,14 +93,15 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 
 [Şema](../backend/src/database.ts) ilk açılışta oluşturulur ve yalnızca Erzincan merkezinin gerçek sokakları ([OpenStreetMap anlık görüntüsü](../backend/src/erzincan-streets.json), © OpenStreetMap katkıcıları, ODbL) yazılır; iş, kurum veya sentetik kayıt yoktur. Testler kayıtlarını `buildApp`'e verir ve bunlar yalnızca yeni veritabanına yazılır. Jüri demosu için `POST /demo`, [demo işlerini](../shared/test-data.ts) boş bir veritabanında gerçek bir sokağa (Fevzi Paşa Caddesi) yazar; haritadaki "Demo verisini yükle" düğmesi bunu çağırır.
 
-Şema sürümü `PRAGMA user_version` ile tutulur; güncel sürüm 4'tür (`jobs.depth_meters`: hattın metre cinsinden derinliği). Eski dosyalar açılışta şöyle işlenir:
+Şema sürümü `PRAGMA user_version` ile tutulur; güncel sürüm 5'tir (`jobs.earliest_day`: işin en erken başlangıç günü; sürüm 4 `jobs.depth_meters` ile hattın metre cinsinden derinliğini ekledi). Eski dosyalar açılışta şöyle işlenir:
 
 | Sürüm | İçerik | Açılışta |
 | --- | --- | --- |
 | 1 | Eski sentetik seed | Silinir, boş olarak yeniden kurulur. |
 | 2 (`depth_meters` sütunu var) | main'deki #67 sürümü: sentetik seed ve derinlikler | Silinir, boş olarak yeniden kurulur. |
-| 2 (`depth_meters` sütunu yok) | Sokaksız oluşturulmuş gerçek kayıtlar | Sütun ve gerçek sokaklar eklenir, kayıtlar korunur. |
-| 3 | Gerçek kayıtlar, derinlik yok | Sütun eklenir, kayıtlar korunur. |
+| 2 (`depth_meters` sütunu yok) | Sokaksız oluşturulmuş gerçek kayıtlar | Sütunlar ve gerçek sokaklar eklenir, kayıtlar korunur. |
+| 3 | Gerçek kayıtlar, derinlik yok | `depth_meters` ve `earliest_day` sütunları eklenir, kayıtlar korunur. |
+| 4 | Gerçek kayıtlar, en erken başlangıç günü yok | `earliest_day` sütunu eklenir, kayıtlar korunur. |
 
 Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
 
