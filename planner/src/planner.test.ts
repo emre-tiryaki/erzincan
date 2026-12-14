@@ -51,8 +51,13 @@ test('başka derin iş yoksa aynı plan tekrarlanmaz, en az 2 seçenek kalır', 
   assert.deepEqual(options.map((o) => o.id), ['A', 'B']);
 });
 
+test('gecikmeli işin önü doldurulamazsa yalnızca A kalır', () => {
+  for (const jobId of ['dogalgaz-ariza', 'fiber', 'asfalt'])
+    assert.deepEqual(generateOptions(demoJobs, { jobId, days: 3 }).map((o) => o.id), ['A']);
+});
+
 test('kural ihlalleri yakalanır', () => {
-  const jobs: Job[] = demoJobs;
+  const jobs: Job[] = demoJobs.map((j) => (j.id === 'elektrik' ? { ...j, dependsOn: ['icme-suyu'] } : j));
   const bad = { jobs: [
     { jobId: 'asfalt', startDay: 0, endDay: 2 },
     { jobId: 'elektrik', startDay: 2, endDay: 5 },
@@ -60,10 +65,11 @@ test('kural ihlalleri yakalanır', () => {
     { jobId: 'icme-suyu', startDay: 6, endDay: 11 },
   ], finishDay: 11, excavationCount: 1, cost: 0 };
   const rules = new Set(checkRules(jobs, bad).map((v) => v.rule));
-  assert.deepEqual(rules, new Set(['urgent-first', 'deep-first', 'asphalt-last']));
+  assert.deepEqual(rules, new Set(['urgent-first', 'deep-first', 'asphalt-last', 'dependency']));
 });
 
 test('hatalı girdi reddedilir', () => {
   assert.throws(() => generateOptions(demoJobs, { jobId: 'yok', days: 3 }), /Bilinmeyen iş/);
   assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 0 }), /pozitif/);
+  assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 2.5 }), /tam sayı/);
 });

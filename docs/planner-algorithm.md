@@ -14,7 +14,7 @@ Tipler `planner/src/types.ts` içinde. Sentetik demo verisi `planner/src/demo-da
 - Tek sokak ve tek ekip var. İşler ardışık yürür.
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
-- Gecikme `{ jobId, days }` şeklinde verilir. Anlamı: iş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
+- Gecikme `{ jobId, days }` şeklinde verilir. `days` pozitif tam sayıdır. Anlamı: iş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 - Maliyet = işlerin maliyeti + kazı sayısı × `EXCAVATION_COST` + bitiş günü × `DAILY_COST`. Tüm değerler sentetiktir.
 
 ## Kurallar
@@ -45,6 +45,8 @@ Eleme kuralları:
 - İzin verilmeyen bir kuralı ihlal eden seçenek elenir.
 - B, gerçekten istisnaya ihtiyaç duymuyorsa (ihlali yoksa) elenir.
 - Daha önce üretilmiş bir planın aynısı olan seçenek elenir.
+
+Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: acil iş, fiber ya da asfalt gecikirse bekleme süresi kurallara uygun biçimde doldurulamaz.
 
 **Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
 

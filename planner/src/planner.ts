@@ -89,7 +89,7 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
   const byId = new Map(jobs.map((j) => [j.id, j]));
   const delayed = byId.get(delay.jobId);
   if (!delayed) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
-  if (!(delay.days > 0)) throw new Error('Gecikme günü pozitif olmalı');
+  if (!Number.isInteger(delay.days) || delay.days <= 0) throw new Error('Gecikme günü pozitif tam sayı olmalı');
 
   const initial = buildInitialPlan(jobs);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
