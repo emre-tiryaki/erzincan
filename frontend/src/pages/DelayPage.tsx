@@ -1,5 +1,5 @@
 import { MAX_DELAY_DAYS } from '../../../shared/types.ts';
-import { agencyName, type Delay, type DelayImpact as DelayImpactData } from '../api.ts';
+import { agencyName, brokenPlan, streetFinishDay, type Delay, type ReplanResult } from '../api.ts';
 import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
 import { go } from '../route.ts';
 import { Breakpoints } from '../components/Breakpoints.tsx';
@@ -8,15 +8,20 @@ import { Badge, Button, Card, Icon, IconButton, PageHeader, StatCard, type Stree
 
 export function DelayPage({ replanned, street }: { replanned: Replanned; street: StreetPick }) {
   if (!replanned.result) return <Notice error={replanned.error} />;
-  return <DelayImpact impact={replanned.result.impact} street={street} />;
+  return <DelayImpact result={replanned.result} street={street} />;
 }
 
-function DelayImpact({ impact, street }: { impact: DelayImpactData; street: StreetPick }) {
+function DelayImpact({ result: { impact, options }, street }: { result: ReplanResult; street: StreetPick }) {
   const { jobs, streets, plan: initial } = usePlanData();
+  const waiting = options.length > 0 ? brokenPlan(options) : initial;
+  const jobsOnStreet = jobs.filter((job) => job.streetId === street.value);
+  const totalExtraDays = waiting.finishDay - initial.finishDay;
+  const extraDays = Math.max(0, street.value
+    ? streetFinishDay(waiting, jobsOnStreet) - streetFinishDay(initial, jobsOnStreet)
+    : totalExtraDays);
   const finish = Math.max(...impact.jobs.map((job) => job.endDay));
-  const extraDays = Math.max(0, finish - initial.finishDay);
   const conflictIds = new Set(impact.conflicts.flatMap(({ jobId, withJobId }) => [jobId, withJobId]));
-  const isBroken = impact.conflicts.length > 0 || extraDays > 0;
+  const isBroken = impact.conflicts.length > 0 || finish > initial.finishDay;
   const span = Math.max(finish, initial.finishDay);
   const jobName = (id: string) => jobs.find((job) => job.id === id)?.type ?? id;
   const streetId = jobs.find((job) => job.id === impact.delay.jobId)?.streetId;

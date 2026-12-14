@@ -1,4 +1,5 @@
-import { demoFutureJobs } from '../../shared/test-data.ts';
+import { generateOptions } from '../../planner/src/planner.ts';
+import { demoDelay, demoFutureJobs, demoWinterBan } from '../../shared/test-data.ts';
 import { delayed, onTime, quietStreet } from './fixtures.ts';
 import { neighborhood, streetStatus, streetWorks } from './neighborhood.ts';
 
@@ -51,6 +52,21 @@ describe('later dated jobs', () => {
     expect(s.works[0].start).toEqual(new Date(2027, 3, 8)); // day 150
     expect(s.finish).toEqual(new Date(2027, 3, 9));
     expect(neighborhood(data, during).map((w) => w.road.id)).toEqual([street]);
+  });
+
+  it.each([
+    { ban: undefined, expected: 6 },
+    { ban: demoWinterBan, expected: 97 },
+  ])('shows $expected days of delay while keeping separately scheduled work on the calendar', ({ ban, expected }) => {
+    const planned = { ...onTime, futureJobs: demoFutureJobs };
+    const options = generateOptions(planned.jobs, demoDelay, ban);
+    const replanned = { ...planned, delay: demoDelay, options };
+
+    expect(streetWorks(street, planned, during).delayDays).toBe(0);
+    const result = streetWorks(street, replanned, during);
+    expect(result.delayDays).toBe(expected);
+    expect(result.works.at(-1)?.job.id).toBe('fiber-genisleme');
+    expect(result.finish).toEqual(new Date(2027, 3, 9));
   });
 });
 
