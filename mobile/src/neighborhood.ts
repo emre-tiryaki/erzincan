@@ -1,7 +1,8 @@
 import { brokenPlan, type Delay, type Job, type Option, type Plan, type PlanData, type Street } from './shared.ts';
 
 // What the app loads from the API: GET /plan plus GET /options (the active delay and its options).
-export interface ServerData extends Pick<PlanData, 'jobs' | 'plan' | 'agencies' | 'streets' | 'startDate'> {
+export interface ServerData extends Pick<PlanData, 'jobs' | 'plan' | 'agencies' | 'streets' | 'startDate'>,
+    Partial<Pick<PlanData, 'futureJobs'>> {
   delay: Delay | null;
   options: Option[];
 }
@@ -46,16 +47,25 @@ export function streetWorks(streetId: string, data: ServerData, today = new Date
   const late = delay && data.options.length > 0 ? delay : null;
   const plan: Plan = late ? brokenPlan(data.options) : initial;
   const day0 = planStart(data.startDate);
-  const works = plan.jobs
-    .filter((s) => onStreet.some((j) => j.id === s.jobId))
+  // Later dated jobs (plannedDay) sit outside the plan, dug separately on their own day.
+  const dated = (data.futureJobs ?? [])
+    .filter((j) => j.streetId === streetId && j.plannedDay !== undefined)
+    .map((j) => ({ jobId: j.id, startDay: j.plannedDay!, endDay: j.plannedDay! + j.durationDays, job: j }));
+  const works = [
+    ...plan.jobs.flatMap((s) => {
+      const job = onStreet.find((j) => j.id === s.jobId);
+      return job ? [{ ...s, job }] : [];
+    }),
+    ...dated,
+  ]
     .sort((a, b) => a.startDay - b.startDay)
-    .map((s): Work => {
-      const start = addDays(day0, s.startDay);
-      const end = addDays(day0, s.endDay - 1);
+    .map(({ job, startDay, endDay }): Work => {
+      const start = addDays(day0, startDay);
+      const end = addDays(day0, endDay - 1);
       const status = base < start ? 'planned' : base > end ? 'done' : 'active';
-      return { job: onStreet.find((j) => j.id === s.jobId)!, start, end, status };
+      return { job, start, end, status };
     });
-  const finishDay = streetFinish(plan, onStreet);
+  const finishDay = Math.max(streetFinish(plan, onStreet), ...dated.map((d) => d.endDay));
   const delayDays = Math.max(0, finishDay - streetFinish(initial, onStreet));
 
   return {

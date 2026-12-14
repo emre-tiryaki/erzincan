@@ -21,8 +21,11 @@ function useServerData() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [{ jobs, plan, agencies, streets, startDate }, { delay, options }] = await Promise.all([fetchPlan(), fetchOptions()]);
-      setData({ jobs, plan, agencies, streets, startDate, delay, options });
+      const [{ jobs, plan, agencies, streets, startDate, futureJobs }, { delay, options }] = await Promise.all([
+        fetchPlan(),
+        fetchOptions(),
+      ]);
+      setData({ jobs, plan, agencies, streets, startDate, futureJobs, delay, options });
       setError(false);
     } catch {
       setError(true);

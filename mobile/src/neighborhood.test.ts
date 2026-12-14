@@ -1,3 +1,4 @@
+import { demoFutureJobs } from '../../shared/test-data.ts';
 import { delayed, onTime, quietStreet } from './fixtures.ts';
 import { neighborhood, streetStatus, streetWorks } from './neighborhood.ts';
 
@@ -39,6 +40,17 @@ describe('streetWorks', () => {
     const s = streetWorks(street, onTime, during);
     expect(s.delayDays).toBe(0);
     expect(s.delayedJob).toBeUndefined();
+  });
+});
+
+describe('later dated jobs', () => {
+  it('shows a job with a planned day on its street, dated from the plan start', () => {
+    const data = { ...onTime, jobs: [], plan: { ...onTime.plan, jobs: [] }, futureJobs: demoFutureJobs };
+    const s = streetWorks(street, data, during);
+    expect(s.works).toMatchObject([{ job: { id: 'fiber-genisleme' }, status: 'planned' }]);
+    expect(s.works[0].start).toEqual(new Date(2027, 3, 13)); // day 150
+    expect(s.finish).toEqual(new Date(2027, 3, 14));
+    expect(neighborhood(data, during).map((w) => w.road.id)).toEqual([street]);
   });
 });
 

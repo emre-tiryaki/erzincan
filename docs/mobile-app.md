@@ -37,4 +37,4 @@ API adresi `mobile/src/api-base.ts` içinde belirlenir: `EXPO_PUBLIC_API_URL` ve
 
 ## Tarihler
 
-`mobile/src/neighborhood.ts`, her sokağın işlerini veritabanındaki planla takvime yerleştirir: gün 0, `GET /plan` yanıtındaki `startDate` tarihidir. İşin durumu (bitti, sürüyor, planlı) bugünün tarihiyle karşılaştırılarak bulunur. Sunucuda aktif gecikme varsa A seçeneğinin planı kullanılır; sokağın gecikmesi, sokaktaki son işin bitişinin ilk plana göre kayması kadardır. Kurum adları da `GET /plan` yanıtından gelir. Sentetik veya uydurma senaryo yoktur.
+`mobile/src/neighborhood.ts`, her sokağın işlerini veritabanındaki planla takvime yerleştirir: gün 0, `GET /plan` yanıtındaki `startDate` tarihidir. İleri tarihli işler (`futureJobs`, `plannedDay`) de kendi günlerinde gösterilir. İşin durumu (bitti, sürüyor, planlı) bugünün tarihiyle karşılaştırılarak bulunur. Sunucuda aktif gecikme varsa A seçeneğinin planı kullanılır; sokağın gecikmesi, sokaktaki son işin bitişinin ilk plana göre kayması kadardır. Kurum adları da `GET /plan` yanıtından gelir. Sentetik veya uydurma senaryo yoktur.

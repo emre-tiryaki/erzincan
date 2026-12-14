@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import { fetchOptions, fetchPlan, replan } from './api.ts';
-import { demoStreets } from '../../shared/test-data.ts';
+import { demoAgencies, demoFutureJobs, demoStreets } from '../../shared/test-data.ts';
 import { useBackendFetch } from './backend-fetch.ts';
 
 const open = (hash: string) => {
@@ -55,6 +55,16 @@ describe('App demo flow', () => {
     await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '1000');
     await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Plan kurulamadı');
+  });
+
+  it('lists later dated jobs on the plan page when the initial plan has none', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: demoAgencies, jobs: demoFutureJobs });
+    open('plan');
+    expect(await screen.findByText('İlk planda iş yok.')).toBeInTheDocument();
+    expect(screen.queryByText('Veritabanında kayıtlı iş yok.')).toBeNull();
+    const list = screen.getByRole('list', { name: 'İleri tarihli işler' });
+    expect(list).toHaveTextContent('Fiber hat genişletme');
+    expect(list).toHaveTextContent('Renkli Çakıl Sokağı');
   });
 
   it('shows nothing made up when the database is empty', async () => {
