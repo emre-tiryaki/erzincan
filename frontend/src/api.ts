@@ -1,26 +1,61 @@
-// Data source for the UI. The backend API is not ready yet, so this calls the
-// planner module directly. Swap these functions for HTTP calls once /plan,
-// /delay and /options exist; the components only depend on this file.
-import { buildInitialPlan, generateOptions } from '../../planner/src/planner.ts';
-import { demoAgencies, demoDelay, demoJobs } from '../../shared/demo-data.ts';
+// HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
+// by the mobile app. Errors carry the API's error code: { error: { code, message } }.
+import { demoAgencies, demoDelay } from '../../shared/demo-data.ts';
 import type { Delay, Job, Option, Plan } from '../../shared/types.ts';
 
 export type { Delay, Job, Option, Plan };
 
-export const jobs: Job[] = demoJobs;
+export interface PlanData {
+  jobs: Job[];
+  plan: Plan;
+}
+
+export interface OptionsData {
+  delay: Delay | null;
+  options: Option[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let base = 'http://localhost:3000';
+
+export const setApiBase = (url: string) => {
+  base = url.replace(/\/$/, '');
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(base + path, init);
+  const body = await res.json();
+  if (!res.ok) throw new ApiError(body.error?.code ?? 'HTTP_ERROR', body.error?.message ?? res.statusText);
+  return body as T;
+}
+
+export const fetchPlan = () => request<PlanData>('/plan');
+
+export const fetchOptions = () => request<OptionsData>('/options');
+
+export const resetDelay = () => request<PlanData>('/reset', { method: 'POST' });
+
+// Records the delay on the server (it replaces any earlier one) and returns the replanned options.
+export async function replan(delay: Delay): Promise<Option[]> {
+  await request('/delay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(delay) });
+  return (await fetchOptions()).options;
+}
+
 export const defaultDelay: Delay = demoDelay;
 
+// The API has no agencies endpoint yet, so names come from the shared demo data.
 export const agencyName = (j: Job) => demoAgencies.find((a) => a.id === j.agencyId)?.name ?? j.agencyId;
 
-export const getPlan = (): Plan => buildInitialPlan(jobs);
-
-export const getOptions = (delay: Delay): Option[] => generateOptions(jobs, delay);
-
 // The plan as it breaks when nothing is re-planned: keep the order and wait (option A).
-export const getBrokenPlan = (delay: Delay): Plan => {
-  const options = getOptions(delay);
-  return (options.find((o) => o.id === 'A') ?? options[0]).plan;
-};
+export const brokenPlan = (options: Option[]): Plan => (options.find((o) => o.id === 'A') ?? options[0]).plan;
 
 // Recommend the cheapest option that breaks no rule. Only a suggestion; AYKOME decides.
 export const recommend = (options: Option[]): Option['id'] | undefined =>

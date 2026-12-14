@@ -1,13 +1,15 @@
 import { motion } from 'motion/react';
-import { getOptions, getPlan, jobs, recommend, type Delay, type Option } from '../api.ts';
+import { recommend, type Delay, type Option } from '../api.ts';
+import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
 import { tl } from '../format.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
 
-type Props = { delay: Delay; reported: boolean; onReset: () => void };
+type Props = { delay: Delay; reported: boolean; replanned: Replanned; onReset: () => void };
 
-export function OptionsPage({ delay, reported, onReset }: Props) {
+export function OptionsPage({ delay, reported, replanned, onReset }: Props) {
+  const { jobs } = usePlanData();
   const job = jobs.find((j) => j.id === delay.jobId)!;
 
   return (
@@ -21,7 +23,7 @@ export function OptionsPage({ delay, reported, onReset }: Props) {
             </Button>
           )}
         </PageHeader>
-        {reported ? <Compare delay={delay} /> : <Empty />}
+        {!reported ? <Empty /> : replanned.options ? <Compare options={replanned.options} /> : <Notice error={replanned.error} />}
       </div>
       <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
         <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
@@ -41,10 +43,9 @@ function Empty() {
   );
 }
 
-function Compare({ delay }: { delay: Delay }) {
-  const options = getOptions(delay);
+function Compare({ options }: { options: Option[] }) {
   const best = recommend(options);
-  const initial = getPlan();
+  const { plan: initial } = usePlanData();
   const span = Math.max(initial.finishDay, ...options.map((o) => o.finishDay));
 
   return (

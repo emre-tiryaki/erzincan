@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
-import { agencyName, jobs, type Plan } from '../api.ts';
+import { agencyName, type Plan } from '../api.ts';
+import { usePlanData } from '../plan-data.tsx';
 import { depthLabel, jobIcon, jobTone, toneClass, type Tone } from '../format.ts';
 import { Badge, Icon } from './ui.tsx';
 
@@ -17,6 +18,7 @@ type Props = {
 
 // Gantt-style timeline. Rows follow the job list order so bars slide sideways when the plan changes.
 export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Props) {
+  const { jobs } = usePlanData();
   const step = compact ? 5 : span > 24 ? 2 : 1;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
   const cols = compact ? 'grid-cols-[124px_1fr]' : 'grid-cols-[240px_1fr]';

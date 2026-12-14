@@ -1,22 +1,49 @@
-import { describe, expect, it } from 'vitest';
-import { defaultDelay, getBrokenPlan, getOptions, getPlan, recommend } from './api.ts';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError, brokenPlan, defaultDelay, fetchOptions, fetchPlan, recommend, replan, resetDelay } from './api.ts';
+import { useBackendFetch } from './backend-fetch.ts';
+
+beforeEach(() => {
+  useBackendFetch();
+});
 
 describe('api', () => {
-  it('breaks the plan by keeping the order and waiting (option A)', () => {
-    const broken = getBrokenPlan(defaultDelay);
-    expect(broken.finishDay).toBeGreaterThan(getPlan().finishDay);
-    expect(broken).toEqual(getOptions(defaultDelay).find((o) => o.id === 'A')!.plan);
+  it('loads the jobs and the initial plan', async () => {
+    const { jobs, plan } = await fetchPlan();
+    expect(jobs.map((j) => j.id)).toContain('icme-suyu');
+    expect(plan.finishDay).toBe(17);
   });
 
-  it('recommends the cheapest option without rule violations', () => {
-    const options = getOptions(defaultDelay);
-    const id = recommend(options);
-    const pick = options.find((o) => o.id === id)!;
+  it('has no options before a delay', async () => {
+    expect(await fetchOptions()).toEqual({ delay: null, options: [] });
+  });
+
+  it('records the delay and returns the replanned options', async () => {
+    const options = await replan(defaultDelay);
+    expect(options.map((o) => o.id)).toEqual(['A', 'B', 'C']);
+    expect((await fetchOptions()).delay).toEqual(defaultDelay);
+  });
+
+  it('breaks the plan by keeping the order and waiting (option A)', async () => {
+    const options = await replan(defaultDelay);
+    expect(brokenPlan(options).finishDay).toBe(23);
+  });
+
+  it('recommends the cheapest option without rule violations', async () => {
+    const options = await replan(defaultDelay);
+    const pick = options.find((o) => o.id === recommend(options))!;
     expect(pick.violations).toEqual([]);
     for (const o of options.filter((x) => !x.violations.length)) expect(pick.cost).toBeLessThanOrEqual(o.cost);
+    expect(recommend(options)).not.toBe('B');
   });
 
-  it('never recommends an option that bends a rule', () => {
-    expect(recommend(getOptions(defaultDelay))).not.toBe('B');
+  it('clears the delay on reset', async () => {
+    await replan(defaultDelay);
+    await resetDelay();
+    expect((await fetchOptions()).delay).toBeNull();
+  });
+
+  it('throws the API error code for a bad request', async () => {
+    await expect(replan({ jobId: 'yok', days: 4 })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(replan({ jobId: 'yok', days: 4 })).rejects.toBeInstanceOf(ApiError);
   });
 });

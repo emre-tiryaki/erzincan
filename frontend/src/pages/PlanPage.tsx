@@ -1,11 +1,11 @@
-import { getPlan } from '../api.ts';
 import { tl } from '../format.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
+import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
 export function PlanPage() {
-  const plan = getPlan();
+  const { plan } = usePlanData();
   return (
     <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
       <PageHeader crumb="Merkez Bölge" title="Plan">

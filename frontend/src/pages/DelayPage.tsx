@@ -1,4 +1,5 @@
-import { agencyName, getBrokenPlan, getPlan, jobs, type Delay } from '../api.ts';
+import { agencyName, brokenPlan, type Delay, type Option } from '../api.ts';
+import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
 import { tl } from '../format.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
@@ -6,9 +7,9 @@ import { Badge, Button, Card, Icon, IconButton, PageHeader, StatCard } from '../
 
 export const MAX_DELAY = 14;
 
-function useImpact(delay: Delay) {
-  const initial = getPlan();
-  const broken = getBrokenPlan(delay);
+function useImpact(delay: Delay, options: Option[]) {
+  const { jobs, plan: initial } = usePlanData();
+  const broken = brokenPlan(options);
   const job = jobs.find((j) => j.id === delay.jobId)!;
   const extraDays = broken.finishDay - initial.finishDay;
   const shifted = broken.jobs.filter((s) => s.startDay !== initial.jobs.find((i) => i.jobId === s.jobId)?.startDay);
@@ -18,8 +19,13 @@ function useImpact(delay: Delay) {
   return { initial, broken, job, extraDays, shifted, lateIds, isBroken, span };
 }
 
-export function DelayPage({ delay }: { delay: Delay }) {
-  const { initial, broken, extraDays, lateIds, isBroken, span } = useImpact(delay);
+export function DelayPage({ delay, replanned }: { delay: Delay; replanned: Replanned }) {
+  if (!replanned.options) return <Notice error={replanned.error} />;
+  return <DelayImpact delay={delay} options={replanned.options} />;
+}
+
+function DelayImpact({ delay, options }: { delay: Delay; options: Option[] }) {
+  const { initial, broken, extraDays, lateIds, isBroken, span } = useImpact(delay, options);
 
   return (
     <div className="flex min-h-screen flex-1">
@@ -82,11 +88,17 @@ export function DelayPage({ delay }: { delay: Delay }) {
   );
 }
 
-type PanelProps = { delay: Delay; onChange: (d: Delay) => void; onReplan: () => void };
+type PanelProps = { delay: Delay; replanned: Replanned; onChange: (d: Delay) => void; onReplan: () => void };
 
 // Shown in the app's right rail, beside the content sheet.
-export function DelayPanel({ delay, onChange, onReplan }: PanelProps) {
-  const { broken, job, extraDays, shifted, isBroken } = useImpact(delay);
+export function DelayPanel({ replanned, ...props }: PanelProps) {
+  if (!replanned.options) return <Notice error={replanned.error} />;
+  return <DelayForm {...props} options={replanned.options} />;
+}
+
+function DelayForm({ delay, options, onChange, onReplan }: Omit<PanelProps, 'replanned'> & { options: Option[] }) {
+  const { jobs } = usePlanData();
+  const { broken, job, extraDays, shifted, isBroken } = useImpact(delay, options);
 
   return (
         <section aria-label="Gecikme Bildir" className="flex flex-1 flex-col justify-between gap-6">

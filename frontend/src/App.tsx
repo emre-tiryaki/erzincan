@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { defaultDelay, type Delay } from './api.ts';
+import { defaultDelay, resetDelay, type Delay } from './api.ts';
+import { PlanDataLoader, useReplan } from './plan-data.tsx';
 import type { Assignment } from './data/roads.ts';
 import { go, useRoute } from './route.ts';
 import { Sidebar } from './components/Sidebar.tsx';
@@ -15,16 +16,20 @@ export function App() {
   const [reported, setReported] = useState(false);
   const [roadId, setRoadId] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  // The server keeps the active delay: the delay page sends every change, options show the reported one.
+  const replanned = useReplan(route === 'gecikme' || (route === 'secenekler' && reported) ? delay : null);
 
   const page = {
     harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
     plan: <PlanPage />,
-    gecikme: <DelayPage delay={delay} />,
+    gecikme: <DelayPage delay={delay} replanned={replanned} />,
     secenekler: (
       <OptionsPage
         delay={delay}
         reported={reported}
-        onReset={() => {
+        replanned={replanned}
+        onReset={async () => {
+          await resetDelay();
           setDelay(defaultDelay);
           setReported(false);
           go('plan');
@@ -46,6 +51,7 @@ export function App() {
     gecikme: (
       <DelayPanel
         delay={delay}
+        replanned={replanned}
         onChange={setDelay}
         onReplan={() => {
           setReported(true);
@@ -57,6 +63,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <PlanDataLoader>
       <div className="flex h-screen w-full overflow-hidden bg-bg">
         <Sidebar route={route} />
         {/* Content sits on a white sheet with rounded corners; the sidebar color shows around them. */}
@@ -102,6 +109,7 @@ export function App() {
           )}
         </AnimatePresence>
       </div>
+      </PlanDataLoader>
     </MotionConfig>
   );
 }

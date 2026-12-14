@@ -3,9 +3,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MapContainer, Polyline, TileLayer, Tooltip } from 'react-leaflet';
 import { latLngBounds, type Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { jobs } from '../api.ts';
 import { jobIcon, jobTone, toneClass } from '../format.ts';
 import { go } from '../route.ts';
+import { usePlanData } from '../plan-data.tsx';
 import { roadById, roads, type Assignment } from '../data/roads.ts';
 import { Button, Icon, IconButton } from '../components/ui.tsx';
 
@@ -121,6 +121,7 @@ export function MapPanel({
   onAssign: (a: Assignment) => void;
 }) {
   const road = roadById(roadId);
+  const { jobs } = usePlanData();
   const assigned = jobs.filter((j) => assignments.some((a) => a.roadId === roadId && a.jobId === j.id));
   const free = jobs.filter((j) => !assigned.includes(j));
   const [jobId, setJobId] = useState('');
