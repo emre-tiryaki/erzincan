@@ -63,6 +63,22 @@ describe('MapPanel', () => {
     expect(within(choices).getByRole('radio', { name: /İçme suyu hattı/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
   });
+  it('picks the agency from a dropdown of the recorded agencies or takes a new name', async () => {
+    render(<MapPanel roadId="demo-sokak" />);
+    const select = screen.getByRole('combobox', { name: 'Kurum' });
+    const names = within(select).getAllByRole('option').map((o) => o.textContent);
+    expect(names).toEqual(['Kurum seçin', ...demoPlanFixture.agencies.map((a) => a.name), 'Yeni kurum…']);
+    expect(screen.queryByRole('textbox', { name: 'Yeni kurum adı' })).toBeNull();
+    await userEvent.selectOptions(select, 'Yeni kurum…');
+    expect(screen.getByRole('textbox', { name: 'Yeni kurum adı' })).toBeInTheDocument();
+  });
+
+  it('chooses the start date on a dial that only turns forward', () => {
+    render(<MapPanel roadId="demo-sokak" />);
+    const dial = screen.getByRole('slider', { name: 'Başlangıç tarihi' });
+    expect(dial).toHaveAttribute('aria-valuemin', '0');
+    expect(screen.getByRole('status', { name: 'Seçilen tarih' })).toHaveTextContent('Planlayıcı yerleştirir');
+  });
 });
 
 describe('MapPage', () => {

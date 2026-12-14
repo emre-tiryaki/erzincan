@@ -10,9 +10,13 @@ import { usePlanData, useSetPlanData } from '../plan-data.tsx';
 import { ApiError, createJob, loadDemo, type Job, type PlanData, type Street } from '../api.ts';
 import { Button, Icon, IconButton } from '../components/ui.tsx';
 import { ConflictCheck } from '../components/ConflictCheck.tsx';
+import { DayDial } from '../components/DayDial.tsx';
 
 // three.js is large: load the 3D street model only when it is opened.
 const StreetModel = lazy(() => import('../components/StreetModel.tsx').then((m) => ({ default: m.StreetModel })));
+
+// Agency dropdown value that asks for a new agency name.
+const NEW_AGENCY = '__new__';
 
 // Latest start day the map form offers, counted from the plan's start date.
 const MAX_START_DAY = 90;
@@ -234,7 +238,9 @@ function JobForm({ road }: { road: Street | undefined }) {
   const { agencies, startDate } = usePlanData();
   const setPlanData = useSetPlanData();
   const [type, setType] = useState('');
-  const [agencyName, setAgencyName] = useState('');
+  const [agencyChoice, setAgencyChoice] = useState('');
+  const [newAgency, setNewAgency] = useState('');
+  const agencyName = agencyChoice === NEW_AGENCY ? newAgency : agencyChoice;
   const [duration, setDuration] = useState('');
   const [cost, setCost] = useState('');
   const [startDay, setStartDay] = useState(0);
@@ -312,21 +318,32 @@ function JobForm({ road }: { road: Street | undefined }) {
         </div>
       </div>
 
-      <label className="flex flex-col gap-2">
-        <span className="text-label-sm text-on-surface-variant">Kurum</span>
-        <input
-          className={field}
-          list="agencies"
-          value={agencyName}
-          disabled={!road}
-          onChange={(e) => setAgencyName(e.target.value)}
-        />
-        <datalist id="agencies">
-          {agencies.map((a) => (
-            <option key={a.id} value={a.name} />
-          ))}
-        </datalist>
-      </label>
+      <div className="flex flex-col gap-2">
+        <label className="flex flex-col gap-2">
+          <span className="text-label-sm text-on-surface-variant">Kurum</span>
+          <select className={field} value={agencyChoice} disabled={!road} onChange={(e) => setAgencyChoice(e.target.value)}>
+            <option value="" disabled>
+              Kurum seçin
+            </option>
+            {agencies.map((a) => (
+              <option key={a.id} value={a.name}>
+                {a.name}
+              </option>
+            ))}
+            <option value={NEW_AGENCY}>Yeni kurum…</option>
+          </select>
+        </label>
+        {agencyChoice === NEW_AGENCY && (
+          <input
+            className={field}
+            aria-label="Yeni kurum adı"
+            placeholder="Kurum adı"
+            value={newAgency}
+            disabled={!road}
+            onChange={(e) => setNewAgency(e.target.value)}
+          />
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-2">
@@ -362,21 +379,17 @@ function JobForm({ road }: { road: Street | undefined }) {
           </span>
           {startDay > 0 && <span className="text-body-sm text-on-surface-variant">İleri tarihli, ayrı kazı</span>}
         </div>
-        <input
-          type="range"
-          min={0}
-          max={MAX_START_DAY}
+        <DayDial
           value={startDay}
+          max={MAX_START_DAY}
+          onChange={setStartDay}
+          startDate={startDate}
           disabled={!road}
-          aria-label="Başlangıç tarihi"
-          aria-valuetext={startDay === 0 ? 'Planlayıcı yerleştirir' : dayDate(startDate, startDay)}
-          onChange={(e) => setStartDay(Number(e.target.value))}
-          className="w-full touch-pan-y accent-accent disabled:opacity-40"
+          label="Başlangıç tarihi"
         />
         <div className="flex justify-between text-label-sm text-on-surface-variant tabular-nums">
-          <span>{shortDayDate(startDate, 0)}</span>
           <span>{startDay === 0 ? 'İlk plan' : `+${startDay} gün`}</span>
-          <span>{shortDayDate(startDate, MAX_START_DAY)}</span>
+          <span>Sürükleyin veya kaydırın</span>
         </div>
       </div>
 
