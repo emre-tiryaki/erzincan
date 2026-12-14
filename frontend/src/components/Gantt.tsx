@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { agencyName, type Plan } from '../api.ts';
+import { agencyName, streetName, type Plan } from '../api.ts';
 import { usePlanData } from '../plan-data.tsx';
 import { shortDayDate } from '../demo-date.ts';
 import { depthLabel, jobIcon, jobTone, toneClass, type Tone } from '../format.ts';
@@ -23,7 +23,7 @@ type Props = {
 
 // Gantt-style timeline. Rows follow the job list order so bars slide sideways when the plan changes.
 export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFuture = false }: Props) {
-  const { jobs, futureJobs, agencies, startDate } = usePlanData();
+  const { jobs, futureJobs, agencies, streets, startDate } = usePlanData();
   const step = compact ? 5 : 7;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
   // compact cards keep percentages so they fit; the full chart uses pixels
@@ -117,8 +117,8 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
                     {later && <Badge>İleri tarihli · ayrı kazı</Badge>}
                   </span>
                   {!compact && (
-                    <span className="truncate text-body-sm text-on-surface-variant" title={agencyName(job, agencies)}>
-                      {depthLabel[job.depth]} · {agencyName(job, agencies)}
+                    <span className="truncate text-body-sm text-on-surface-variant" title={`${agencyName(job, agencies)} · ${streetName(job, streets)}`}>
+                      {depthLabel[job.depth]} · {agencyName(job, agencies)} · {streetName(job, streets)}
                     </span>
                   )}
                 </div>

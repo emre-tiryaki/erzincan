@@ -1,3 +1,4 @@
+import { streetName } from '../api.ts';
 import { tl } from '../format.ts';
 import { finishDate } from '../demo-date.ts';
 import { go } from '../route.ts';
@@ -6,7 +7,10 @@ import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
 export function PlanPage() {
-  const { plan, startDate, streets, futureJobs } = usePlanData();
+  const { plan, jobs, startDate, streets, futureJobs } = usePlanData();
+  const names = [...new Set([...jobs, ...futureJobs].map((j) => streetName(j, streets)))];
+  const crumb =
+    names.length === 1 ? names[0] : `${names.length} sokak: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}`;
   const span = Math.max(plan.finishDay, ...futureJobs.map((j) => j.plannedDay! + j.durationDays));
   if (plan.jobs.length === 0) {
     return (
@@ -26,7 +30,7 @@ export function PlanPage() {
   }
   return (
     <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
-      <PageHeader crumb={streets.length === 1 ? streets[0].name : 'Kazı planı'} title="Plan">
+      <PageHeader crumb={crumb} title="Plan">
         <Button variant="secondary" onClick={() => go('gecikme')}>
           <Icon name="report_problem" className="text-[18px] text-warning" />
           Gecikme Bildir

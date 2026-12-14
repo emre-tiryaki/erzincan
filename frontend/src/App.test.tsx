@@ -183,7 +183,7 @@ describe('App demo flow', () => {
     const requests = vi.spyOn(globalThis, 'fetch');
     try {
       open('secenekler');
-      expect(await screen.findByText('İçme suyu hattı gecikmesi: 5 gün')).toBeInTheDocument();
+      expect(await screen.findByText('Renkli Çakıl Sokağı · İçme suyu hattı gecikmesi: 5 gün')).toBeInTheDocument();
       expect(await screen.findByRole('article', { name: 'Seçenek A' })).toBeInTheDocument();
       expect(requests.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
     } finally {
