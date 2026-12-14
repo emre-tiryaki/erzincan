@@ -32,7 +32,7 @@ describe('demo flow', () => {
     // 1. Initial plan, no options yet.
     const initial = (await call('GET', '/plan')) as { plan: Plan };
     expect(initial.plan.jobs.length).toBeGreaterThan(0);
-    expect(await call('GET', '/options')).toEqual({ delay: null, options: [], excluded: [] });
+    expect(await call('GET', '/options')).toEqual({ delay: null, options: [], excluded: [], streetIds: [] });
 
     // 2. The water job is delayed and the plan breaks.
     const broken = await call('POST', '/delay', demoDelay);
@@ -57,10 +57,10 @@ describe('demo flow', () => {
 
     // 4. Reset brings back the initial plan and clears the options.
     expect(await call('POST', '/reset')).toEqual(initial);
-    expect(await call('GET', '/options')).toEqual({ delay: null, options: [], excluded: [] });
+    expect(await call('GET', '/options')).toEqual({ delay: null, options: [], excluded: [], streetIds: [] });
 
     // 5. The demo replays with the same results.
     expect(await call('POST', '/delay', demoDelay)).toEqual(broken);
-    expect(await call('GET', '/options')).toEqual({ delay, options, excluded });
+    expect(await call('GET', '/options')).toEqual({ delay, options, excluded, streetIds: ['demo-sokak'] });
   });
 });

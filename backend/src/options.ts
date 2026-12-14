@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { explainOptions } from '../../planner/src/planner.ts';
-import { delaySchema } from './delay.ts';
+import { breakPlan, delaySchema } from './delay.ts';
 import type { DemoStore } from './demo-store.ts';
 import { planSchema } from './plan.ts';
 
@@ -39,8 +39,8 @@ const optionSchema = {
   },
 } as const;
 
-// Options for the active delay, plus the candidates left out and why.
-// Before any delay there is nothing to compare: { delay: null, options: [], excluded: [] }.
+// Options for the active delay, plus the candidates left out and why, and the streets whose own plan the delay breaks.
+// Before any delay there is nothing to compare: { delay: null, options: [], excluded: [], streetIds: [] }.
 export async function optionsRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
   app.get(
     '/options',
@@ -49,10 +49,11 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
         response: {
           200: {
             type: 'object',
-            required: ['delay', 'options', 'excluded'],
+            required: ['delay', 'options', 'excluded', 'streetIds'],
             properties: {
               delay: { ...delaySchema, type: ['object', 'null'] },
               options: { type: 'array', items: optionSchema },
+              streetIds: { type: 'array', items: { type: 'string' } },
               excluded: {
                 type: 'array',
                 items: {
@@ -67,9 +68,11 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
       },
     },
     async () => {
-      const { jobs, activeDelay, winterBan, futureJobs } = store.getState();
-      if (!activeDelay) return { delay: null, options: [], excluded: [] };
-      return { delay: activeDelay, ...explainOptions(jobs, activeDelay, winterBan, futureJobs) };
+      const { jobs, plan, activeDelay, winterBan, futureJobs } = store.getState();
+      if (!activeDelay) return { delay: null, options: [], excluded: [], streetIds: [] };
+      const street = new Map(jobs.map((j) => [j.id, j.streetId]));
+      const streetIds = [...new Set(breakPlan(jobs, plan, activeDelay).conflicts.map((c) => street.get(c.withJobId)!))];
+      return { delay: activeDelay, ...explainOptions(jobs, activeDelay, winterBan, futureJobs), streetIds };
     },
   );
 }
