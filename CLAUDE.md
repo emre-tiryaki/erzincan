@@ -71,6 +71,11 @@ Backend (`backend/`, Fastify; run `npm install` first):
 - Lint (ESLint + Prettier check): `cd backend && npm run lint`
 - Format with Prettier: `cd backend && npm run format`
 
+Docker (backend + frontend, build context is the repo root):
+
+- Start: `docker compose up --build` (web UI `http://localhost:8080`, API `http://localhost:3000`)
+- Stop: `docker compose down`
+
 CI (`.github/workflows/ci.yml`) runs planner type checks and tests, backend type checks, lint and tests, and the frontend build and tests on every PR to `main`.
 
 Frontend (`frontend/`, Vite + React + TypeScript + Tailwind v4 + Motion):

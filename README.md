@@ -29,6 +29,16 @@ Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3
 
 Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturup demo kayıtlarını yükler. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
 
+## Docker ile çalıştırma
+
+Yalnızca Docker (Compose ile) gerekir. Depo kökünde çalıştırın.
+
+```sh
+docker compose up --build
+```
+
+Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağlık kontrolü için `curl localhost:3000/health` kullanın. `docker compose down` servisleri durdurur. SQLite dosyası `backend-data` adlı Docker volume'ünde kalır. Mobil uygulama Expo Go ile çalışır ve 3000 portundaki API'ye bağlanır.
+
 ## Demo provası
 
 1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.
