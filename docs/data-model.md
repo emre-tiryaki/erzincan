@@ -13,7 +13,7 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `Job` | `streetId`, `agencyId` | İşin yapıldığı sokağın ve işi üstlenen kurumun kimlikleri. |
 | `Job` | `type` | İşin görünen adı, örneğin İçme suyu hattı. |
 | `Job` | `depth` | `Depth` değeri. `deep` derin hat, `shallow` sığ hat, `surface` yüzey işi. |
-| `Job` | `depthMeters` | İsteğe bağlı, hattın yerden metre cinsinden derinliği. Haritadan iş eklerken iş türünden gelir (`frontend/src/format.ts`, `jobKinds`): kanalizasyon 2.0, içme suyu 1.5, elektrik 1.0, doğalgaz 0.8, fiber 0.5, asfalt 0.1. Sokağın 3B modeli ve derinlik çakışması uyarısı bunu kullanır. |
+| `Job` | `depthMeters` | İsteğe bağlı, hattın yerden metre cinsinden derinliği. Haritadan iş eklerken iş türünden gelir (`frontend/src/format.ts`, `jobKinds`): kanalizasyon 2.0, içme suyu 1.5, elektrik 1.0, doğalgaz 0.8, fiber 0.5, asfalt 0.1. Derinlik çakışması uyarısı bu değeri kullanır. |
 | `Job` | `durationDays`, `cost` | İşin gün cinsinden süresi ve TL cinsinden kendi bedeli. |
 | `Job` | `urgent` | İşin acil olup olmadığını belirtir. |
 | `Job` | `dependsOn` | İsteğe bağlı iş kimlikleri listesi. Bu işler bitince ilgili iş başlayabilir. |

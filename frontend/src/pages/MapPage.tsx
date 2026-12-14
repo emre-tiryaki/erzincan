@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip } from 'react-leaflet';
 import { divIcon, latLngBounds, type LeafletEvent, type Map as LeafletMap, type Path } from 'leaflet';
@@ -11,9 +11,6 @@ import { ApiError, createJob, loadDemo, type Job, type PlanData, type Street } f
 import { Button, Icon, IconButton } from '../components/ui.tsx';
 import { ConflictCheck } from '../components/ConflictCheck.tsx';
 import { DayDial } from '../components/DayDial.tsx';
-
-// three.js is large: load the 3D street model only when it is opened.
-const StreetModel = lazy(() => import('../components/StreetModel.tsx').then((m) => ({ default: m.StreetModel })));
 
 // Agency dropdown value that asks for a new agency name.
 const NEW_AGENCY = '__new__';
@@ -113,9 +110,7 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
   const query = streetQuery.trim().toLocaleLowerCase('tr-TR');
   const matches = query ? streets.filter((street) => street.name.toLocaleLowerCase('tr-TR').includes(query)) : [];
   const setPlanData = useSetPlanData();
-  const [modelOpen, setModelOpen] = useState(false);
   const [demoError, setDemoError] = useState<string>();
-  const selected = streets.find((s) => s.id === roadId);
   const empty = data.jobs.length === 0 && data.futureJobs.length === 0;
 
   return (
@@ -215,17 +210,6 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
             <h1 className="text-title-md">Harita</h1>
             <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
             <span className="text-body-sm text-on-surface-variant tabular-nums">{planned.length} planlı sokak</span>
-            <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
-            <button
-              type="button"
-              disabled={!selected}
-              title={selected ? undefined : 'Önce haritadan bir sokak seçin'}
-              onClick={() => setModelOpen(true)}
-              className="flex min-h-[32px] items-center gap-1 rounded bg-primary px-2 text-label-lg text-white disabled:opacity-40"
-            >
-              <Icon name="view_in_ar" className="text-[18px]" />
-              3B model
-            </button>
             {empty && (
               <button
                 type="button"
@@ -262,11 +246,6 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
           </div>
         </div>
       </div>
-      {modelOpen && selected && (
-        <Suspense fallback={null}>
-          <StreetModel road={selected} onClose={() => setModelOpen(false)} />
-        </Suspense>
-      )}
     </div>
   );
 }

@@ -27,7 +27,7 @@ export interface Job {
   agencyId: Agency['id'];
   type: string;
   depth: Depth;
-  depthMeters?: number; // hattın yerden derinliği (m); 3B görünüm ve derinlik çakışması için
+  depthMeters?: number; // hattın yerden derinliği (m), derinlik çakışması kontrolü için
   durationDays: number;
   cost: number;
   urgent: boolean;
