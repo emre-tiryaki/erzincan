@@ -143,3 +143,48 @@ describe('POST /jobs', () => {
     expect(res.json().error.code).toBe('VALIDATION_ERROR');
   });
 });
+
+describe('POST /jobs/preview', () => {
+  const preview = (app: ReturnType<typeof buildApp>, payload: object) =>
+    app.inject({ method: 'POST', url: '/jobs/preview', payload });
+
+  it('tells where the job would start and which jobs it would shift, without saving it', async () => {
+    const app = buildApp({ logger: false });
+    const fiber = { ...job, type: 'Fiber hat', depth: 'shallow', durationDays: 2, cost: 60000 };
+    await post(app, fiber);
+    const before = (await app.inject('/plan')).json();
+    const res = await preview(app, { ...job, earliestDay: 0 });
+
+    expect(res.statusCode).toBe(200);
+    // Deep lines go first: the water line takes day 0 and pushes the fiber line back.
+    expect(res.json()).toEqual({
+      startDay: 0,
+      endDay: 5,
+      shifted: [{ jobId: 'fiber-hat', fromDay: 0, toDay: 5 }],
+    });
+    expect((await app.inject('/plan')).json()).toEqual(before);
+  });
+
+  it('starts the job later than the chosen day when the street is busy', async () => {
+    const app = buildApp({ logger: false });
+    await post(app, job);
+    const res = await preview(app, { ...job, type: 'Kanalizasyon hattı', earliestDay: 2 });
+
+    expect(res.json()).toEqual({ startDay: 5, endDay: 10, shifted: [] });
+  });
+
+  it('keeps a later dated job on its own day', async () => {
+    const res = await preview(buildApp({ logger: false }), { ...job, plannedDay: 30 });
+
+    expect(res.json()).toEqual({ startDay: 30, endDay: 35, shifted: [] });
+  });
+
+  it('rejects a job the planner cannot schedule and an invalid job', async () => {
+    const app = buildApp({ logger: false }, ':memory:', demoData);
+    const asphalt = { ...job, streetId: 'demo-sokak', type: 'Nihai asfalt', depth: 'surface', finalAsphalt: true };
+
+    expect((await preview(app, asphalt)).json().error.code).toBe('BAD_REQUEST');
+    expect((await preview(app, { ...job, durationDays: 0 })).json().error.code).toBe('VALIDATION_ERROR');
+    expect((await preview(app, { ...job, streetId: 'yok-sokak' })).statusCode).toBe(400);
+  });
+});

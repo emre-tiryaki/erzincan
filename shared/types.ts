@@ -78,6 +78,13 @@ export interface NewJob extends Pick<Job, 'streetId' | 'type' | 'depth' | 'depth
   plannedDay?: number;
 }
 
+// POST /jobs/preview: where a new job would start and the planned jobs it would push later.
+export interface JobPreview {
+  startDay: number;
+  endDay: number; // exclusive
+  shifted: { jobId: string; fromDay: number; toDay: number }[];
+}
+
 export interface PlanData {
   jobs: Job[];
   plan: Plan;

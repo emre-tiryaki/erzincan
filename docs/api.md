@@ -113,6 +113,21 @@ Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `
 | Planlayıcının yerleştiremediği iş (ör. aynı sokağa ikinci nihai asfalt) | 400 | `BAD_REQUEST`, kayıt yazılmaz |
 | `durationDays: 0` veya eksik alan | 400 | `VALIDATION_ERROR` |
 
+## POST /jobs/preview
+
+`POST /jobs` ile aynı gövdeyi alır ama işi **kaydetmez**: işi bir transaction içinde planlayıp geri alır ve işin plandaki yerini `200` ile döndürür. Harita formu bunu alanlar değiştikçe çağırır; seçilen tarihten sonra başlayacak işi ve kaydıracağı mevcut işleri kaydetmeden önce gösterir. `startDay`/`endDay` işin başlangıç ve (hariç) bitiş günüdür; `plannedDay` verilen ileri tarihli işte `startDay` o gündür. `shifted`, ilk plandaki başlangıcı bu iş yüzünden değişecek işleri listeler.
+
+```bash
+curl -X POST localhost:3000/jobs/preview -H 'content-type: application/json' \
+  -d '{"streetId":"fevzi-pasa-caddesi","agencyName":"Erzincan Belediyesi","type":"İçme suyu hattı","depth":"deep","durationDays":5,"cost":300000,"urgent":false,"earliestDay":2}'
+```
+
+```json
+{ "startDay": 5, "endDay": 10, "shifted": [{ "jobId": "fiber-hat", "fromDay": 3, "toDay": 10 }] }
+```
+
+Hatalar `POST /jobs` ile aynıdır: bilinmeyen sokak ve planlayıcının yerleştiremediği iş `400 BAD_REQUEST`, geçersiz gövde `400 VALIDATION_ERROR`.
+
 ## POST /demo
 
 Jüri demosu için: [demo işlerini](../shared/test-data.ts) (doğalgaz arıza, içme suyu, kanalizasyon, elektrik, fiber, nihai asfalt ve ileri tarihli fiber genişletme) gerçek bir sokağa, Fevzi Paşa Caddesi'ne yazar. Önerilen gecikmeyi su işi için 6 gün olarak ayarlar ve `GET /plan` ile aynı biçimde plan verisini `200` ile döndürür. Haritadaki "Demo verisini yükle" düğmesi bunu çağırır; düğme yalnızca veritabanında iş yokken görünür.

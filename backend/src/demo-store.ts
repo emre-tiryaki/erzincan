@@ -5,6 +5,7 @@ import {
   type Agency,
   type Delay,
   type Job,
+  type JobPreview,
   type NewJob,
   type PlanData,
   type Street,
@@ -113,10 +114,12 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
     return id;
   };
 
-  function addJob(job: NewJob): string {
+  // Writes the job and plans it inside a transaction; keep: false rolls the write back (a dry run).
+  function writeJob(job: NewJob, keep: boolean): { id: string; before: State; after: State } {
     if (!hasStreet.get(job.streetId)) throw new RangeError(`Unknown street: ${job.streetId}`);
     db.exec('BEGIN IMMEDIATE');
     try {
+      const before = load();
       const name = job.agencyName.trim();
       const agencyId = slug(name);
       if (!hasAgency.get(agencyId)) insertAgency.run(agencyId, name);
@@ -136,17 +139,33 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
         job.plannedDay ?? null,
       );
       // Never keep a job the planner cannot schedule (e.g. a second final asphalt on the street): /plan would break.
+      let after: State;
       try {
-        load();
+        after = load();
       } catch (error) {
         throw new RangeError(error instanceof Error ? error.message : 'Plan kurulamadı', { cause: error });
       }
-      db.exec('COMMIT');
-      return id;
+      db.exec(keep ? 'COMMIT' : 'ROLLBACK');
+      return { id, before, after };
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  const addJob = (job: NewJob): string => writeJob(job, true).id;
+
+  // Where the job would land in the plan and which planned jobs it would push later, without saving it.
+  function previewJob(job: NewJob): JobPreview {
+    const { id, before, after } = writeJob(job, false);
+    const at = (state: State, jobId: string) => state.plan.jobs.find((s) => s.jobId === jobId);
+    const own = at(after, id);
+    const startDay = own?.startDay ?? job.plannedDay!;
+    const shifted = before.plan.jobs.flatMap(({ jobId, startDay: fromDay }) => {
+      const toDay = at(after, jobId)!.startDay;
+      return toDay === fromDay ? [] : [{ jobId, fromDay, toDay }];
+    });
+    return { startDay, endDay: startDay + job.durationDays, shifted };
   }
 
   type State = PlanData & { activeDelay: Delay | null; winterBan?: WinterBan };
@@ -221,6 +240,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
     },
     getState: readState,
     addJob,
+    previewJob,
     loadDemo,
     applyDelay({ jobId, days }: Delay) {
       if (!isValidDelayDays(days)) {
