@@ -18,6 +18,11 @@ describe('StreetList', () => {
     expect(screen.getByText('350 m')).toBeTruthy();
   });
 
+  it('scrolls the street cards sideways', async () => {
+    await render(<StreetList streets={neighborhood(onTime, new Date(2026, 10, 16))} onSelect={jest.fn()} />);
+    expect(screen.getByTestId('street-list').props.horizontal).toBe(true);
+  });
+
   it('shows no distance without a location', async () => {
     await render(<StreetList streets={neighborhood(onTime, new Date(2026, 10, 16))} onSelect={jest.fn()} />);
     expect(screen.queryByText(/ m$/)).toBeNull();
