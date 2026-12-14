@@ -19,6 +19,7 @@ export const newJobSchema = {
     cost: { type: 'number', minimum: 0 },
     urgent: { type: 'boolean' },
     finalAsphalt: { type: 'boolean' },
+    earliestDay: { type: 'integer', minimum: 0 },
     plannedDay: { type: 'integer', minimum: 0 },
   },
 } as const;

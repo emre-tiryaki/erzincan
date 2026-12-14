@@ -6,7 +6,7 @@ import { MAX_DELAY_DAYS, type Agency, type Delay, type Job, type Street, type Wi
 // https://api.openstreetmap.org/api/0.6/map.json?bbox=39.47,39.73,39.51,39.76
 import erzincanStreets from './erzincan-streets.json' with { type: 'json' };
 
-const VERSION = 4;
+const VERSION = 5;
 
 const schema = `
   CREATE TABLE streets (
@@ -26,6 +26,7 @@ const schema = `
     cost REAL NOT NULL CHECK (cost >= 0),
     urgent INTEGER NOT NULL CHECK (urgent IN (0, 1)),
     final_asphalt INTEGER CHECK (final_asphalt IN (0, 1)),
+    earliest_day INTEGER CHECK (earliest_day >= 0),
     planned_day INTEGER CHECK (planned_day >= 0),
     position INTEGER NOT NULL DEFAULT 0
   ) STRICT;
@@ -82,8 +83,9 @@ export function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: 
 
   const insertJob = db.prepare(`
     INSERT INTO jobs
-      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, planned_day, position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, earliest_day,
+       planned_day, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const [position, job] of jobs.entries()) {
     insertJob.run(
@@ -97,6 +99,7 @@ export function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: 
       job.cost,
       Number(job.urgent),
       job.finalAsphalt === undefined ? null : Number(job.finalAsphalt),
+      job.earliestDay ?? null,
       job.plannedDay ?? null,
       position,
     );
@@ -140,10 +143,11 @@ export function openDatabase(path: string, content?: DatabaseContent): DatabaseS
       db.exec(schema);
       insert(db, content ?? realStreets);
       db.exec(`PRAGMA user_version = ${VERSION}`);
-    } else if (version === 2 || version === 3) {
+    } else if (version === 2 || version === 3 || version === 4) {
       // Keep every existing record. Version 2 files were created without streets; add the real ones.
-      // Both lack line depths (#67).
-      db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
+      // Versions 2 and 3 lack line depths (#67); all lack earliest start days.
+      if (version !== 4) db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
+      db.exec('ALTER TABLE jobs ADD COLUMN earliest_day INTEGER CHECK (earliest_day >= 0)');
       if (version === 2) insert(db, realStreets);
       db.exec(`PRAGMA user_version = ${VERSION}`);
     } else if (version !== VERSION) {

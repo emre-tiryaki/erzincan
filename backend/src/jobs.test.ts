@@ -72,6 +72,29 @@ describe('POST /jobs', () => {
     expect(body.futureJobs).toMatchObject([{ id: 'icme-suyu-hatti', plannedDay: 30 }]);
   });
 
+  it('plans a job with a chosen start date in the initial plan, not as a later dated job', async () => {
+    const app = buildApp({ logger: false });
+    const repair = {
+      ...job,
+      type: 'Doğalgaz arıza onarımı',
+      depth: 'shallow',
+      durationDays: 1,
+      cost: 20000,
+      urgent: true,
+    };
+    const fiber = { ...job, type: 'Fiber hat', depth: 'shallow', durationDays: 2, cost: 60000 };
+    await post(app, repair);
+    expect((await post(app, { ...fiber, earliestDay: 1 })).statusCode).toBe(201);
+    const body = (await app.inject('/plan')).json();
+
+    expect(body.futureJobs).toEqual([]);
+    expect(body.jobs.at(-1)).toMatchObject({ id: 'fiber-hat', earliestDay: 1 });
+    expect(body.plan.jobs).toEqual([
+      { jobId: 'dogalgaz-ariza-onarimi', startDay: 0, endDay: 1 },
+      { jobId: 'fiber-hat', startDay: 1, endDay: 3 },
+    ]);
+  });
+
   it('stores final asphalt and urgent flags', async () => {
     const app = buildApp({ logger: false });
     const body = (
@@ -112,6 +135,7 @@ describe('POST /jobs', () => {
     { type: '' },
     { agencyName: '' },
     { plannedDay: -1 },
+    { earliestDay: -1 },
   ])('rejects an invalid job %o', async (change) => {
     const res = await post(buildApp({ logger: false }), { ...job, ...change });
 
