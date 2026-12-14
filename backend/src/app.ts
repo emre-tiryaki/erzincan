@@ -1,5 +1,6 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
+import { planRoutes } from './plan.ts';
 
 // Every error response has this shape: { error: { code, message } }.
 function errorBody(code: string, message: string) {
@@ -28,6 +29,7 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }) {
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
+  app.register(planRoutes);
 
   return app;
 }
