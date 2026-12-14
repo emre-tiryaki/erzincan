@@ -128,6 +128,13 @@ export function explainOptions(
   return optionsFor(jobs, delay, ban, future);
 }
 
+function recommendedOption(options: Option[]): Option | undefined {
+  return options.filter((option) => option.violations.length === 0).sort((a, b) => a.cost - b.cost)[0];
+}
+
+// Recommend the cheapest option that breaks no rule. Only a suggestion; AYKOME decides.
+export const recommend = (options: Option[]): Option['id'] | undefined => recommendedOption(options)?.id;
+
 const BREAKPOINT_LABELS = { absorbed: 'Plan esner', 'winter-ban': 'Kış yasağına girer, iş bahara kalır' };
 
 // Kırılma noktaları: 0..maxDays gün gecikmede kurallara uyan en ucuz seçeneğin sonucu, ardışık aynı sonuçlar tek aralık.
@@ -136,11 +143,7 @@ export function findBreakpoints(jobs: Job[], jobId: string, ban?: WinterBan, max
   const initial = buildInitialPlan(jobs, ban);
   const bands: Breakpoint[] = [];
   for (let days = 0; days <= maxDays; days++) {
-    const best = days
-      ? optionsFor(jobs, { jobId, days }, ban)
-          .options.filter((o) => !o.violations.length)
-          .sort((a, b) => a.cost - b.cost)[0]
-      : undefined;
+    const best = days ? recommendedOption(optionsFor(jobs, { jobId, days }, ban).options) : undefined;
     const digs = best ? best.excavationCount - initial.excavationCount : 0;
     const kind: Breakpoint['kind'] = best?.winterBan ? 'winter-ban' : digs > 0 ? 'extra-digs' : 'absorbed';
     const extraDigs = kind === 'extra-digs' ? digs : 0;
