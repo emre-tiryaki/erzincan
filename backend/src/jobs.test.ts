@@ -16,6 +16,14 @@ const post = (app: ReturnType<typeof buildApp>, payload: object) =>
   app.inject({ method: 'POST', url: '/jobs', payload });
 
 describe('POST /jobs', () => {
+  it('keeps the line depth in meters', async () => {
+    const app = buildApp({ logger: false });
+    const res = await post(app, { ...job, depthMeters: 1.5 });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().jobs[0].depthMeters).toBe(1.5);
+    expect((await post(app, { ...job, depthMeters: -1 })).statusCode).toBe(400);
+  });
+
   it('records a job on a real street, creates its agency and plans it', async () => {
     const app = buildApp({ logger: false });
     const res = await post(app, job);

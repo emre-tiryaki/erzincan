@@ -1,10 +1,21 @@
 import type { ReactNode } from 'react';
 import { render as rtlRender, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
 import type { PlanData } from '../api.ts';
-import { jobsOnStreet, MapPanel } from './MapPage.tsx';
+import { jobsOnStreet, MapPage, MapPanel } from './MapPage.tsx';
+
+// jsdom has no WebGL: the 3D canvas is a stub.
+vi.mock('@react-three/fiber', () => ({ Canvas: () => <div data-testid="canvas" /> }));
+vi.mock('@react-three/drei', () => ({
+  Bounds: () => null,
+  Edges: () => null,
+  Html: () => null,
+  OrbitControls: () => null,
+  Outlines: () => null,
+}));
 
 const quiet = { id: 'sessiz-sokak', name: 'Sessiz Sokak', lines: [] };
 const data: PlanData = { ...demoPlanFixture, streets: [...demoPlanFixture.streets, quiet] };
@@ -51,5 +62,25 @@ describe('MapPanel', () => {
     expect(within(choices).getByRole('radio', { name: /Fiber hat/ }).closest('label')).toHaveTextContent('lan');
     expect(within(choices).getByRole('radio', { name: /İçme suyu hattı/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
+  });
+});
+
+describe('MapPage', () => {
+  it('opens the 3D model of the selected street in a dialog and closes it', async () => {
+    render(<MapPage roadId="demo-sokak" onSelect={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: '3B model' }));
+    expect(await screen.findByRole('dialog', { name: 'Renkli Çakıl Sokağı 3B modeli' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Kapat' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the 3D model button disabled until a street is selected', () => {
+    render(<MapPage roadId={null} onSelect={() => {}} />);
+    expect(screen.getByRole('button', { name: '3B model' })).toBeDisabled();
+  });
+
+  it('shows the depth conflict check of the recorded lines', () => {
+    render(<MapPage roadId={null} onSelect={() => {}} />);
+    expect(screen.getByRole('list', { name: 'Çakışma kontrolü' })).toBeInTheDocument();
   });
 });

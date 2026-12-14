@@ -156,6 +156,7 @@ describe('file-backed demo database', () => {
     db.exec(`
       DELETE FROM streets;
       INSERT INTO streets VALUES ('kendi-sokak', 'Kendi Sokağım', '[]');
+      ALTER TABLE jobs DROP COLUMN depth_meters;
       PRAGMA user_version = 2;
     `);
     db.close();
@@ -167,6 +168,42 @@ describe('file-backed demo database', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it("drops main's version 2 file, the synthetic seed with line depths, and starts empty", async () => {
+    mkdirSync(dirname(path), { recursive: true });
+    const db = new DatabaseSync(path);
+    db.exec(`
+      CREATE TABLE streets (id TEXT PRIMARY KEY, name TEXT);
+      CREATE TABLE jobs (id TEXT PRIMARY KEY, street_id TEXT, depth_meters REAL);
+      INSERT INTO streets VALUES ('demo-sokak', 'Renkli Çakıl Sokağı');
+      INSERT INTO jobs VALUES ('icme-suyu', 'demo-sokak', 1.5);
+      PRAGMA user_version = 2;
+    `);
+    db.close();
+    const app = buildApp({ logger: false }, path);
+    try {
+      const plan = (await app.inject('/plan')).json();
+      expect(plan.streets).toEqual(erzincanStreets);
+      expect(plan.jobs).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('adds the line depth column to a version 3 file and keeps its jobs', async () => {
+    await withApp(async () => {});
+    const db = new DatabaseSync(path);
+    db.exec('ALTER TABLE jobs DROP COLUMN depth_meters; PRAGMA user_version = 3;');
+    db.close();
+    await withApp(async (app) => {
+      const jobs = (await app.inject('/plan')).json().jobs as { id: string; depthMeters?: number }[];
+      expect(jobs.map((j) => j.id)).toEqual(demoJobs.map((j) => j.id));
+      expect(jobs.every((j) => j.depthMeters === undefined)).toBe(true);
+    });
+    const reopened = new DatabaseSync(path);
+    expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 });
+    reopened.close();
   });
 
   it('serves street geometry stored in the database', async () => {

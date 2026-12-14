@@ -66,17 +66,17 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
   "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı", "lines": [[[39.746, 39.5], [39.746, 39.502]]] }],
   "agencies": [{ "id": "su-kanalizasyon", "name": "Duru Pınar Su ve Kanalizasyon İdaresi" }],
   "futureJobs": [
-    { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
+    { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
   ],
   "startDate": "2026-11-14",
   "suggestedDelay": { "jobId": "icme-suyu", "days": 6 },
   "jobs": [
-    { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "durationDays": 1, "cost": 20000, "urgent": true },
-    { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "durationDays": 5, "cost": 300000, "urgent": false },
-    { "id": "kanalizasyon", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "Kanalizasyon hattı", "depth": "deep", "durationDays": 4, "cost": 250000, "urgent": false },
-    { "id": "elektrik", "streetId": "demo-sokak", "agencyId": "elektrik", "type": "Elektrik kablosu", "depth": "shallow", "durationDays": 3, "cost": 120000, "urgent": false },
-    { "id": "fiber", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false },
-    { "id": "asfalt", "streetId": "demo-sokak", "agencyId": "belediye", "type": "Nihai asfalt", "depth": "surface", "durationDays": 2, "cost": 150000, "urgent": false, "finalAsphalt": true }
+    { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "depthMeters": 0.8, "durationDays": 1, "cost": 20000, "urgent": true },
+    { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "depthMeters": 1.5, "durationDays": 5, "cost": 300000, "urgent": false },
+    { "id": "kanalizasyon", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "Kanalizasyon hattı", "depth": "deep", "depthMeters": 2, "durationDays": 4, "cost": 250000, "urgent": false },
+    { "id": "elektrik", "streetId": "demo-sokak", "agencyId": "elektrik", "type": "Elektrik kablosu", "depth": "shallow", "depthMeters": 1, "durationDays": 3, "cost": 120000, "urgent": false },
+    { "id": "fiber", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false },
+    { "id": "asfalt", "streetId": "demo-sokak", "agencyId": "belediye", "type": "Nihai asfalt", "depth": "surface", "depthMeters": 0.1, "durationDays": 2, "cost": 150000, "urgent": false, "finalAsphalt": true }
   ],
   "plan": {
     "jobs": [
@@ -102,16 +102,28 @@ Web haritasında bir sokağa tanımlanan işi veritabanına yazar ve `GET /plan`
 
 ```bash
 curl -X POST localhost:3000/jobs -H 'content-type: application/json' \
-  -d '{"streetId":"fevzi-pasa-caddesi","agencyName":"Erzincan Belediyesi","type":"İçme suyu hattı","depth":"deep","durationDays":5,"cost":300000,"urgent":false}'
+  -d '{"streetId":"fevzi-pasa-caddesi","agencyName":"Erzincan Belediyesi","type":"İçme suyu hattı","depth":"deep","depthMeters":1.5,"durationDays":5,"cost":300000,"urgent":false}'
 ```
 
-Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `surface`), `durationDays` (1 veya üstü tam sayı), `cost` (0 veya üstü), `urgent`. İsteğe bağlı: `finalAsphalt`, `plannedDay` (0 veya üstü tam sayı).
+Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `surface`), `durationDays` (1 veya üstü tam sayı), `cost` (0 veya üstü), `urgent`. İsteğe bağlı: `depthMeters` (hattın metre cinsinden derinliği, 0 veya üstü; harita bunu iş türünden gönderir), `finalAsphalt`, `plannedDay` (0 veya üstü tam sayı).
 
 | İstek | Durum | Yanıt |
 | --- | --- | --- |
 | Bilinmeyen `streetId` | 400 | `{"error":{"code":"BAD_REQUEST","message":"Unknown street: yok-sokak"}}` |
 | Planlayıcının yerleştiremediği iş (ör. aynı sokağa ikinci nihai asfalt) | 400 | `BAD_REQUEST`, kayıt yazılmaz |
 | `durationDays: 0` veya eksik alan | 400 | `VALIDATION_ERROR` |
+
+## POST /demo
+
+Jüri demosu için: [demo işlerini](../shared/test-data.ts) (doğalgaz arıza, içme suyu, kanalizasyon, elektrik, fiber, nihai asfalt ve ileri tarihli fiber genişletme) gerçek bir sokağa, Fevzi Paşa Caddesi'ne yazar. Önerilen gecikmeyi su işi için 6 gün olarak ayarlar ve `GET /plan` ile aynı biçimde plan verisini `200` ile döndürür. Haritadaki "Demo verisini yükle" düğmesi bunu çağırır; düğme yalnızca veritabanında iş yokken görünür.
+
+```bash
+curl -X POST localhost:3000/demo
+```
+
+| İstek | Durum | Yanıt |
+| --- | --- | --- |
+| Veritabanında zaten iş var | 409 | `{"error":{"code":"NOT_EMPTY","message":"..."}}`, hiçbir şey yazılmaz |
 
 ## POST /delay
 

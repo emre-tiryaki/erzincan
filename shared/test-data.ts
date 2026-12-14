@@ -1,4 +1,5 @@
-// Test-only data: the app ships no seed and serves only what is in the database. Tests insert this.
+// Demo data: the app ships no seed and serves only what is in the database. Tests insert this; POST /demo
+// loads it onto a real street of an empty database for the jury demo.
 import type { Agency, Delay, Job, Street, WinterBan } from './types.ts';
 
 export const demoStreets: Street[] = [
@@ -30,6 +31,7 @@ export const demoJobs: Job[] = [
     agencyId: 'dogalgaz',
     type: 'Doğalgaz arıza onarımı',
     depth: 'shallow',
+    depthMeters: 0.8,
     durationDays: 1,
     cost: 20_000,
     urgent: true,
@@ -40,6 +42,7 @@ export const demoJobs: Job[] = [
     agencyId: 'su-kanalizasyon',
     type: 'İçme suyu hattı',
     depth: 'deep',
+    depthMeters: 1.5,
     durationDays: 5,
     cost: 300_000,
     urgent: false,
@@ -50,6 +53,7 @@ export const demoJobs: Job[] = [
     agencyId: 'su-kanalizasyon',
     type: 'Kanalizasyon hattı',
     depth: 'deep',
+    depthMeters: 2.0,
     durationDays: 4,
     cost: 250_000,
     urgent: false,
@@ -60,6 +64,7 @@ export const demoJobs: Job[] = [
     agencyId: 'elektrik',
     type: 'Elektrik kablosu',
     depth: 'shallow',
+    depthMeters: 1.0,
     durationDays: 3,
     cost: 120_000,
     urgent: false,
@@ -70,6 +75,7 @@ export const demoJobs: Job[] = [
     agencyId: 'telekom',
     type: 'Fiber hat',
     depth: 'shallow',
+    depthMeters: 0.5,
     durationDays: 2,
     cost: 60_000,
     urgent: false,
@@ -80,6 +86,7 @@ export const demoJobs: Job[] = [
     agencyId: 'belediye',
     type: 'Nihai asfalt',
     depth: 'surface',
+    depthMeters: 0.1,
     durationDays: 2,
     cost: 150_000,
     urgent: false,
@@ -95,6 +102,7 @@ export const demoFutureJobs: Job[] = [
     agencyId: 'telekom',
     type: 'Fiber hat genişletme',
     depth: 'shallow',
+    depthMeters: 0.5,
     durationDays: 2,
     cost: 60_000,
     urgent: false,

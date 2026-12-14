@@ -6,7 +6,7 @@ import { MAX_DELAY_DAYS, type Agency, type Delay, type Job, type Street, type Wi
 // ODbL). Real geometry, not synthetic: the only records the app writes into a new database.
 import erzincanStreets from './erzincan-streets.json' with { type: 'json' };
 
-const VERSION = 3;
+const VERSION = 4;
 
 const schema = `
   CREATE TABLE streets (
@@ -21,6 +21,7 @@ const schema = `
     agency_id TEXT NOT NULL REFERENCES agencies(id),
     type TEXT NOT NULL,
     depth TEXT NOT NULL CHECK (depth IN ('deep', 'shallow', 'surface')),
+    depth_meters REAL CHECK (depth_meters >= 0),
     duration_days INTEGER NOT NULL CHECK (duration_days > 0),
     cost REAL NOT NULL CHECK (cost >= 0),
     urgent INTEGER NOT NULL CHECK (urgent IN (0, 1)),
@@ -50,7 +51,8 @@ const schema = `
   ) STRICT;
 `;
 
-// Version 1 files hold only the old synthetic seed; they are dropped and recreated empty.
+// Version 1 files, and main's version 2 files (synthetic seed plus depth_meters), hold only the old synthetic
+// seed; they are dropped and recreated empty.
 const dropVersion1 = `
   DROP TABLE IF EXISTS delays;
   DROP TABLE IF EXISTS job_dependencies;
@@ -72,16 +74,16 @@ export interface DatabaseContent {
 
 const realStreets: DatabaseContent = { streets: erzincanStreets as Street[], agencies: [], jobs: [] };
 
-function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: DatabaseContent) {
+export function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: DatabaseContent) {
   const street = db.prepare('INSERT OR IGNORE INTO streets (id, name, lines) VALUES (?, ?, ?)');
-  const agency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
+  const agency = db.prepare('INSERT OR IGNORE INTO agencies (id, name) VALUES (?, ?)');
   for (const { id, name, lines } of streets) street.run(id, name, JSON.stringify(lines));
   for (const { id, name } of agencies) agency.run(id, name);
 
   const insertJob = db.prepare(`
     INSERT INTO jobs
-      (id, street_id, agency_id, type, depth, duration_days, cost, urgent, final_asphalt, planned_day, position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, planned_day, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const [position, job] of jobs.entries()) {
     insertJob.run(
@@ -90,6 +92,7 @@ function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: Databas
       job.agencyId,
       job.type,
       job.depth,
+      job.depthMeters ?? null,
       job.durationDays,
       job.cost,
       Number(job.urgent),
@@ -120,20 +123,28 @@ function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: Databas
   }
 }
 
+const hasColumn = (db: DatabaseSync, table: string, column: string) =>
+  db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`).get(column) !== undefined;
+
 export function openDatabase(path: string, content?: DatabaseContent): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
     const version = db.prepare('PRAGMA user_version').get()?.user_version;
-    if (version === 0 || version === 1) {
-      if (version === 1) db.exec(dropVersion1);
+    // Two different version 2 files exist: main's (#67) added jobs.depth_meters to the synthetic seed, this
+    // branch's had real records but no streets. The depth column tells them apart.
+    const syntheticV2 = version === 2 && hasColumn(db, 'jobs', 'depth_meters');
+    if (version === 0 || version === 1 || syntheticV2) {
+      if (version !== 0) db.exec(dropVersion1);
       db.exec(schema);
       insert(db, content ?? realStreets);
       db.exec(`PRAGMA user_version = ${VERSION}`);
-    } else if (version === 2) {
-      // Version 2 files were created without streets; add the real ones and keep every existing record.
-      insert(db, realStreets);
+    } else if (version === 2 || version === 3) {
+      // Keep every existing record. Version 2 files were created without streets; add the real ones.
+      // Both lack line depths (#67).
+      db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
+      if (version === 2) insert(db, realStreets);
       db.exec(`PRAGMA user_version = ${VERSION}`);
     } else if (version !== VERSION) {
       throw new Error(`Unsupported database schema version: ${version}`);

@@ -106,6 +106,12 @@ Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–60 gün
 
 **Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
 
+## Derinlik çakışması: `findDepthConflicts(jobs, threshold = 0.3)`
+
+Aynı `streetId` üzerindeki, farklı kurumlara ait her iş çiftine bakar (bir kurum kendi hatlarını kendisi koordine eder). Derinlik farkı `DEPTH_CONFLICT_METERS` (0.3 m) değerinin altındaysa `{ jobId, withJobId, streetId, gapMeters }` döner. `depthMeters` alanı olmayan işler ve nihai asfalt atlanır. Tarihe bakmaz: tek ekipli planda işler zaten ardışıktır.
+
+Harita ekranı bu fonksiyonu veritabanındaki tüm işlerle (ilk plan ve ileri tarihli) çağırır. Demo verisinde doğalgaz (0.8 m) ile elektrik (1.0 m) aynı sokakta olduğu için kırmızı uyarı çıkar; aynı kurumun fiber hattı ile fiber genişletmesi çakışma sayılmaz. Uyarı yalnızca öneridir.
+
 ## Demo senaryosu
 
 İçme suyu işi 6 gün gecikir. İlk plan 17. günde, yani yasak başlamadan biter. Gecikme A ve C'deki işleri yasağa iter; 6 günlük gecikme gerçekte ~3 aya döner:

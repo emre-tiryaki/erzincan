@@ -70,6 +70,9 @@ export const createJob = (job: NewJob) =>
     request<PlanData>('/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(job) }),
   );
 
+// Jury demo: the demo jobs onto a real street of an empty database (POST /demo).
+export const loadDemo = () => queueWrite(() => request<PlanData>('/demo', { method: 'POST' }));
+
 export const resetDelay = () => queueWrite(() => request<PlanData>('/reset', { method: 'POST' }));
 
 // Records the delay on the server (it replaces any earlier one) and returns the replanned options.

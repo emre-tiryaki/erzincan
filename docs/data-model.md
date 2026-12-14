@@ -13,10 +13,15 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `Job` | `streetId`, `agencyId` | İşin yapıldığı sokağın ve işi üstlenen kurumun kimlikleri. |
 | `Job` | `type` | İşin görünen adı, örneğin İçme suyu hattı. |
 | `Job` | `depth` | `Depth` değeri. `deep` derin hat, `shallow` sığ hat, `surface` yüzey işi. |
+| `Job` | `depthMeters` | İsteğe bağlı, hattın yerden metre cinsinden derinliği. Haritadan iş eklerken iş türünden gelir (`frontend/src/format.ts`, `jobKinds`): kanalizasyon 2.0, içme suyu 1.5, elektrik 1.0, doğalgaz 0.8, fiber 0.5, asfalt 0.1. Sokağın 3B modeli ve derinlik çakışması uyarısı bunu kullanır. |
 | `Job` | `durationDays`, `cost` | İşin gün cinsinden süresi ve TL cinsinden kendi bedeli. |
 | `Job` | `urgent` | İşin acil olup olmadığını belirtir. |
 | `Job` | `dependsOn` | İsteğe bağlı iş kimlikleri listesi. Bu işler bitince ilgili iş başlayabilir. |
 | `Job` | `finalAsphalt` | İsteğe bağlı işaret. `true` ise iş, aynı sokakta diğer işlerden sonra yapılacak nihai asfaltı temsil eder. |
+
+## Derinlik çakışması
+
+`DepthConflict` (`jobId`, `withJobId`, `streetId`, `gapMeters`): aynı sokakta derinlik farkı 0.3 m'den az olan iki hat. Yalnızca uyarıdır, karar AYKOME'nindir. Hesap: [planner-algorithm.md](planner-algorithm.md#derinlik-çakışması-finddepthconflictsjobs-threshold--03).
 
 ## Plan ve gecikme
 
@@ -85,7 +90,18 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 | `plan_settings` | İsteğe bağlı. Başlangıç tarihi, kış yasağı aralığı ve önerilen gecikme. Kayıt yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir, plan o tarihte sabit kalır; kış yasağı ve önerilen gecikme yoktur. |
 | `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
 
-[Şema](../backend/src/database.ts) ilk açılışta oluşturulur ve yalnızca Erzincan merkezinin gerçek sokakları ([OpenStreetMap anlık görüntüsü](../backend/src/erzincan-streets.json), © OpenStreetMap katkıcıları, ODbL) yazılır; iş, kurum veya sentetik kayıt yoktur. Şema 2 dosyasına bu sokaklar eklenir, mevcut kayıtlar korunur. Testler kayıtlarını `buildApp`'e verir ve bunlar yalnızca yeni veritabanına yazılır. Şema 1 sürümündeki eski dosya (yalnızca sentetik seed içerir) açılışta silinip yeniden oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
+[Şema](../backend/src/database.ts) ilk açılışta oluşturulur ve yalnızca Erzincan merkezinin gerçek sokakları ([OpenStreetMap anlık görüntüsü](../backend/src/erzincan-streets.json), © OpenStreetMap katkıcıları, ODbL) yazılır; iş, kurum veya sentetik kayıt yoktur. Testler kayıtlarını `buildApp`'e verir ve bunlar yalnızca yeni veritabanına yazılır. Jüri demosu için `POST /demo`, [demo işlerini](../shared/test-data.ts) boş bir veritabanında gerçek bir sokağa (Fevzi Paşa Caddesi) yazar; haritadaki "Demo verisini yükle" düğmesi bunu çağırır.
+
+Şema sürümü `PRAGMA user_version` ile tutulur; güncel sürüm 4'tür (`jobs.depth_meters`: hattın metre cinsinden derinliği). Eski dosyalar açılışta şöyle işlenir:
+
+| Sürüm | İçerik | Açılışta |
+| --- | --- | --- |
+| 1 | Eski sentetik seed | Silinir, boş olarak yeniden kurulur. |
+| 2 (`depth_meters` sütunu var) | main'deki #67 sürümü: sentetik seed ve derinlikler | Silinir, boş olarak yeniden kurulur. |
+| 2 (`depth_meters` sütunu yok) | Sokaksız oluşturulmuş gerçek kayıtlar | Sütun ve gerçek sokaklar eklenir, kayıtlar korunur. |
+| 3 | Gerçek kayıtlar, derinlik yok | Sütun eklenir, kayıtlar korunur. |
+
+Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
 
 ## Sentetik maliyet parametreleri
 

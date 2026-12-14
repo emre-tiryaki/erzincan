@@ -1,4 +1,4 @@
-import type { Breakpoint, Delay, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
+import type { Breakpoint, Delay, DepthConflict, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
 import { isValidDelayDays, MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
 
@@ -256,4 +256,21 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
     });
   }
   return options;
+}
+
+export const DEPTH_CONFLICT_METERS = 0.3;
+
+// Aynı sokakta, farklı kurumların derinlik farkı eşiğin altında kalan hat çiftleri. Bir kurum kendi hatlarını
+// kendisi koordine eder. Asfalt ve derinliği bilinmeyen işler atlanır.
+export function findDepthConflicts(jobs: Job[], threshold = DEPTH_CONFLICT_METERS): DepthConflict[] {
+  const lines = jobs.filter((j) => j.depthMeters !== undefined && !j.finalAsphalt);
+  const out: DepthConflict[] = [];
+  lines.forEach((a, i) => {
+    for (const b of lines.slice(i + 1)) {
+      const gapMeters = Math.round(Math.abs(a.depthMeters! - b.depthMeters!) * 100) / 100;
+      if (a.streetId === b.streetId && a.agencyId !== b.agencyId && gapMeters < threshold)
+        out.push({ jobId: a.id, withJobId: b.id, streetId: a.streetId, gapMeters });
+    }
+  });
+  return out;
 }

@@ -11,6 +11,7 @@ const jobSchema = {
     agencyId: { type: 'string' },
     type: { type: 'string' },
     depth: { type: 'string', enum: ['deep', 'shallow', 'surface'] },
+    depthMeters: { type: 'number' },
     durationDays: { type: 'integer' },
     cost: { type: 'number' },
     urgent: { type: 'boolean' },

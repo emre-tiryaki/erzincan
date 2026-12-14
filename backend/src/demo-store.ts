@@ -10,9 +10,11 @@ import {
   type Street,
   type WinterBan,
 } from '../../shared/types.ts';
-import { openDatabase, type DatabaseContent } from './database.ts';
+import { demoAgencies, demoDelay, demoFutureJobs, demoJobs } from '../../shared/test-data.ts';
+import { insert, openDatabase, type DatabaseContent } from './database.ts';
 
-interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'dependsOn'> {
+interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'dependsOn' | 'depthMeters'> {
+  depthMeters: number | null;
   urgent: number;
   finalAsphalt: number | null;
   plannedDay: number | null;
@@ -41,7 +43,7 @@ const slug = (text: string) =>
 export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   const db = openDatabase(path, content);
   const selectJobs = db.prepare(`
-    SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth,
+    SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth, depth_meters AS depthMeters,
            duration_days AS durationDays, cost, urgent,
            final_asphalt AS finalAsphalt, planned_day AS plannedDay
     FROM jobs ORDER BY position, id
@@ -70,9 +72,34 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   const insertAgency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
   const insertJob = db.prepare(`
     INSERT INTO jobs
-      (id, street_id, agency_id, type, depth, duration_days, cost, urgent, final_asphalt, planned_day, position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM jobs))
+      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, planned_day, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM jobs))
   `);
+
+  const countJobs = db.prepare('SELECT COUNT(*) AS n FROM jobs');
+  const setSuggestedDelay = db.prepare(
+    'UPDATE plan_settings SET suggested_job_id = ?, suggested_days = ? WHERE id = 1',
+  );
+
+  // Jury demo: the demo jobs on one real street, with the suggested water delay. Only into a database without
+  // jobs, so it never mixes with recorded work; returns false otherwise.
+  function loadDemo(streetId: string): boolean {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if ((countJobs.get() as { n: number }).n > 0) {
+        db.exec('ROLLBACK');
+        return false;
+      }
+      const jobs = [...demoJobs, ...demoFutureJobs].map((job) => ({ ...job, streetId }));
+      insert(db, { streets: [], agencies: demoAgencies, jobs });
+      setSuggestedDelay.run(demoDelay.jobId, demoDelay.days);
+      db.exec('COMMIT');
+      return true;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
 
   // First free id: base, base-2, base-3, ...
   const freeId = (base: string, taken: { get: (id: string) => unknown }) => {
@@ -95,6 +122,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
         agencyId,
         job.type.trim(),
         job.depth,
+        job.depthMeters ?? null,
         job.durationDays,
         job.cost,
         Number(job.urgent),
@@ -134,10 +162,11 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
       const jobs: Job[] = [];
       const futureJobs: Job[] = [];
       for (const row of selectJobs.all() as unknown as JobRow[]) {
-        const { urgent, finalAsphalt, plannedDay, ...fields } = row;
+        const { urgent, finalAsphalt, plannedDay, depthMeters, ...fields } = row;
         const job: Job = { ...fields, urgent: urgent === 1 };
         const dependsOn = dependencies.get(job.id);
         if (dependsOn) job.dependsOn = dependsOn;
+        if (depthMeters !== null) job.depthMeters = depthMeters;
         if (finalAsphalt !== null) job.finalAsphalt = finalAsphalt === 1;
         if (plannedDay !== null) {
           job.plannedDay = plannedDay;
@@ -185,6 +214,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
     },
     getState: readState,
     addJob,
+    loadDemo,
     applyDelay({ jobId, days }: Delay) {
       if (!isValidDelayDays(days)) {
         throw new RangeError(`Delay days must be an integer from 1 to ${MAX_DELAY_DAYS}`);

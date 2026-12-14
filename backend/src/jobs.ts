@@ -14,6 +14,7 @@ export const newJobSchema = {
     agencyName: text,
     type: text,
     depth: { type: 'string', enum: ['deep', 'shallow', 'surface'] },
+    depthMeters: { type: 'number', minimum: 0 },
     durationDays: { type: 'integer', minimum: 1 },
     cost: { type: 'number', minimum: 0 },
     urgent: { type: 'boolean' },

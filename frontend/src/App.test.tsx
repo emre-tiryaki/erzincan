@@ -42,7 +42,7 @@ describe('App demo flow', () => {
     expect(await screen.findByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Fiber hat');
     expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
     const { jobs, agencies } = await fetchPlan();
-    expect(jobs).toMatchObject([{ type: 'Fiber hat', depth: 'shallow', durationDays: 2, cost: 60000 }]);
+    expect(jobs).toMatchObject([{ type: 'Fiber hat', depth: 'shallow', depthMeters: 0.5, durationDays: 2, cost: 60000 }]);
     expect(agencies).toMatchObject([{ name: 'Bulut Örgü Telekom' }]);
   });
 
@@ -89,6 +89,24 @@ describe('App demo flow', () => {
     expect(screen.queryAllByRole('button', { name: /Sokağı|Caddesi/ })).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Planı Gör' }));
     expect(await screen.findByText('Veritabanında kayıtlı iş yok.')).toBeInTheDocument();
+  });
+
+  it('loads the demo jobs onto a real street of an empty database in one click', async () => {
+    const fevzi = { id: 'fevzi-pasa-caddesi', name: 'Fevzi Paşa Caddesi', lines: demoStreets[0].lines };
+    useBackendFetch({ streets: [fevzi], agencies: [], jobs: [] });
+    open('');
+    await userEvent.click(await screen.findByRole('button', { name: 'Demo verisini yükle' }));
+    expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Demo verisini yükle' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Çakışma riski/ })).toHaveLength(2);
+    window.location.hash = 'gecikme';
+    expect(await screen.findByRole('button', { name: 'Yeniden Planla' })).toBeInTheDocument();
+  });
+
+  it('hides the demo button when the database already has jobs', async () => {
+    open('');
+    await screen.findByText('1 planlı sokak');
+    expect(screen.queryByRole('button', { name: 'Demo verisini yükle' })).toBeNull();
   });
 
   it('shows the broken plan after a delay', async () => {
