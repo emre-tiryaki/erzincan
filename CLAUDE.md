@@ -58,7 +58,7 @@ Planner (`planner/`, Node 22.18+ runs its TypeScript natively, no install needed
 
 Backend (`backend/`, Fastify; run `npm install` first):
 
-- Dev server (watch mode, port 3000 or `PORT`): `cd backend && npm run dev`
+- Dev server (watch mode, port 3000 or `PORT`; CORS allows `CORS_ORIGIN`, default `http://localhost:5173`): `cd backend && npm run dev`
 - Build to `dist/`: `cd backend && npm run build`
 - Start the built server: `cd backend && npm start`
 - Health check: `curl localhost:3000/health`
@@ -73,5 +73,5 @@ Frontend commands: add them here when the app is scaffolded.
 
 Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
 
-- `backend/`: Fastify API. `src/app.ts` builds the app (`buildApp`), `src/server.ts` starts it.
+- `backend/`: Fastify API. `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it.
 - `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).
