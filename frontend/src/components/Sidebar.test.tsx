@@ -29,3 +29,18 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: 'Kenar çubuğunu genişlet' })).toBeInTheDocument();
   });
 });
+
+describe('Sidebar collapsed hints', () => {
+  it('shows the item name beside the icon on hover only when collapsed', async () => {
+    render(<Sidebar route="plan" />);
+    await userEvent.hover(screen.getByRole('link', { name: 'Harita' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Kenar çubuğunu daralt' }));
+    await userEvent.hover(screen.getByRole('link', { name: 'Harita' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Harita');
+
+    await userEvent.unhover(screen.getByRole('link', { name: 'Harita' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
