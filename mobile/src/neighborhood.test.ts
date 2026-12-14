@@ -29,11 +29,11 @@ describe('streetWorks', () => {
     expect(streetWorks(street, delayed, during).works.at(-1)?.job.finalAsphalt).toBe(true);
   });
 
-  it('shows the active delay on the street it shifts', () => {
+  it('shows option A shift of the street as the active delay', () => {
     const s = streetWorks(street, delayed, during);
-    expect(s.delayDays).toBe(6);
+    expect(s.delayDays).toBe(97); // final asphalt moves from day 17 to day 114 over the winter ban
     expect(s.delayedJob?.id).toBe('icme-suyu');
-    expect(s.finish).toEqual(new Date(2026, 11, 6));
+    expect(s.finish).toEqual(new Date(2027, 2, 7));
   });
 
   it('shows no delay while the server has none', () => {
@@ -44,12 +44,24 @@ describe('streetWorks', () => {
 });
 
 describe('later dated jobs', () => {
-  it('shows a job with a planned day on its street, dated from the plan start', () => {
+  it('lists a job with a planned day apart from the plan, dated from the plan start', () => {
+    const s = streetWorks(street, onTime, during);
+    expect(s.later).toMatchObject([{ job: { id: 'fiber-genisleme' }, status: 'planned' }]);
+    expect(s.later[0].start).toEqual(new Date(2027, 3, 13)); // day 150
+    expect(s.works.map((w) => w.job.id)).not.toContain('fiber-genisleme');
+  });
+
+  it('adds no delay and keeps the final asphalt date', () => {
+    const s = streetWorks(street, onTime, during);
+    expect(s.delayDays).toBe(0);
+    expect(s.finish).toEqual(new Date(2026, 10, 30)); // final asphalt, not the later fiber job
+  });
+
+  it('lists a street with only a later dated job as planned', () => {
     const data = { ...onTime, jobs: [], plan: { ...onTime.plan, jobs: [] }, futureJobs: demoFutureJobs };
     const s = streetWorks(street, data, during);
-    expect(s.works).toMatchObject([{ job: { id: 'fiber-genisleme' }, status: 'planned' }]);
-    expect(s.works[0].start).toEqual(new Date(2027, 3, 13)); // day 150
-    expect(s.finish).toEqual(new Date(2027, 3, 14));
+    expect(s.delayDays).toBe(0);
+    expect(streetStatus(s)).toBe('planned');
     expect(neighborhood(data, during).map((w) => w.road.id)).toEqual([street]);
   });
 });
@@ -58,7 +70,8 @@ describe('streetStatus', () => {
   it('is active, planned, done or none', () => {
     expect(streetStatus(streetWorks(street, onTime, during))).toBe('active');
     expect(streetStatus(streetWorks(street, onTime, before))).toBe('planned');
-    expect(streetStatus(streetWorks(street, onTime, after))).toBe('done');
+    expect(streetStatus(streetWorks(street, onTime, after))).toBe('planned'); // the later fiber job is still ahead
+    expect(streetStatus(streetWorks(street, { ...onTime, futureJobs: [] }, after))).toBe('done');
     expect(streetStatus(streetWorks(quietStreet.id, onTime, during))).toBe('none');
   });
 });
