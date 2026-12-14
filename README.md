@@ -27,7 +27,7 @@ npm run dev --prefix frontend -- --strictPort
 
 Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3000/health` adresinden açın. Varsayılanları değiştirirseniz backend'de `PORT` ve `CORS_ORIGIN`, frontend'de `VITE_API_URL` değerlerini eşleştirin. Harita altlığı internet bağlantısı kullanır.
 
-Backend ilk açılışta `backend/data/demo.sqlite` dosyasını boş oluşturur; hazır veya sentetik kayıt yüklemez. Web ve mobil yalnızca veritabanındaki sokak, kurum ve işleri gösterir; kayıt yoksa boş durum gösterir. Eski sürümün (şema 1) dosyası açılışta silinip boş olarak yeniden oluşturulur. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
+Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturur ve yalnızca Erzincan merkezinin gerçek sokaklarını (OpenStreetMap, `backend/src/erzincan-streets.json`) yazar; iş, kurum veya sentetik kayıt yüklemez. Web ve mobil yalnızca veritabanındaki sokak, kurum ve işleri gösterir; kayıt yoksa boş durum gösterir. Eski sürümün (şema 1) dosyası açılışta silinip yeniden oluşturulur; şema 2 dosyasına sokaklar eklenir, diğer kayıtlar korunur. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
 
 Mobil uygulamayı (vatandaş görünümü) denemek için API çalışırken üçüncü bir terminalde başlatın ve QR kodu Expo Go ile okutun. Telefon ile bilgisayar aynı ağda olmalıdır.
 

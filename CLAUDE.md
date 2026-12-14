@@ -61,7 +61,7 @@ Backend (`backend/`, Fastify; run `npm install` first):
 - Dev server (watch mode, port 3000 or `PORT`; CORS allows `CORS_ORIGIN`, default `http://localhost:5173`): `cd backend && npm run dev`
 - Build to `dist/` (compiled from the repo root, so it includes `planner/` and `shared/`): `cd backend && npm run build`
 - Start the built server: `cd backend && npm start`
-- SQLite storage: `DB_PATH` defaults to `backend/data/demo.sqlite`. Custom relative paths resolve from the process working directory. The first start creates an empty database (no seed); a schema-1 file is dropped and recreated empty. Tests pass `demoData` from `shared/test-data.ts` to `buildApp` and use `:memory:` or a temporary file to verify persistence.
+- SQLite storage: `DB_PATH` defaults to `backend/data/demo.sqlite`. Custom relative paths resolve from the process working directory. The first start creates the database with only the real Erzincan streets (OSM, `backend/src/erzincan-streets.json`), no jobs or synthetic records; a schema-1 file is dropped and recreated, a schema-2 file gets the streets added. Tests pass `demoData` from `shared/test-data.ts` to `buildApp` and use `:memory:` or a temporary file to verify persistence.
 - Health check: `curl localhost:3000/health`
 - Test (Vitest; API tests use Fastify `inject` on `buildApp({ logger: false })`): `cd backend && npm test`
   `src/build.test.ts` also builds and starts the compiled server on port 3999.

@@ -2,8 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { MAX_DELAY_DAYS, type Agency, type Delay, type Job, type Street, type WinterBan } from '../../shared/types.ts';
+// Erzincan city-centre main streets, a static snapshot of OpenStreetMap data (© OpenStreetMap contributors,
+// ODbL). Real geometry, not synthetic: the only records the app writes into a new database.
+import erzincanStreets from './erzincan-streets.json' with { type: 'json' };
 
-const VERSION = 2;
+const VERSION = 3;
 
 const schema = `
   CREATE TABLE streets (
@@ -58,7 +61,8 @@ const dropVersion1 = `
   DROP TABLE IF EXISTS streets;
 `;
 
-// Records to put into a new database. The app passes none, so it starts empty; tests pass their fixtures.
+// Records to put into a new database. The app passes none, so it starts with the real streets only;
+// tests pass their fixtures.
 export interface DatabaseContent {
   streets: Street[];
   agencies: Agency[];
@@ -66,8 +70,10 @@ export interface DatabaseContent {
   settings?: { startDate: string; winterBan?: WinterBan; suggestedDelay: Delay | null };
 }
 
+const realStreets: DatabaseContent = { streets: erzincanStreets as Street[], agencies: [], jobs: [] };
+
 function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: DatabaseContent) {
-  const street = db.prepare('INSERT INTO streets (id, name, lines) VALUES (?, ?, ?)');
+  const street = db.prepare('INSERT OR IGNORE INTO streets (id, name, lines) VALUES (?, ?, ?)');
   const agency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
   for (const { id, name, lines } of streets) street.run(id, name, JSON.stringify(lines));
   for (const { id, name } of agencies) agency.run(id, name);
@@ -123,7 +129,11 @@ export function openDatabase(path: string, content?: DatabaseContent): DatabaseS
     if (version === 0 || version === 1) {
       if (version === 1) db.exec(dropVersion1);
       db.exec(schema);
-      if (content) insert(db, content);
+      insert(db, content ?? realStreets);
+      db.exec(`PRAGMA user_version = ${VERSION}`);
+    } else if (version === 2) {
+      // Version 2 files were created without streets; add the real ones and keep every existing record.
+      insert(db, realStreets);
       db.exec(`PRAGMA user_version = ${VERSION}`);
     } else if (version !== VERSION) {
       throw new Error(`Unsupported database schema version: ${version}`);

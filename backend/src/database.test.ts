@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoData, demoDelay, demoFutureJobs, demoJobs, demoStreets } from '../../shared/test-data.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
+import erzincanStreets from './erzincan-streets.json' with { type: 'json' };
 
 describe('file-backed demo database', () => {
   let directory: string;
@@ -84,11 +85,17 @@ describe('file-backed demo database', () => {
     });
   });
 
-  it('starts empty: no seed, so every endpoint serves only what is in the database', async () => {
+  it('starts with the real Erzincan streets and no jobs, agencies or other made-up records', async () => {
     const app = buildApp({ logger: false }, path);
     try {
       const plan = (await app.inject('/plan')).json();
-      expect(plan).toMatchObject({ jobs: [], streets: [], agencies: [], futureJobs: [], suggestedDelay: null });
+      expect(plan).toMatchObject({ jobs: [], agencies: [], futureJobs: [], suggestedDelay: null });
+      expect(plan.streets).toEqual(erzincanStreets);
+      expect(plan.streets.length).toBeGreaterThan(5);
+      for (const street of plan.streets) {
+        expect(street.name).not.toBe('');
+        expect(street.lines.every((line: unknown[]) => line.length >= 2)).toBe(true);
+      }
       expect(plan.plan.jobs).toEqual([]);
       expect(plan.startDate).toBe(new Date().toISOString().slice(0, 10));
       expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [] });
@@ -99,7 +106,7 @@ describe('file-backed demo database', () => {
     }
   });
 
-  it('drops an old version 1 file with the synthetic seed and recreates it empty', async () => {
+  it('drops an old version 1 file with the synthetic seed and recreates it with the real streets only', async () => {
     mkdirSync(dirname(path), { recursive: true });
     const db = new DatabaseSync(path);
     db.exec(`
@@ -111,7 +118,28 @@ describe('file-backed demo database', () => {
     db.close();
     const app = buildApp({ logger: false }, path);
     try {
-      expect((await app.inject('/plan')).json().streets).toEqual([]);
+      const plan = (await app.inject('/plan')).json();
+      expect(plan.streets).toEqual(erzincanStreets);
+      expect(plan.jobs).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('adds the real streets to a version 2 file created without them', async () => {
+    await buildApp({ logger: false }, path).close();
+    const db = new DatabaseSync(path);
+    db.exec(`
+      DELETE FROM streets;
+      INSERT INTO streets VALUES ('kendi-sokak', 'Kendi Sokağım', '[]');
+      PRAGMA user_version = 2;
+    `);
+    db.close();
+    const app = buildApp({ logger: false }, path);
+    try {
+      const { streets } = (await app.inject('/plan')).json();
+      expect(streets[0]).toEqual({ id: 'kendi-sokak', name: 'Kendi Sokağım', lines: [] });
+      expect(streets.slice(1)).toEqual(erzincanStreets);
     } finally {
       await app.close();
     }

@@ -6,7 +6,7 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 
 - Günler, planın başlangıcından itibaren sıfırdan sayılan gün indeksleridir. `endDay` hariçtir: `startDay: 1, endDay: 6` işin 1–5. günlerde sürdüğünü gösterir. Takvim tarihine çevirmek arayüzün işidir.
 - Tutarlar TL cinsindendir. Maliyet birim tutarları sentetiktir.
-- API yalnızca veritabanındaki kayıtları döndürür. Yeni veritabanı boştur; listeler boş, `suggestedDelay` `null`'dır.
+- API yalnızca veritabanındaki kayıtları döndürür. Yeni veritabanında yalnızca gerçek Erzincan sokakları vardır; iş ve kurum listeleri boş, `suggestedDelay` `null`'dır.
 - Plan kayıtları ve tek aktif gecikme SQLite'ta saklanır. Aynı `DB_PATH` ile yeniden başlatıldığında gecikme korunur. Varsayılan dosya `backend/data/demo.sqlite` konumundadır.
 - Sonuçlar yalnızca öneridir; karar ve izin AYKOME'dedir.
 
