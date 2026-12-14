@@ -34,6 +34,12 @@ describe('App', () => {
     expect(screen.queryByText('Ali Kemali Caddesi')).toBeNull();
   });
 
+  it('scrolls the street list horizontally', async () => {
+    await render(<App />);
+    await screen.findByText('Fevzi Paşa Caddesi');
+    expect(screen.getByTestId('street-list').props.horizontal).toBe(true);
+  });
+
   it('opens a street with its works, delay and asphalt date', async () => {
     await render(<App />);
     await fireEvent.press(await screen.findByText('Fevzi Paşa Caddesi'));
