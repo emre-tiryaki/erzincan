@@ -138,6 +138,10 @@ export function openDatabase(path: string, content?: DatabaseContent): DatabaseS
     } else if (version !== VERSION) {
       throw new Error(`Unsupported database schema version: ${version}`);
     }
+    // Pin the plan start so day offsets do not drift as the calendar moves on (also repairs version 3 files without the row).
+    db.prepare('INSERT OR IGNORE INTO plan_settings (id, start_date) VALUES (1, ?)').run(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date()),
+    );
     db.exec('COMMIT');
     return db;
   } catch (error) {

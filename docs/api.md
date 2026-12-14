@@ -53,7 +53,7 @@ curl localhost:3000/health
 
 ## GET /plan
 
-İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca çizgileriyle (`lines`, `[enlem, boylam]` noktaları) sokaklar `streets`, kurumlar `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` vardır. `plan_settings` kaydı yoksa `startDate` sunucunun bugünkü tarihidir (UTC), kış yasağı ve önerilen gecikme yoktur. Aktif gecikme bu yanıtı değiştirmez.
+İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca çizgileriyle (`lines`, `[enlem, boylam]` noktaları) sokaklar `streets`, kurumlar `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` vardır. `plan_settings` kaydı yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir ve sonra sabit kalır; kış yasağı ve önerilen gecikme yoktur. Aktif gecikme bu yanıtı değiştirmez.
 
 ```bash
 curl localhost:3000/plan

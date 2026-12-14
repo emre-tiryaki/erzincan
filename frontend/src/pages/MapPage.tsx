@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip } from 'react-leaflet';
 import { divIcon, latLngBounds, type LeafletEvent, type Map as LeafletMap, type Path } from 'leaflet';
@@ -91,8 +91,12 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
   const data = usePlanData();
   const { streets } = data;
   const bounds = boundsOf(streets);
-  const iconsOn = (id: string) => jobsOnStreet(data, id).map((w) => jobIcon(w.job));
-  const planned = streets.filter((s) => iconsOn(s.id).length > 0);
+  // Computed once per data change, not on every hover re-render.
+  const icons = useMemo(
+    () => new Map(streets.map((s) => [s.id, jobsOnStreet(data, s.id).map((w) => jobIcon(w.job))])),
+    [data],
+  );
+  const planned = streets.filter((s) => icons.get(s.id)!.length > 0);
 
   return (
     <div className="flex min-h-screen flex-1">
@@ -112,7 +116,7 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
             />
             {streets.map((r) => {
               const selected = r.id === roadId;
-              const color = selected ? '#007AFF' : planned.includes(r) ? '#FF9500' : '#8E8E93';
+              const color = selected ? '#007AFF' : icons.get(r.id)!.length > 0 ? '#FF9500' : '#8E8E93';
               const lift = selected || hover === r.id ? 2 : 0;
               return (
                 <Polyline
@@ -136,9 +140,9 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
               .filter((r) => r.lines.length > 0)
               .map((r) => (
                 <Marker
-                  key={`${r.id}:${iconsOn(r.id).join()}`}
+                  key={`${r.id}:${icons.get(r.id)!.join()}`}
                   position={midpoint(r)}
-                  icon={badge(iconsOn(r.id))}
+                  icon={badge(icons.get(r.id)!)}
                   keyboard={false}
                   eventHandlers={{ click: () => onSelect(r.id) }}
                 />

@@ -46,6 +46,21 @@ describe('App demo flow', () => {
     expect(agencies).toMatchObject([{ name: 'Bulut Örgü Telekom' }]);
   });
 
+  it('offers a job saved on the map for a delay without a reload', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
+    open('');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
+    await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
+    await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
+    await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '60000');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+    await screen.findByRole('list', { name: 'Kayıtlı işler' });
+    window.location.hash = 'gecikme';
+    expect(await screen.findByRole('button', { name: 'Yeniden Planla' })).toBeInTheDocument();
+    expect(screen.queryByText('İlk planda geciktirilebilecek iş yok.')).toBeNull();
+  });
+
   it('shows the server error when a job cannot be saved', async () => {
     open('');
     fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));

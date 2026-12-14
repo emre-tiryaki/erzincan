@@ -82,7 +82,7 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 | --- | --- |
 | `streets`, `agencies` | Sokak ve kurum kimlikleri ile adları; sokakta ayrıca çizgileri (`lines`, JSON). |
 | `jobs`, `job_dependencies` | Temel ve ileri tarihli işler, sıralama ve iş bağımlılıkları. |
-| `plan_settings` | İsteğe bağlı. Başlangıç tarihi, kış yasağı aralığı ve önerilen gecikme. Kayıt yoksa plan bugün başlar, kış yasağı ve önerilen gecikme yoktur. |
+| `plan_settings` | İsteğe bağlı. Başlangıç tarihi, kış yasağı aralığı ve önerilen gecikme. Kayıt yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir, plan o tarihte sabit kalır; kış yasağı ve önerilen gecikme yoktur. |
 | `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
 
 [Şema](../backend/src/database.ts) ilk açılışta oluşturulur ve yalnızca Erzincan merkezinin gerçek sokakları ([OpenStreetMap anlık görüntüsü](../backend/src/erzincan-streets.json), © OpenStreetMap katkıcıları, ODbL) yazılır; iş, kurum veya sentetik kayıt yoktur. Şema 2 dosyasına bu sokaklar eklenir, mevcut kayıtlar korunur. Testler kayıtlarını `buildApp`'e verir ve bunlar yalnızca yeni veritabanına yazılır. Şema 1 sürümündeki eski dosya (yalnızca sentetik seed içerir) açılışta silinip yeniden oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.

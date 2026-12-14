@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoData, demoDelay, demoFutureJobs, demoJobs, demoStreets } from '../../shared/test-data.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
@@ -97,12 +97,36 @@ describe('file-backed demo database', () => {
         expect(street.lines.every((line: unknown[]) => line.length >= 2)).toBe(true);
       }
       expect(plan.plan.jobs).toEqual([]);
-      expect(plan.startDate).toBe(new Date().toISOString().slice(0, 10));
+      expect(plan.startDate).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date()));
       expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [] });
       const delay = await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
       expect(delay.statusCode).toBe(400);
     } finally {
       await app.close();
+    }
+  });
+
+  it('keeps the plan start date fixed when the database is reopened on a later day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-03-10T12:00:00Z'));
+      const first = buildApp({ logger: false }, path);
+      const startDate = (await first.inject('/plan')).json().startDate;
+      await first.close();
+      expect(startDate).toBe('2026-03-10');
+      vi.setSystemTime(new Date('2026-03-15T12:00:00Z'));
+      const second = buildApp({ logger: false }, path);
+      expect((await second.inject('/plan')).json().startDate).toBe('2026-03-10');
+      await second.close();
+      // A version 3 file that lacks the row gets it on the next open.
+      const db = new DatabaseSync(path);
+      db.exec('DELETE FROM plan_settings');
+      db.close();
+      const third = buildApp({ logger: false }, path);
+      expect((await third.inject('/plan')).json().startDate).toBe('2026-03-15');
+      await third.close();
+    } finally {
+      vi.useRealTimers();
     }
   });
 
