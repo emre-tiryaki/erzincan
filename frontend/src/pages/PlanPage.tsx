@@ -7,6 +7,14 @@ import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/u
 
 export function PlanPage() {
   const { plan, startDate, streets } = usePlanData();
+  if (plan.jobs.length === 0) {
+    return (
+      <main className="flex min-h-screen flex-1 flex-col gap-6 p-8">
+        <PageHeader crumb="Kazı planı" title="Plan" />
+        <p className="text-body-md text-on-surface-variant">Veritabanında kayıtlı iş yok.</p>
+      </main>
+    );
+  }
   return (
     <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
       <PageHeader crumb={streets.length === 1 ? streets[0].name : 'Kazı planı'} title="Plan">

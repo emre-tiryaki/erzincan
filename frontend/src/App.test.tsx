@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import { fetchOptions, replan } from './api.ts';
+import { useBackendFetch } from './backend-fetch.ts';
 
 const open = (hash: string) => {
   window.location.hash = hash;
@@ -18,15 +19,21 @@ describe('App demo flow', () => {
     expect(screen.getByText('17. gün')).toBeInTheDocument();
   });
 
-  it('assigns a job to a real street on the map', async () => {
+  it('draws the streets from the database and lists the jobs recorded on them', async () => {
+    open('');
+    expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    expect(await screen.findByRole('heading', { name: 'Renkli Çakıl Sokağı' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Elektrik kablosu');
+  });
+
+  it('shows nothing made up when the database is empty', async () => {
+    useBackendFetch({ streets: [], agencies: [], jobs: [] });
     open('');
     expect(await screen.findByText('0 planlı sokak')).toBeInTheDocument();
-    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Ordu Caddesi' }));
-    expect(await screen.findByRole('heading', { name: 'Ordu Caddesi' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: /Elektrik kablosu/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
-    expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
-    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /Sokağı|Caddesi/ })).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Planı Gör' }));
+    expect(await screen.findByText('Veritabanında kayıtlı iş yok.')).toBeInTheDocument();
   });
 
   it('shows the broken plan after a delay', async () => {
@@ -62,7 +69,7 @@ describe('App demo flow', () => {
     expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
     expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();
     expect(screen.getByText(/karar ve izin AYKOME/)).toBeInTheDocument();
-    expect(screen.getByText(/sentetiktir/)).toBeInTheDocument();
+    expect(screen.getByText(/birim tutarlar/)).toBeInTheDocument();
   });
 
   it('asks for a delay before showing options', async () => {

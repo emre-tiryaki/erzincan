@@ -1,7 +1,7 @@
 import { buildInitialPlan } from '../../planner/src/planner.ts';
 import {
-  demoAgencies, demoDelay, demoFutureJobs, demoJobs, demoStartDate, demoStreets, demoStreetScenarios,
-} from '../../shared/demo-data.ts';
+  demoAgencies, demoDelay, demoFutureJobs, demoJobs, demoStartDate, demoStreets,
+} from '../../shared/test-data.ts';
 import type { PlanData } from './api.ts';
 
 export const demoPlanFixture: PlanData = {
@@ -12,5 +12,4 @@ export const demoPlanFixture: PlanData = {
   futureJobs: demoFutureJobs,
   startDate: demoStartDate,
   suggestedDelay: demoDelay,
-  streetScenarios: demoStreetScenarios,
 };

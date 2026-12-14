@@ -1,8 +1,8 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
-import type { Agency, Breakpoint, Delay, Job, Option, Plan, PlanData, ScheduledJob } from '../../shared/types.ts';
+import type { Agency, Breakpoint, Delay, Job, LatLng, Option, Plan, PlanData, ScheduledJob, Street } from '../../shared/types.ts';
 
-export type { Agency, Breakpoint, Delay, Job, Option, Plan, PlanData };
+export type { Agency, Breakpoint, Delay, Job, LatLng, Option, Plan, PlanData, Street };
 
 export interface OptionsData {
   delay: Delay | null;
