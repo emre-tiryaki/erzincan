@@ -82,6 +82,16 @@ describe('MapPanel', () => {
 });
 
 describe('MapPage', () => {
+  it('selects a street by name even when it has no jobs', async () => {
+    const onSelect = vi.fn();
+    render(<MapPage roadId={null} onSelect={onSelect} />);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Sokak veya cadde ara' }), 'sessiz');
+    const results = screen.getByRole('list', { name: 'Sokak arama sonuçları' });
+    await userEvent.click(within(results).getByRole('button', { name: quiet.name }));
+    expect(onSelect).toHaveBeenCalledWith(quiet.id);
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+  });
+
   it('opens the 3D model of the selected street in a dialog and closes it', async () => {
     render(<MapPage roadId="demo-sokak" onSelect={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: '3B model' }));
