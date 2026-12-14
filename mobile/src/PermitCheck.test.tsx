@@ -2,13 +2,20 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { onTime } from './fixtures.ts';
 import { PermitCheck, PermitResult } from './PermitCheck.tsx';
-import { checkPermit, demoLocation } from './permits.ts';
+import { checkPermit } from './permits.ts';
 
-const today = new Date(2026, 11, 14);
+const today = new Date(2026, 10, 21);
+const onStreet = { coords: { latitude: 39.746, longitude: 39.501 } }; // on the test street, which has works
+
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(),
+  getCurrentPositionAsync: jest.fn(),
+}));
+const location = jest.requireMock('expo-location');
 
 describe('PermitResult', () => {
   it('shows agency, job and finish date for a registered excavation', async () => {
-    const permit = checkPermit(demoLocation, onTime, today)!;
+    const permit = checkPermit([39.746, 39.501], onTime, today)!;
     await render(<PermitResult permit={permit} agencies={onTime.agencies} />);
     const agency = onTime.agencies.find((a) => a.id === permit.work.job.agencyId)!.name;
     expect(screen.getByText(/^Kayıtlı/)).toBeTruthy();
@@ -27,10 +34,19 @@ describe('PermitResult', () => {
 });
 
 describe('PermitCheck', () => {
-  it('checks the pinned demo location without GPS', async () => {
+  it('checks the phone location against the streets in the database', async () => {
+    location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: true });
+    location.getCurrentPositionAsync.mockResolvedValue(onStreet);
     await render(<PermitCheck data={onTime} today={today} />);
-    await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+    expect(screen.queryByRole('switch')).toBeNull(); // no pinned demo location
     await fireEvent.press(screen.getByRole('button', { name: 'Bu kazı kayıtlı mı?' }));
     expect(await screen.findByText(/^Kayıtlı/)).toBeTruthy();
+  });
+
+  it('says when location permission is denied', async () => {
+    location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false });
+    await render(<PermitCheck data={onTime} today={today} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Bu kazı kayıtlı mı?' }));
+    expect(await screen.findByText('Konum izni verilmedi.')).toBeTruthy();
   });
 });

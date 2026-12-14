@@ -6,8 +6,8 @@ Son kullanıcı (mahalle sakini) için Expo + React Native uygulaması. Sakin, s
 
 Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar bir panel (sheet) haritanın üstünde durur.
 
-- **Harita** (`react-native-maps`): web'deki sokak verisi (`frontend/src/data/roads.json`). Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Sokağa dokununca seçilir.
-- **Liste**: çalışması olan sokaklar, kazısı sürenler önce.
+- **Harita** (`react-native-maps`): veritabanındaki sokaklar ve çizgileri (`GET /plan` yanıtındaki `streets`). Veritabanında sokak yoksa harita Erzincan merkezinde boş açılır. Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Sokağa dokununca seçilir.
+- **Liste**: veritabanında işi olan sokaklar, kazısı sürenler önce. Kayıt yoksa "Kayıtlı kazı çalışması yok." yazar.
 - **Sokak detayı**: gecikme uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
 
 ## "Bu kazı kayıtlı mı?" (vatandaş denetçi)
@@ -17,13 +17,13 @@ Sokak listesinin üstündeki düğme, telefonun GPS konumunu (`expo-location`) r
 - Konum bir alanın içindeyse ve o sokakta süren ya da planlı iş varsa: "Kayıtlı: kurum, iş, bitiş tarihi".
 - Değilse: "Bu konumda kayıtlı kazı yok. Ruhsatsız olabilir. 153'e bildir." ve 153'ü arayan düğme.
 
-Kazı alanları sentetiktir: sokak senaryosu olan her sokak için sokağı ~20 m payla saran bir dikdörtgen poligon. Kontrol saf bir nokta-poligon fonksiyonudur (ışın atma). Uygulama yalnızca işaretler; karar AYKOME'dedir.
+Kazı alanı, işi olan sokağın veritabanındaki çizgisine 20 m (`PERMIT_BUFFER_M`) mesafedeki bölgedir. Kontrol, noktanın sokak çizgisine uzaklığını metre cinsinden hesaplayan saf bir fonksiyondur. Uygulama yalnızca işaretler; karar AYKOME'dedir.
 
-Sahnede GPS'e güvenmemek için "Demo konumu" anahtarı açılınca konum Fevzi Paşa Caddesi üzerindeki sabit bir noktaya (`demoLocation`) sabitlenir.
+Yalnızca telefonun gerçek konumu kullanılır; sabit demo konumu yoktur.
 
 ## Web ile ortak kod
 
-`mobile/src/shared.ts` tek köprüdür. Web'in API istemcisini (`frontend/src/api.ts`), biçimlendirmesini (`frontend/src/format.ts`) ve sokak verisini (`frontend/src/data/roads.ts`) olduğu gibi yeniden dışa aktarır. Böylece iki istemci backend'le aynı biçimde konuşur.
+`mobile/src/shared.ts` tek köprüdür. Web'in API istemcisini (`frontend/src/api.ts`) ve biçimlendirmesini (`frontend/src/format.ts`) olduğu gibi yeniden dışa aktarır. Böylece iki istemci backend'le aynı biçimde konuşur.
 
 Web bileşenleri DOM ve Tailwind kullandığı için React Native'de çalışmaz. Bu yüzden görsel bileşenler ayrıdır; renkler `mobile/src/theme.ts` içinde `frontend/src/index.css` token'larıyla aynıdır.
 
@@ -35,6 +35,6 @@ Uygulama açılışta `GET /plan` ve `GET /options` çağırır ([API](api.md)).
 
 API adresi `mobile/src/api-base.ts` içinde belirlenir: `EXPO_PUBLIC_API_URL` verilmişse o, yoksa Expo dev sunucusunun çalıştığı bilgisayarın IP'si ve 3000 portu. Telefon ile bilgisayar aynı ağda olmalı ve backend çalışmalıdır (`cd backend && npm run dev`). Sunucuya ulaşılamazsa uygulama adresi gösterir ve "Tekrar dene" düğmesi sunar.
 
-## Sentetik senaryo
+## Tarihler
 
-`mobile/src/neighborhood.ts`, API'den gelen sokak senaryolarına göre planı bugüne göre farklı başlangıçlarla gösterir. Kurum adları da `GET /plan` yanıtından gelir. Sunucuda aktif gecikme varsa seed verisindeki Fevzi Paşa Caddesi bunu A seçeneğiyle gösterir. Gecikme sıfırlanınca bu gösterim de temizlenir.
+`mobile/src/neighborhood.ts`, her sokağın işlerini veritabanındaki planla takvime yerleştirir: gün 0, `GET /plan` yanıtındaki `startDate` tarihidir. İşin durumu (bitti, sürüyor, planlı) bugünün tarihiyle karşılaştırılarak bulunur. Sunucuda aktif gecikme varsa A seçeneğinin planı kullanılır; sokağın gecikmesi, sokaktaki son işin bitişinin ilk plana göre kayması kadardır. Kurum adları da `GET /plan` yanıtından gelir. Sentetik veya uydurma senaryo yoktur.

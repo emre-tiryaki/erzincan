@@ -1,65 +1,62 @@
-import { delayed, onTime } from './fixtures.ts';
+import { delayed, onTime, quietStreet } from './fixtures.ts';
 import { neighborhood, streetStatus, streetWorks } from './neighborhood.ts';
 
-const today = new Date(2026, 11, 14);
-const finish = onTime.plan.finishDay;
+// The test plan starts on 14 November 2026 (day 0); 21 November is day 7.
+const during = new Date(2026, 10, 21);
+const before = new Date(2026, 10, 1);
+const after = new Date(2026, 11, 14);
+const street = 'demo-sokak';
 
 describe('streetWorks', () => {
-  it('returns no works for a street without a plan', () => {
-    expect(streetWorks('ali-kemali-caddesi', delayed, today).works).toEqual([]);
+  it('returns no works for a street without jobs in the database', () => {
+    expect(streetWorks(quietStreet.id, delayed, during).works).toEqual([]);
+  });
+
+  it('dates the works from the plan start date in the database', () => {
+    const { works, finish } = streetWorks(street, onTime, during);
+    expect(works[0].start).toEqual(new Date(2026, 10, 14));
+    expect(finish).toEqual(new Date(2026, 10, 30)); // day 16, the last asphalt day
   });
 
   it('marks works before, during and after today', () => {
-    const { works } = streetWorks('ordu-caddesi', delayed, today);
-    const statuses = works.map((w) => w.status);
-    expect(statuses).toContain('done');
-    expect(statuses).toContain('active');
-    expect(statuses).toContain('planned');
-    expect(works.filter((w) => w.status === 'active')).toHaveLength(1);
+    const { works } = streetWorks(street, onTime, during);
+    expect(works.map((w) => w.status)).toEqual(['done', 'done', 'active', 'planned', 'planned', 'planned']);
+    expect(works[2].job.id).toBe('kanalizasyon');
   });
 
   it('keeps final asphalt last', () => {
-    const { works } = streetWorks('fevzi-pasa-caddesi', delayed, today);
-    expect(works.at(-1)?.job.finalAsphalt).toBe(true);
+    expect(streetWorks(street, delayed, during).works.at(-1)?.job.finalAsphalt).toBe(true);
   });
 
-  it('shows the water delay on the delayed street', () => {
-    const s = streetWorks('fevzi-pasa-caddesi', delayed, today);
-    expect(s.delayDays).toBeGreaterThan(0);
+  it('shows the active delay on the street it shifts', () => {
+    const s = streetWorks(street, delayed, during);
+    expect(s.delayDays).toBe(6);
     expect(s.delayedJob?.id).toBe('icme-suyu');
+    expect(s.finish).toEqual(new Date(2026, 11, 6));
   });
 
-  it('shows no delay anywhere while the server has no active delay', () => {
-    const s = streetWorks('fevzi-pasa-caddesi', onTime, today);
+  it('shows no delay while the server has none', () => {
+    const s = streetWorks(street, onTime, during);
     expect(s.delayDays).toBe(0);
     expect(s.delayedJob).toBeUndefined();
-  });
-
-  it('reports no delay on an on-time street', () => {
-    expect(streetWorks('ordu-caddesi', delayed, today).delayDays).toBe(0);
-  });
-
-  it('puts the asphalt date on the last plan day', () => {
-    const s = streetWorks('halitpasa-caddesi', delayed, today);
-    const first = s.works[0].start;
-    expect(Math.round((s.finish.getTime() - first.getTime()) / 86_400_000)).toBe(finish - 1);
   });
 });
 
 describe('streetStatus', () => {
   it('is active, planned, done or none', () => {
-    expect(streetStatus(streetWorks('ordu-caddesi', delayed, today))).toBe('active');
-    expect(streetStatus(streetWorks('halitpasa-caddesi', delayed, today))).toBe('planned');
-    expect(streetStatus(streetWorks('13-subat-caddesi', delayed, today))).toBe('done');
-    expect(streetStatus(streetWorks('ali-kemali-caddesi', delayed, today))).toBe('none');
+    expect(streetStatus(streetWorks(street, onTime, during))).toBe('active');
+    expect(streetStatus(streetWorks(street, onTime, before))).toBe('planned');
+    expect(streetStatus(streetWorks(street, onTime, after))).toBe('done');
+    expect(streetStatus(streetWorks(quietStreet.id, onTime, during))).toBe('none');
   });
 });
 
 describe('neighborhood', () => {
-  it('lists only streets with works, active ones first', () => {
-    const list = neighborhood(delayed, today);
-    expect(list.every((s) => s.works.length > 0)).toBe(true);
-    expect(streetStatus(list[0])).toBe('active');
-    expect(streetStatus(list.at(-1)!)).toBe('done');
+  it('lists only database streets with works', () => {
+    expect(neighborhood(onTime, during).map((s) => s.road.id)).toEqual([street]);
+  });
+
+  it('is empty when the database has no streets', () => {
+    expect(neighborhood({ ...onTime, streets: [], jobs: [] }, during)).toEqual([]);
   });
 });

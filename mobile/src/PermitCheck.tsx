@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { agencyName, type Agency } from './shared.ts';
 import type { ServerData } from './neighborhood.ts';
-import { checkPermit, demoLocation, type LatLng, type Permit } from './permits.ts';
+import { checkPermit, type LatLng, type Permit } from './permits.ts';
 import { formatDate } from './ui.tsx';
 import { color, radius, tone } from './theme.ts';
 
@@ -39,7 +39,6 @@ async function currentLocation(): Promise<LatLng> {
 
 // Citizen check: is the excavation at my location registered? Only flags; the decision stays with AYKOME.
 export function PermitCheck({ data, today }: { data: ServerData; today?: Date }) {
-  const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ permit: Permit | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +47,7 @@ export function PermitCheck({ data, today }: { data: ServerData; today?: Date })
     setBusy(true);
     setError(null);
     try {
-      const point = demo ? demoLocation : await currentLocation();
+      const point = await currentLocation();
       setResult({ permit: checkPermit(point, data, today) });
     } catch (e) {
       setResult(null);
@@ -63,11 +62,7 @@ export function PermitCheck({ data, today }: { data: ServerData; today?: Date })
       <Pressable accessibilityRole="button" accessibilityLabel="Bu kazı kayıtlı mı?" onPress={check} disabled={busy} style={styles.button}>
         <Text style={styles.buttonText}>{busy ? 'Konum alınıyor…' : 'Bu kazı kayıtlı mı?'}</Text>
       </Pressable>
-      <View style={styles.demo}>
-        <Text style={styles.demoText}>Demo konumu (Fevzi Paşa Caddesi)</Text>
-        <Switch accessibilityRole="switch" value={demo} onValueChange={setDemo} />
-      </View>
-      {error && <Text style={styles.demoText}>{error}</Text>}
+      {error && <Text style={styles.errorText}>{error}</Text>}
       {result && <PermitResult permit={result.permit} agencies={data.agencies} />}
     </View>
   );
@@ -77,8 +72,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 8 },
   button: { backgroundColor: color.accent, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  demo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  demoText: { fontSize: 12, color: color.onSurfaceVariant },
+  errorText: { fontSize: 12, color: color.onSurfaceVariant },
   result: { borderRadius: radius.lg, padding: 12, gap: 8 },
   resultText: { fontSize: 14, fontWeight: '600' },
   call: { alignSelf: 'flex-start', backgroundColor: tone.warning.text, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 6 },
