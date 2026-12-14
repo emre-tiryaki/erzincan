@@ -27,6 +27,16 @@ npm run dev --prefix frontend -- --strictPort
 
 Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3000/health` adresinden açın. Varsayılanları değiştirirseniz backend'de `PORT` ve `CORS_ORIGIN`, frontend'de `VITE_API_URL` değerlerini eşleştirin. Harita altlığı internet bağlantısı kullanır.
 
+## Docker ile çalıştırma
+
+Yalnızca Docker (Compose ile) gerekir. Depo kökünde çalıştırın.
+
+```sh
+docker compose up --build
+```
+
+Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir (sağlık kontrolü: `curl localhost:3000/health`). Durdurmak için `docker compose down`. Mobil uygulama Docker'a dahil değildir; Expo Go ile çalışır ve 3000 portundaki API'ye bağlanır.
+
 ## Demo provası
 
 1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.
