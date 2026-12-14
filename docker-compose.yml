@@ -9,6 +9,10 @@ services:
       - '3000:3000'
     environment:
       CORS_ORIGIN: http://localhost:8080
+    # Run as the host user so backend/data files stay writable for `npm run dev`.
+    # UID/GID are often not exported by shells (then 1000:1000 is used): `UID=$(id -u) GID=$(id -g) docker compose up`.
+    # Run `mkdir -p backend/data` first: Docker would create a missing bind source as root.
+    user: '${UID:-1000}:${GID:-1000}'
     # Same SQLite file as `npm run dev` (backend/data/demo.sqlite), so both see the same records.
     volumes:
       - ./backend/data:/app/backend/data
