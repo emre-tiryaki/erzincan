@@ -79,6 +79,7 @@ function Screen() {
             <StreetDetail street={streetWorks(selected, data)} agencies={data.agencies} onBack={() => setSelected(null)} />
           ) : (
             <>
+              {error && <Text style={styles.stale}>Güncellenemedi, son veri gösteriliyor</Text>}
               <PermitCheck data={data} />
               <StreetList streets={streets} onSelect={setSelected} />
             </>
@@ -136,5 +137,6 @@ const styles = StyleSheet.create({
   offlineText: { fontSize: 14, color: color.onSurfaceVariant, textAlign: 'center' },
   retry: { backgroundColor: color.accent, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 },
   retryText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  stale: { fontSize: 13, color: '#930005', textAlign: 'center' },
   note: { fontSize: 11, color: color.onSurfaceVariant, textAlign: 'center' },
 });

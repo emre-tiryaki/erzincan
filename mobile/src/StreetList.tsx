@@ -20,6 +20,7 @@ export function StreetList({ streets, onSelect }: { streets: StreetWorks[]; onSe
       {streets.map((s) => (
         <Pressable
           key={s.road.id}
+          accessibilityRole="button"
           onPress={() => onSelect(s.road.id)}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
         >

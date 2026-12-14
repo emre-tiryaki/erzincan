@@ -6,7 +6,7 @@ Son kullanıcı (mahalle sakini) için Expo + React Native uygulaması. Sakin, s
 
 Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar bir panel (sheet) haritanın üstünde durur.
 
-- **Harita** (`react-native-maps`): veritabanındaki sokaklar ve çizgileri (`GET /plan` yanıtındaki `streets`). Veritabanında sokak yoksa harita Erzincan merkezinde boş açılır. Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Sokağa dokununca seçilir.
+- **Harita** (`react-native-maps`): veritabanındaki sokaklar ve çizgileri (`GET /plan` yanıtındaki `streets`). Veritabanında sokak yoksa harita Erzincan merkezinde boş açılır. Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Sokağa dokununca seçilir. Harita sokaklara ilk yüklemede ve seçim değişince sığdırılır; yenileme kullanıcının kaydırdığı görünümü korur.
 - **Liste**: veritabanında işi olan sokaklar, kazısı sürenler önce. Kayıt yoksa "Kayıtlı kazı çalışması yok." yazar.
 - **Sokak detayı**: gecikme uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
 
@@ -33,7 +33,7 @@ Metro, depo dışındaki dosyaları `metro.config.js` içindeki `watchFolders` i
 
 ## Backend bağlantısı
 
-Uygulama açılışta `GET /plan` ve `GET /options` çağırır ([API](api.md)). Mobil hiçbir zaman gecikme göndermez; yalnızca sunucudaki aktif gecikmeyi okur. Web panelinden bildirilen gecikme, panel aşağı çekilerek yenilenince mobilde görünür.
+Uygulama açılışta `GET /plan` ve `GET /options` çağırır ([API](api.md)). Mobil hiçbir zaman gecikme göndermez; yalnızca sunucudaki aktif gecikmeyi okur. Web panelinden bildirilen gecikme, panel aşağı çekilerek yenilenince mobilde görünür. Yenileme başarısız olursa son veri kalır ve listenin üstünde "Güncellenemedi, son veri gösteriliyor" uyarısı çıkar.
 
 API adresi `mobile/src/api-base.ts` içinde belirlenir: `EXPO_PUBLIC_API_URL` verilmişse o, yoksa Expo dev sunucusunun çalıştığı bilgisayarın IP'si ve 3000 portu. Telefon ile bilgisayar aynı ağda olmalı ve backend çalışmalıdır (`cd backend && npm run dev`). Sunucuya ulaşılamazsa uygulama adresi gösterir ve "Tekrar dene" düğmesi sunar.
 
