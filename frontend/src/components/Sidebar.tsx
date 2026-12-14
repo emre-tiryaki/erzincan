@@ -11,7 +11,7 @@ const items: { route: Route; label: string; icon: string }[] = [
 
 export function Sidebar({ route }: { route: Route }) {
   return (
-    <aside className="glass sticky top-0 z-20 flex h-screen w-64 shrink-0 flex-col justify-between rounded-r-3xl border border-l-0 border-outline-variant bg-surface/80 shadow-[1px_0_12px_rgba(0,0,0,0.04)] p-4 backdrop-blur-md backdrop-saturate-150">
+    <aside className="flex h-full w-64 shrink-0 flex-col justify-between p-4">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 px-2 pt-1">
           <div className="flex items-center gap-2">
@@ -34,7 +34,7 @@ export function Sidebar({ route }: { route: Route }) {
                 href={`#${it.route}`}
                 aria-current={active ? 'page' : undefined}
                 className={`pressable relative flex items-center gap-2 rounded px-2 py-2.5 text-label-lg ${
-                  active ? 'text-accent-text' : 'text-on-surface-variant hover:bg-surface-variant hover:text-on-surface'
+                  active ? 'text-accent-text' : 'text-on-surface-variant hover:bg-black/5 hover:text-on-surface'
                 }`}
               >
                 {active && (
@@ -52,7 +52,7 @@ export function Sidebar({ route }: { route: Route }) {
         </nav>
       </div>
 
-      <div className="flex items-center justify-between border-t border-outline-variant px-2 pt-4">
+      <div className="flex items-center justify-between border-t border-black/10 px-2 pt-4">
         <span className="text-body-sm text-on-surface-variant">Bölge: Merkez</span>
         <span className="text-label-sm text-on-surface-variant tabular-nums">v1.0</span>
       </div>

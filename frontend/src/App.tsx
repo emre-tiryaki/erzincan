@@ -41,8 +41,10 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen w-full">
+      <div className="flex h-screen w-full overflow-hidden bg-bg">
         <Sidebar route={route} />
+        {/* Content sits on a white sheet with rounded left corners; the sidebar color shows around them. */}
+        <div className="relative z-10 flex min-w-0 flex-1 overflow-y-auto rounded-l-3xl border-l border-outline-variant bg-white shadow-[-6px_0_24px_rgba(0,0,0,0.06)]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={route}
@@ -55,6 +57,7 @@ export function App() {
             {page}
           </motion.div>
         </AnimatePresence>
+        </div>
       </div>
     </MotionConfig>
   );
