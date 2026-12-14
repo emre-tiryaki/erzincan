@@ -33,9 +33,6 @@ interface SettingsRow {
   suggestedDays: number | null;
 }
 
-// Without a plan_settings row the plan starts today (UTC) with no winter ban and no suggested delay.
-const today = () => new Date().toISOString().slice(0, 10);
-
 // Readable id from a display name: "İçme suyu hattı" -> "icme-suyu-hatti".
 const slug = (text: string) =>
   text
@@ -210,7 +207,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
           .all()
           .map(({ id, name, lines }) => ({ id, name, lines: JSON.parse(lines as string) }) as Street),
         agencies: selectAgencies.all().map(({ id, name }) => ({ id, name }) as Agency),
-        startDate: settings?.startDate ?? today(),
+        startDate: settings!.startDate,
         suggestedDelay:
           suggestedJob && settings?.suggestedDays ? { jobId: suggestedJob.id, days: settings.suggestedDays } : null,
         winterBan,
