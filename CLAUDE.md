@@ -4,7 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Hackathon project ("erzincan hackathon"). The repository is currently empty apart from `README.md`: no language, framework, build system, or tests have been chosen yet.
+**Kazı Orkestratörü**: a smart-city hackathon project (12 hours, 3-person team). Full description: [docs/proje-desc.md](docs/proje-desc.md).
+
+Different utilities dig up the same street repeatedly; when one job is delayed, the shared plan breaks. The app recalculates the excavation plan after a delay and compares options by finish date, delay days, number of excavations, estimated cost, and rationale.
+
+- It only recommends. Decisions and permits stay with AYKOME; never present output as a decision.
+- Focus is post-delay decision support, not joint scheduling or conflict detection.
+- Scheduling rules: emergency repairs are never postponed; deep lines go before shallow ones (exception: unverified option B); final asphalt is always last.
+- Demo flow: initial plan → water job is delayed → plan breaks → new options with costs and rationale.
+- Out of scope: login screen, shared-trench optimization, real agency integrations. All data and costs are synthetic.
+
+## Stack
+
+- Backend: Fastify (TypeScript)
+- Frontend: React (TypeScript)
 
 ## Team Workflow
 
@@ -22,7 +35,7 @@ A 3-person team works in this repo. Follow these rules exactly so everyone's wor
 
 ## Commands
 
-None yet. When a stack is added, record the build, lint, test, and single-test commands here.
+None yet. When the backend and frontend are scaffolded, record the build, lint, test, and single-test commands here.
 
 ## Architecture
 
