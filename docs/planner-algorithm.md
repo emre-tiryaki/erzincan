@@ -8,7 +8,7 @@ import { buildInitialPlan, findBreakpoints, generateOptions } from '../../planne
 import type { Job, Delay, Option } from '../../shared/types.ts';
 ```
 
-Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'tan okur. `shared/demo-data.ts` ilk veri yüklemesinde ve testlerde kullanılır.
+Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'tan okur. `shared/test-data.ts` yalnızca testlerde kullanılır; uygulama veritabanına kayıt yüklemez.
 
 ## Varsayımlar
 

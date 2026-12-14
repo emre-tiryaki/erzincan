@@ -43,6 +43,16 @@ export const planSchema = {
 } as const;
 
 // GET /plan and POST /reset both return the jobs and their initial plan.
+const streetSchema = {
+  type: 'object',
+  required: ['id', 'name', 'lines'],
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    lines: { type: 'array', items: { type: 'array', items: { type: 'array', items: { type: 'number' } } } },
+  },
+} as const;
+
 const namedRecordSchema = {
   type: 'object',
   required: ['id', 'name'],
@@ -51,11 +61,11 @@ const namedRecordSchema = {
 
 export const planResponseSchema = {
   type: 'object',
-  required: ['jobs', 'plan', 'streets', 'agencies', 'futureJobs', 'startDate', 'suggestedDelay', 'streetScenarios'],
+  required: ['jobs', 'plan', 'streets', 'agencies', 'futureJobs', 'startDate', 'suggestedDelay'],
   properties: {
     jobs: { type: 'array', items: jobSchema },
     plan: planSchema,
-    streets: { type: 'array', items: namedRecordSchema },
+    streets: { type: 'array', items: streetSchema },
     agencies: { type: 'array', items: namedRecordSchema },
     futureJobs: { type: 'array', items: jobSchema },
     startDate: { type: 'string' },
@@ -63,14 +73,6 @@ export const planResponseSchema = {
       type: ['object', 'null'],
       required: ['jobId', 'days'],
       properties: { jobId: { type: 'string' }, days: { type: 'integer' } },
-    },
-    streetScenarios: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['roadId', 'startedDaysAgo', 'delayed'],
-        properties: { roadId: { type: 'string' }, startedDaysAgo: { type: 'integer' }, delayed: { type: 'boolean' } },
-      },
     },
   },
 } as const;

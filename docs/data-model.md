@@ -7,6 +7,7 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | Tip | Alan | Anlamı |
 | --- | --- | --- |
 | `Street` | `id`, `name` | Sokak kimliği ve kullanıcıya gösterilen ad. |
+| `Street` | `lines` | Sokağın geometrisi: `[enlem, boylam]` noktalarından çizgiler. Haritalar ve mobil ruhsat kontrolü bunu kullanır. |
 | `Agency` | `id`, `name` | Kurum kimliği ve kullanıcıya gösterilen ad. |
 | `Job` | `id` | İş kimliği. Plan, gecikme ve bağımlılıklar bu kimliği kullanır. |
 | `Job` | `streetId`, `agencyId` | İşin yapıldığı sokağın ve işi üstlenen kurumun kimlikleri. |
@@ -38,9 +39,9 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 
 Gün indeksleri sıfırdan başlar. `startDay: 1` ve `endDay: 6`, işin 1–5 indeksli günlerde sürdüğünü gösterir. Arayüz, planın başlangıç tarihine göre bu indeksleri takvim tarihine dönüştürür.
 
-## Demo senaryosu ve API örneği
+## Test verisi ve API örneği
 
-[Başlangıç verisi](../shared/demo-data.ts), Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
+Uygulama veritabanına hiçbir kayıt yüklemez. [Test verisi](../shared/test-data.ts) yalnızca testlerde kullanılır: Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
 
 `GET /plan` yanıtında üstteki `jobs` dizisi iş tanımlarını, `plan.jobs` dizisi zamanlanmış kayıtları taşır. Aşağıdaki örnek yalnızca plan alanlarını ve içme suyu işini gösterir. Plan toplamları altı işin tamamına aittir. Sokaklar, kurumlar, ileri tarihli işler ve diğer alanlar için [API sözleşmesine](api.md#get-plan) bakın.
 
@@ -79,13 +80,12 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 
 | Tablo | İçerik |
 | --- | --- |
-| `streets`, `agencies` | İşlerin referans verdiği sokak ve kurum kimlikleri ile adları. |
+| `streets`, `agencies` | Sokak ve kurum kimlikleri ile adları; sokakta ayrıca çizgileri (`lines`, JSON). |
 | `jobs`, `job_dependencies` | Temel ve ileri tarihli işler, sıralama ve iş bağımlılıkları. |
-| `plan_settings` | Başlangıç tarihi, kış yasağı aralığı ve önerilen demo gecikmesi. |
-| `street_scenarios` | Mobil demo için harita sokaklarının göreli başlangıç günleri. |
+| `plan_settings` | İsteğe bağlı. Başlangıç tarihi, kış yasağı aralığı ve önerilen gecikme. Kayıt yoksa plan bugün başlar, kış yasağı ve önerilen gecikme yoktur. |
 | `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
 
-[Şema ve seed](../backend/src/database.ts) ilk açılışta tek işlemde oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
+[Şema](../backend/src/database.ts) ilk açılışta boş oluşturulur; seed yoktur. Testler kayıtlarını `buildApp`'e verir ve bunlar yalnızca yeni veritabanına yazılır. Şema 1 sürümündeki eski dosya (yalnızca sentetik seed içerir) açılışta silinip boş olarak yeniden oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
 
 ## Sentetik maliyet parametreleri
 

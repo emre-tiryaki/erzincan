@@ -8,9 +8,12 @@ export function isValidDelayDays(days: number): boolean {
   return Number.isInteger(days) && days >= 1 && days <= MAX_DELAY_DAYS;
 }
 
+export type LatLng = [number, number]; // [lat, lng]
+
 export interface Street {
   id: string;
   name: string;
+  lines: LatLng[][]; // the street's geometry: one or more polylines
 }
 
 export interface Agency {
@@ -56,12 +59,6 @@ export interface Delay {
   days: number;
 }
 
-export interface StreetScenario {
-  roadId: string;
-  startedDaysAgo: number;
-  delayed: boolean;
-}
-
 export interface PlanData {
   jobs: Job[];
   plan: Plan;
@@ -70,7 +67,6 @@ export interface PlanData {
   futureJobs: Job[];
   startDate: string;
   suggestedDelay: Delay | null;
-  streetScenarios: StreetScenario[];
 }
 
 export type Rule = 'urgent-first' | 'deep-first' | 'asphalt-last' | 'dependency';

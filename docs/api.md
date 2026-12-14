@@ -5,7 +5,8 @@ Fastify sunucusu ([backend/](../backend/)) varsayılan olarak `http://localhost:
 Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) belgesine ve [shared/types.ts](../shared/types.ts) dosyasına bakın. Önemli notlar:
 
 - Günler, planın başlangıcından itibaren sıfırdan sayılan gün indeksleridir. `endDay` hariçtir: `startDay: 1, endDay: 6` işin 1–5. günlerde sürdüğünü gösterir. Takvim tarihine çevirmek arayüzün işidir.
-- Tutarlar TL cinsindendir ve sentetiktir.
+- Tutarlar TL cinsindendir. Maliyet birim tutarları sentetiktir.
+- API yalnızca veritabanındaki kayıtları döndürür. Yeni veritabanı boştur; listeler boş, `suggestedDelay` `null`'dır.
 - Plan kayıtları ve tek aktif gecikme SQLite'ta saklanır. Aynı `DB_PATH` ile yeniden başlatıldığında gecikme korunur. Varsayılan dosya `backend/data/demo.sqlite` konumundadır.
 - Sonuçlar yalnızca öneridir; karar ve izin AYKOME'dedir.
 
@@ -51,7 +52,7 @@ curl localhost:3000/health
 
 ## GET /plan
 
-İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca işlerin referans verdiği `streets` ve `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` ve mobil demo projeksiyonları `streetScenarios` vardır. Aktif gecikme bu yanıtı değiştirmez.
+İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca çizgileriyle (`lines`, `[enlem, boylam]` noktaları) sokaklar `streets`, kurumlar `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` vardır. `plan_settings` kaydı yoksa `startDate` sunucunun bugünkü tarihidir (UTC), kış yasağı ve önerilen gecikme yoktur. Aktif gecikme bu yanıtı değiştirmez.
 
 ```bash
 curl localhost:3000/plan
@@ -61,14 +62,13 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 
 ```json
 {
-  "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı" }],
+  "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı", "lines": [[[39.746, 39.5], [39.746, 39.502]]] }],
   "agencies": [{ "id": "su-kanalizasyon", "name": "Duru Pınar Su ve Kanalizasyon İdaresi" }],
   "futureJobs": [
     { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
   ],
   "startDate": "2026-11-14",
   "suggestedDelay": { "jobId": "icme-suyu", "days": 6 },
-  "streetScenarios": [{ "roadId": "fevzi-pasa-caddesi", "startedDaysAgo": 4, "delayed": true }],
   "jobs": [
     { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "durationDays": 1, "cost": 20000, "urgent": true },
     { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "durationDays": 5, "cost": 300000, "urgent": false },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildInitialPlan } from '../../planner/src/planner.ts';
-import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/demo-data.ts';
+import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/test-data.ts';
 import type { Job } from './domain/types.ts';
 
 function missingDependencies(jobs: Job[]) {

@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoDelay, demoFutureJobs, demoJobs } from '../../shared/demo-data.ts';
+import { demoData, demoDelay, demoFutureJobs, demoJobs, demoStreets } from '../../shared/test-data.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
 
@@ -18,7 +18,7 @@ describe('file-backed demo database', () => {
   afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
   async function withApp<T>(run: (app: ReturnType<typeof buildApp>) => Promise<T>): Promise<T> {
-    const app = buildApp({ logger: false }, path);
+    const app = buildApp({ logger: false }, path, demoData);
     try {
       return await run(app);
     } finally {
@@ -81,6 +81,45 @@ describe('file-backed demo database', () => {
       });
       expect(saved.plan.jobs[1].jobId).toBe('kanalizasyon');
       expect(saved).toMatchObject({ startDate: '2027-11-14', suggestedDelay: { ...demoDelay, days: 5 } });
+    });
+  });
+
+  it('starts empty: no seed, so every endpoint serves only what is in the database', async () => {
+    const app = buildApp({ logger: false }, path);
+    try {
+      const plan = (await app.inject('/plan')).json();
+      expect(plan).toMatchObject({ jobs: [], streets: [], agencies: [], futureJobs: [], suggestedDelay: null });
+      expect(plan.plan.jobs).toEqual([]);
+      expect(plan.startDate).toBe(new Date().toISOString().slice(0, 10));
+      expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [] });
+      const delay = await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
+      expect(delay.statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('drops an old version 1 file with the synthetic seed and recreates it empty', async () => {
+    mkdirSync(dirname(path), { recursive: true });
+    const db = new DatabaseSync(path);
+    db.exec(`
+      CREATE TABLE streets (id TEXT PRIMARY KEY, name TEXT);
+      CREATE TABLE street_scenarios (road_id TEXT PRIMARY KEY);
+      INSERT INTO streets VALUES ('demo-sokak', 'Renkli Çakıl Sokağı');
+      PRAGMA user_version = 1;
+    `);
+    db.close();
+    const app = buildApp({ logger: false }, path);
+    try {
+      expect((await app.inject('/plan')).json().streets).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('serves street geometry stored in the database', async () => {
+    await withApp(async (app) => {
+      expect((await app.inject('/plan')).json().streets).toEqual(demoStreets);
     });
   });
 });

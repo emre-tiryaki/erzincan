@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { generateOptions } from '../../planner/src/planner.ts';
-import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoData, demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 import type { Option } from './domain/types.ts';
 
 async function optionsAfterDemoDelay() {
-  const app = buildApp({ logger: false });
+  const app = buildApp({ logger: false }, ':memory:', demoData);
   await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
   return app.inject({ method: 'GET', url: '/options' });
 }
 
 describe('GET /options', () => {
   it('returns no options and a null delay before any delay', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'GET', url: '/options' });
 
     expect(res.statusCode).toBe(200);
@@ -78,7 +78,7 @@ describe('GET /options', () => {
   });
 
   it('returns no options again after a reset', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
     await app.inject({ method: 'POST', url: '/reset' });
 
@@ -86,7 +86,7 @@ describe('GET /options', () => {
   });
 
   it('returns 404 in the common format for POST /options', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'POST', url: '/options' });
 
     expect(res.statusCode).toBe(404);

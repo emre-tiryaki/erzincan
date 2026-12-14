@@ -1,6 +1,6 @@
 # Kazı Orkestratörü
 
-Erzincan'daki sentetik altyapı işlerini tek bir planda gösterir. Bir iş geciktiğinde çakışmaları ve yeniden planlama seçeneklerini karşılaştırır.
+Erzincan'daki altyapı işlerini tek bir planda gösterir. Bir iş geciktiğinde çakışmaları ve yeniden planlama seçeneklerini karşılaştırır.
 
 ## Kurulum
 
@@ -27,7 +27,7 @@ npm run dev --prefix frontend -- --strictPort
 
 Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3000/health` adresinden açın. Varsayılanları değiştirirseniz backend'de `PORT` ve `CORS_ORIGIN`, frontend'de `VITE_API_URL` değerlerini eşleştirin. Harita altlığı internet bağlantısı kullanır.
 
-Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturup demo kayıtlarını yükler. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
+Backend ilk açılışta `backend/data/demo.sqlite` dosyasını boş oluşturur; hazır veya sentetik kayıt yüklemez. Web ve mobil yalnızca veritabanındaki sokak, kurum ve işleri gösterir; kayıt yoksa boş durum gösterir. Eski sürümün (şema 1) dosyası açılışta silinip boş olarak yeniden oluşturulur. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
 
 Mobil uygulamayı (vatandaş görünümü) denemek için API çalışırken üçüncü bir terminalde başlatın ve QR kodu Expo Go ile okutun. Telefon ile bilgisayar aynı ağda olmalıdır.
 
@@ -48,13 +48,15 @@ Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağl
 
 ## Demo provası
 
+Aşağıdaki adımlar veritabanında testlerdeki kayıtların (`shared/test-data.ts`) bulunduğunu varsayar. Uygulama bu kayıtları kendisi yüklemez.
+
 1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.
 2. **Gecikme Bildir** ile içme suyu işinin altı günlük gecikmesini açın. Kanalizasyon ve elektrik işleriyle oluşan iki çakışmayı kontrol edin.
    Sağ paneldeki **Kırılma noktaları** kaydırıcısıyla erken uyarıyı gösterin: içme suyu işi 0–4 gün gecikirse plan esner, 5 gün ve üstünde iş kış yasağı nedeniyle bahara kalır.
 3. **Yeniden Planla** ile A, B, C ve D seçeneklerini karşılaştırın. A ve C, kış kazı yasağı nedeniyle mart ayına sarkar. B saha doğrulaması gerektirir. C, kurallara uyan en düşük maliyetli seçenek olarak vurgulanır. D, 150. günde ayrıca kazılacak fiber genişletmeyi aynı hendeğe alır ve gerekçede kazı ile TL tasarrufunu yazar.
 4. **Sıfırla** ile ilk plana dönün. Aynı akışı sunucuyu yeniden başlatmadan tekrarlayın.
 
-Sistem yalnızca öneri verir. Karar ve izin AYKOME'ye aittir. Veriler ve maliyetler sentetiktir.
+Sistem yalnızca öneri verir. Karar ve izin AYKOME'ye aittir. Maliyet birim tutarları sentetiktir.
 
 ## Kontroller
 

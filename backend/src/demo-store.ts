@@ -7,10 +7,9 @@ import {
   type Job,
   type PlanData,
   type Street,
-  type StreetScenario,
   type WinterBan,
 } from '../../shared/types.ts';
-import { openDatabase } from './database.ts';
+import { openDatabase, type DatabaseContent } from './database.ts';
 
 interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'dependsOn'> {
   urgent: number;
@@ -20,14 +19,17 @@ interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'd
 
 interface SettingsRow {
   startDate: string;
-  winterStartDay: number;
-  winterEndDay: number;
+  winterStartDay: number | null;
+  winterEndDay: number | null;
   suggestedJobId: string | null;
-  suggestedDays: number;
+  suggestedDays: number | null;
 }
 
-export function createDemoStore(path = ':memory:') {
-  const db = openDatabase(path);
+// Without a plan_settings row the plan starts today (UTC) with no winter ban and no suggested delay.
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
+  const db = openDatabase(path, content);
   const selectJobs = db.prepare(`
     SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth,
            duration_days AS durationDays, cost, urgent,
@@ -43,11 +45,8 @@ export function createDemoStore(path = ':memory:') {
            suggested_job_id AS suggestedJobId, suggested_days AS suggestedDays
     FROM plan_settings WHERE id = 1
   `);
-  const selectStreets = db.prepare('SELECT id, name FROM streets ORDER BY rowid');
+  const selectStreets = db.prepare('SELECT id, name, lines FROM streets ORDER BY rowid');
   const selectAgencies = db.prepare('SELECT id, name FROM agencies ORDER BY rowid');
-  const selectScenarios = db.prepare(`
-    SELECT road_id AS roadId, started_days_ago AS startedDaysAgo, delayed FROM street_scenarios ORDER BY road_id
-  `);
   const selectDelay = db.prepare('SELECT job_id AS jobId, days FROM delays WHERE id = 1');
   const writeDelay = db.prepare(`
     INSERT INTO delays (id, job_id, days)
@@ -55,12 +54,14 @@ export function createDemoStore(path = ':memory:') {
     ON CONFLICT (id) DO UPDATE SET job_id = excluded.job_id, days = excluded.days
   `);
 
-  function readState(): PlanData & { activeDelay: Delay | null; winterBan: WinterBan } {
+  function readState(): PlanData & { activeDelay: Delay | null; winterBan?: WinterBan } {
     db.exec('BEGIN');
     try {
       const settings = selectSettings.get() as unknown as SettingsRow | undefined;
-      if (!settings) throw new Error('Plan settings are missing');
-      const winterBan = { startDay: settings.winterStartDay, endDay: settings.winterEndDay };
+      const winterBan =
+        settings?.winterStartDay != null && settings.winterEndDay != null
+          ? { startDay: settings.winterStartDay, endDay: settings.winterEndDay }
+          : undefined;
       const dependencies = new Map<string, string[]>();
       for (const { jobId, dependsOn } of selectDependencies.all() as { jobId: string; dependsOn: string }[]) {
         const list = dependencies.get(jobId);
@@ -82,23 +83,18 @@ export function createDemoStore(path = ':memory:') {
           jobs.push(job);
         }
       }
-      const suggestedJob = jobs.find((job) => job.id === settings.suggestedJobId);
+      const suggestedJob = jobs.find((job) => job.id === settings?.suggestedJobId);
       const delay = selectDelay.get() as Delay | undefined;
       const state = {
         jobs,
         futureJobs,
-        streets: selectStreets.all().map(({ id, name }) => ({ id, name }) as Street),
+        streets: selectStreets
+          .all()
+          .map(({ id, name, lines }) => ({ id, name, lines: JSON.parse(lines as string) }) as Street),
         agencies: selectAgencies.all().map(({ id, name }) => ({ id, name }) as Agency),
-        streetScenarios: selectScenarios.all().map(
-          ({ roadId, startedDaysAgo, delayed }) =>
-            ({
-              roadId,
-              startedDaysAgo,
-              delayed: delayed === 1,
-            }) as StreetScenario,
-        ),
-        startDate: settings.startDate,
-        suggestedDelay: suggestedJob ? { jobId: suggestedJob.id, days: settings.suggestedDays } : null,
+        startDate: settings?.startDate ?? today(),
+        suggestedDelay:
+          suggestedJob && settings?.suggestedDays ? { jobId: suggestedJob.id, days: settings.suggestedDays } : null,
         winterBan,
         plan: buildInitialPlan(jobs, winterBan),
         activeDelay: delay ? { ...delay } : null,
@@ -113,8 +109,8 @@ export function createDemoStore(path = ':memory:') {
 
   return {
     getPlan(): PlanData {
-      const { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, streetScenarios } = readState();
-      return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, streetScenarios };
+      const { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay } = readState();
+      return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay };
     },
     getState: readState,
     applyDelay({ jobId, days }: Delay) {
