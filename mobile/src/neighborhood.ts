@@ -1,4 +1,4 @@
-import { brokenPlan, type Delay, type Job, type Option, type Plan, type PlanData, type Street } from './shared.ts';
+import { brokenPlan, streetFinishDay, type Delay, type Job, type Option, type Plan, type PlanData, type Street } from './shared.ts';
 
 // What the app loads from the API: GET /plan plus GET /options (the active delay and its options).
 export interface ServerData extends Pick<PlanData, 'jobs' | 'plan' | 'agencies' | 'streets' | 'startDate'>,
@@ -34,10 +34,6 @@ const planStart = (startDate: string) => {
   return new Date(y, m - 1, d);
 };
 
-// Last plan day (exclusive) of the street's jobs; 0 when it has none.
-const streetFinish = (plan: Plan, jobs: Job[]) =>
-  Math.max(0, ...plan.jobs.filter((s) => jobs.some((j) => j.id === s.jobId)).map((s) => s.endDay));
-
 // The street's jobs on the calendar, from the plan's start date in the database. With an active delay the
 // plan is the one that breaks when nothing is re-planned (option A).
 export function streetWorks(streetId: string, data: ServerData, today = new Date()): StreetWorks {
@@ -66,7 +62,7 @@ export function streetWorks(streetId: string, data: ServerData, today = new Date
     .filter((j) => j.streetId === streetId && j.plannedDay !== undefined)
     .map((j) => toWork({ job: j, startDay: j.plannedDay!, endDay: j.plannedDay! + j.durationDays }))
     .sort((a, b) => a.start.getTime() - b.start.getTime());
-  const delayDays = Math.max(0, streetFinish(plan, onStreet) - streetFinish(initial, onStreet));
+  const delayDays = Math.max(0, streetFinishDay(plan, onStreet) - streetFinishDay(initial, onStreet));
   const asphalt = works.find((w) => w.job.finalAsphalt) ?? works.at(-1) ?? later.at(-1);
 
   return {

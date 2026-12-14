@@ -1,4 +1,5 @@
-import { demoFutureJobs } from '../../shared/test-data.ts';
+import { generateOptions } from '../../planner/src/planner.ts';
+import { demoDelay, demoFutureJobs } from '../../shared/test-data.ts';
 import { delayed, onTime, quietStreet } from './fixtures.ts';
 import { neighborhood, streetStatus, streetWorks } from './neighborhood.ts';
 
@@ -63,6 +64,15 @@ describe('later dated jobs', () => {
     expect(s.delayDays).toBe(0);
     expect(streetStatus(s)).toBe('planned');
     expect(neighborhood(data, during).map((w) => w.road.id)).toEqual([street]);
+  });
+
+  it('shows six days of delay without a winter ban while listing separately scheduled work', () => {
+    const options = generateOptions(onTime.jobs, demoDelay);
+    const replanned = { ...onTime, delay: demoDelay, options };
+
+    const result = streetWorks(street, replanned, during);
+    expect(result.delayDays).toBe(6);
+    expect(result.later.map((work) => work.job.id)).toContain('fiber-genisleme');
   });
 });
 

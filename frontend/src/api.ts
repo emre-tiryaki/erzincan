@@ -108,6 +108,12 @@ export const streetName = (j: Job, streets: Street[]) => streets.find((s) => s.i
 // The plan as it breaks when nothing is re-planned: keep the order and wait (option A).
 export const brokenPlan = (options: Option[]): Plan => (options.find((o) => o.id === 'A') ?? options[0]).plan;
 
+// Last plan day (exclusive) for the jobs on one street.
+export const streetFinishDay = (plan: Plan, jobsOnStreet: Job[]): number => {
+  const ids = new Set(jobsOnStreet.map((job) => job.id));
+  return Math.max(0, ...plan.jobs.filter((job) => ids.has(job.jobId)).map((job) => job.endDay));
+};
+
 // Recommend the cheapest option that breaks no rule. Only a suggestion; AYKOME decides.
 export const recommend = (options: Option[]): Option['id'] | undefined =>
   options.filter((o) => o.violations.length === 0).sort((a, b) => a.cost - b.cost)[0]?.id;

@@ -6,6 +6,7 @@ export {
   fetchOptions,
   fetchPlan,
   setApiBase,
+  streetFinishDay,
   type Agency,
   type Delay,
   type Job,
