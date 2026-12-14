@@ -32,7 +32,7 @@ Toplam maliyet, iş bedelleri ile bu üç kalemin toplamıdır. Nihai asfalt iş
 
 ## Kurallar
 
-1. **`urgent-first`**: Acil iş ertelenmez. Aynı sokakta hiçbir acil olmayan iş, acil işten önce başlayamaz. Acil işin kendisi geciktirilemez: `POST /delay` acil iş için `400` döner.
+1. **`urgent-first`**: Acil iş ertelenmez. Aynı sokakta acil işin hazır olduğu gün hâlâ süren acil olmayan bir iş, acil işi geciktiremez. Planlayıcı, bekleyen bir acil iş hazır olduğunda bitmemiş olacak acil olmayan işi o sokakta başlatmaz (kış yasağı yüzünden bahara kayan iş de buna dahil). Acil işin kendisi geciktirilemez: `POST /delay` acil iş için `400` döner.
 2. **`deep-first`**: Derin hat, sığ hattan önce yapılır. Bu kural yalnızca B seçeneğinde esnetilebilir.
 3. **`asphalt-last`**: Nihai asfalt her zaman en son atılır.
 4. **`dependency`**: Bir iş, `dependsOn` listesindeki işler bitmeden başlayamaz.
@@ -60,7 +60,7 @@ Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan ve bağımlılı
 Haritadaki formda seçilen tarih varsayılan olarak işin en erken başlangıç günüdür. İş ilk plana girer, ama bu günden önce başlamaz. Planlayıcı bu günleri gecikme için kullanılan hazır olma günleriyle (`Ready`) aynı yoldan verir: ilk planda, A/B/C/D seçeneklerinde ve kırılma noktalarında geçerlidir. Gecikmeli işin hazır olma günü bunun üstüne yazılır. Sokak meşgulse ya da kurallar (ör. derin hat önce) gerektiriyorsa planlayıcı işi seçilen günden sonraya koyar; form bunu ve işin ileri kaydıracağı mevcut işleri kaydetmeden önce `POST /jobs/preview` ile gösterir.
 
 - Kurallar aynen geçerlidir: sığ hat, sokaktaki derin hat bitmeden başlamaz; nihai asfalt yine en sondadır; kış yasağı ve bağımlılıklar uygulanır.
-- Acil iş, hazır olduğu gün bekleyen işlerin önüne geçer. `urgent-first` yalnızca acil işin en erken gününde ya da sonrasında başlayıp onu geciktiren acil olmayan işleri ihlal sayar; acil iş hazır olmadan başlamış iş ihlal değildir.
+- Acil iş, hazır olduğu gün bekleyen işlerin önüne geçer. Acil iş hazır olmadan başlayıp o güne kadar bitecek iş ihlal değildir; o gün hâlâ sürüp acil işi geciktiren iş `urgent-first` ihlalidir.
 - Ayrı kazı isteniyorsa iş `plannedDay` ile kaydedilir (ileri tarihli iş, aşağıdaki D seçeneği).
 
 ## Seçenekler: `generateOptions(jobs, delay, ban?, future?)`

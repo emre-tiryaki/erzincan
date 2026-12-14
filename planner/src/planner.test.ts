@@ -333,6 +333,41 @@ test('urgent-first: work on another street does not postpone the urgent job', ()
   );
 });
 
+// #89: an urgent job that becomes ready while the street is busy must not wait behind that work.
+const deepLong = line('derin', 2, 's', { depth: 'deep', durationDays: 5 });
+const urgentLater = line('ariza', 0.8, 's', { urgent: true, earliestDay: 2 });
+
+test('urgent-first: work is not started if it would still hold the street when an urgent job becomes ready', () => {
+  const jobs = [deepLong, urgentLater];
+  const plan = buildInitialPlan(jobs);
+  assert.equal(startOf(plan, 'ariza'), 2);
+  assert.deepEqual(checkRules(jobs, plan), []);
+});
+
+test('urgent-first: work started before the urgent job is ready but still running then postpones it', () => {
+  const plan = {
+    jobs: [
+      { jobId: 'derin', startDay: 0, endDay: 5 },
+      { jobId: 'ariza', startDay: 5, endDay: 6 },
+    ],
+    finishDay: 6,
+    excavationCount: 1,
+    cost: 0,
+  };
+  assert.deepEqual(
+    checkRules([deepLong, urgentLater], plan).map((v) => [v.rule, v.jobId]),
+    [['urgent-first', 'ariza']],
+  );
+});
+
+test('urgent-first: work pushed past the winter ban does not hold the street for an urgent repair inside the ban', () => {
+  const jobs = [line('fiber', 0.5, 's', { durationDays: 2, earliestDay: 16 }), line('ariza', 0.8, 's', { urgent: true, earliestDay: 20 })];
+  const plan = buildInitialPlan(jobs, demoWinterBan);
+  assert.equal(startOf(plan, 'ariza'), 20);
+  assert.equal(startOf(plan, 'fiber'), demoWinterBan.endDay);
+  assert.deepEqual(checkRules(jobs, plan), []);
+});
+
 test('explainOptions: every candidate left out has a reason', () => {
   const { options, excluded } = explainOptions(demoJobs, { jobId: 'fiber', days: 3 });
   assert.deepEqual(

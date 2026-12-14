@@ -34,15 +34,21 @@ function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean, ban?: Winter
   const done = new Set<string>();
   const out: ScheduledJob[] = [];
   const free = new Map<string, number>();
+  const startOf = (j: Job) => Math.max(free.get(j.streetId) ?? 0, ready[j.id] ?? 0, afterDeps(j, out));
   while (out.length < jobs.length) {
     const left = jobs.filter((j) => !done.has(j.id));
+    const depsDone = (j: Job) => (j.dependsOn ?? []).every((d) => done.has(d));
+    // Acil olmayan iş, sokakta bekleyen bir acil iş hazır olduğunda hâlâ sürecekse başlatılmaz.
+    const holdsUrgent = (j: Job) =>
+      !j.urgent &&
+      left.some((u) => u.urgent && u.streetId === j.streetId && depsDone(u) && (ready[u.id] ?? 0) < fit(startOf(j), j, ban) + j.durationDays);
     const eligible = left
-      .filter((j) => (j.dependsOn ?? []).every((d) => done.has(d)))
+      .filter(depsDone)
+      .filter((j) => !holdsUrgent(j))
       .filter((j) => !j.finalAsphalt || !left.some((o) => o !== j && o.streetId === j.streetId))
       .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.streetId === j.streetId && o.depth === 'deep'));
     if (!eligible.length) throw new Error('Plan kurulamadı: döngüsel ya da eksik bağımlılık');
     // En erken başlayabilen iş; aynı günde başlayabilenler arasında en öncelikli olan.
-    const startOf = (j: Job) => Math.max(free.get(j.streetId) ?? 0, ready[j.id] ?? 0, afterDeps(j, out));
     const job = eligible.reduce((a, b) => (startOf(b) < startOf(a) || (startOf(b) === startOf(a) && rank(b) < rank(a)) ? b : a));
     const startDay = fit(startOf(job), job, ban);
     out.push({ jobId: job.id, startDay, endDay: startDay + job.durationDays });
@@ -87,9 +93,9 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
 
   for (const s of plan.jobs) {
     const j = byId.get(s.jobId)!;
-    // Work started before the urgent job could start does not postpone it.
+    // Work that still holds the street once the urgent job could start postpones it; work finished by then does not.
     const postpones = (o: ScheduledJob) =>
-      byId.get(o.jobId)!.streetId === j.streetId && o.startDay >= (j.earliestDay ?? 0) && o.startDay < s.startDay;
+      byId.get(o.jobId)!.streetId === j.streetId && o.endDay > (j.earliestDay ?? 0) && o.startDay < s.startDay;
     if (j.urgent && plan.jobs.some((o) => !byId.get(o.jobId)!.urgent && postpones(o)))
       add('urgent-first', j.id, `Acil iş (${j.type}) başka bir işin arkasına ertelenmiş.`);
     if (!j.urgent && j.depth === 'shallow')
