@@ -19,6 +19,7 @@ describe('App', () => {
     expect(screen.getByText('İçme suyu hattı')).toBeTruthy();
     expect(screen.getByText('Nihai asfalt')).toBeTruthy();
     expect(screen.getByText(/Asfalt/)).toBeTruthy();
+    expect(screen.getAllByRole('progressbar')).toHaveLength(6);
   });
 
   it('goes back to the street list', async () => {

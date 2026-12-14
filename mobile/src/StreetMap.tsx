@@ -18,17 +18,33 @@ const region = {
 
 const statusColor = { active: '#df342a', planned: color.planned, done: '#24883d', none: color.muted };
 
-export function StreetMap({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
+type Props = {
+  selected: string | null;
+  onSelect: (id: string) => void;
+  top: number; // safe area above the map content
+  bottom: number; // height of the sheet that covers the map's lower part
+};
+
+export function StreetMap({ selected, onSelect, top, bottom }: Props) {
   const map = useRef<MapView>(null);
 
-  useEffect(() => {
+  // Fit the selected street (or all streets) into the part of the map the sheet and title leave visible.
+  const fit = () => {
     const road = roadById(selected);
-    const coords = road ? road.lines.flatMap(toCoords) : all;
-    map.current?.fitToCoordinates(coords, { edgePadding: { top: 40, right: 40, bottom: 40, left: 40 }, animated: true });
-  }, [selected]);
+    map.current?.fitToCoordinates(road ? road.lines.flatMap(toCoords) : all, {
+      edgePadding: { top: top + 80, right: 40, bottom: bottom + 40, left: 40 },
+      animated: true,
+    });
+  };
+  useEffect(fit, [selected, top, bottom]);
 
   return (
-    <MapView ref={map} style={styles.map} initialRegion={region} accessibilityLabel="Erzincan sokak haritası">
+    <MapView
+      ref={map}
+      style={StyleSheet.absoluteFill}
+      initialRegion={region}
+      onMapReady={fit}
+      accessibilityLabel="Erzincan sokak haritası">
       {roads.flatMap((r) => {
         const isSelected = r.id === selected;
         const stroke = isSelected ? color.accent : statusColor[streetStatus(streetWorks(r.id))];
@@ -48,5 +64,3 @@ export function StreetMap({ selected, onSelect }: { selected: string | null; onS
     </MapView>
   );
 }
-
-const styles = StyleSheet.create({ map: { flex: 1 } });

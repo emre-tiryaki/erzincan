@@ -4,11 +4,11 @@ Son kullanıcı (mahalle sakini) için Expo + React Native uygulaması. Sakin, s
 
 ## Ekran
 
-Tek ekran, gezinme yok:
+Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar bir panel (sheet) haritanın üstünde durur.
 
 - **Harita** (`react-native-maps`): web'deki sokak verisi (`frontend/src/data/roads.json`). Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Sokağa dokununca seçilir.
 - **Liste**: çalışması olan sokaklar, kazısı sürenler önce.
-- **Sokak detayı**: gecikme uyarısı, asfalt tarihi, kazı sayısı ve işlerin tarih ve durumları.
+- **Sokak detayı**: gecikme uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
 
 ## Web ile ortak kod
 

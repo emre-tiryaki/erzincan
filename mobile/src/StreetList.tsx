@@ -38,20 +38,21 @@ export function StreetList({ streets, onSelect }: { streets: StreetWorks[]; onSe
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 10 },
-  heading: { fontSize: 20, fontWeight: '600', color: color.onSurface, marginBottom: 4 },
+  list: { gap: 8 },
+  heading: { fontSize: 17, fontWeight: '600', color: color.onSurface },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.outlineVariant,
   },
   pressed: { opacity: 0.6 },
-  rowBody: { flex: 1, gap: 4 },
-  name: { fontSize: 16, fontWeight: '600', color: color.onSurface },
+  rowBody: { flex: 1, gap: 3 },
+  name: { fontSize: 15, fontWeight: '600', color: color.onSurface },
   sub: { fontSize: 13, color: color.onSurfaceVariant },
   pills: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   delay: { fontSize: 12, fontWeight: '600', color: '#930005' },
