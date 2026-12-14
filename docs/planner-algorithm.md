@@ -12,7 +12,7 @@ Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'ta
 
 ## Varsayımlar
 
-- Tek ekip varsayımıyla işler ardışık yürür. Demo tek sokakta geçer.
+- Her sokağın kendi ekibi vardır. Bir sokağın işleri ardışık yürür, farklı sokakların işleri paralel yürür. Bir sokaktaki gecikme başka sokağın işlerini kaydırmaz; yalnızca `dependsOn` ile bağlı işler sokaklar arasında birbirini bekler. Demo tek sokakta geçer.
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
 - Demo planı 14 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
@@ -32,7 +32,7 @@ Toplam maliyet, iş bedelleri ile bu üç kalemin toplamıdır. Nihai asfalt iş
 
 ## Kurallar
 
-1. **`urgent-first`**: Acil iş ertelenmez. Hiçbir acil olmayan iş, acil işten önce başlayamaz.
+1. **`urgent-first`**: Acil iş ertelenmez. Aynı sokakta hiçbir acil olmayan iş, acil işten önce başlayamaz.
 2. **`deep-first`**: Derin hat, sığ hattan önce yapılır. Bu kural yalnızca B seçeneğinde esnetilebilir.
 3. **`asphalt-last`**: Nihai asfalt her zaman en son atılır.
 4. **`dependency`**: Bir iş, `dependsOn` listesindeki işler bitmeden başlayamaz.
@@ -53,7 +53,7 @@ Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winte
 
 ## İlk plan: `buildInitialPlan(jobs)`
 
-Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkları bitmiş ve hazır olan işler arasından en öncelikliyi seçer. Öncelik sırası: acil, derin, sığ, yüzey, nihai asfalt.
+Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan ve bağımlılıkları bitmiş işler arasından en erken başlayabileni seçer (sokağının ekibi boşaldığında, hazır olduğunda ve bağımlılıkları bittiğinde). Aynı günde başlayabilenler arasında en öncelikliyi seçer. Öncelik sırası: acil, derin, sığ, yüzey, nihai asfalt.
 
 ### En erken başlangıç günü (`Job.earliestDay`)
 
@@ -116,7 +116,7 @@ Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–60 gün
 
 ## Derinlik çakışması: `findDepthConflicts(jobs, threshold = 0.3)`
 
-Aynı `streetId` üzerindeki, farklı kurumlara ait her iş çiftine bakar (bir kurum kendi hatlarını kendisi koordine eder). Derinlik farkı `DEPTH_CONFLICT_METERS` (0.3 m) değerinin altındaysa `{ jobId, withJobId, streetId, gapMeters }` döner. `depthMeters` alanı olmayan işler ve nihai asfalt atlanır. Tarihe bakmaz: tek ekipli planda işler zaten ardışıktır.
+Aynı `streetId` üzerindeki, farklı kurumlara ait her iş çiftine bakar (bir kurum kendi hatlarını kendisi koordine eder). Derinlik farkı `DEPTH_CONFLICT_METERS` (0.3 m) değerinin altındaysa `{ jobId, withJobId, streetId, gapMeters }` döner. `depthMeters` alanı olmayan işler ve nihai asfalt atlanır. Tarihe bakmaz: bir sokağın işleri planda zaten ardışıktır.
 
 Harita ekranı bu fonksiyonu veritabanındaki tüm işlerle (ilk plan ve ileri tarihli) çağırır. Demo verisinde doğalgaz (0.8 m) ile elektrik (1.0 m) aynı sokakta olduğu için kırmızı uyarı çıkar; aynı kurumun fiber hattı ile fiber genişletmesi çakışma sayılmaz. Uyarı yalnızca öneridir.
 

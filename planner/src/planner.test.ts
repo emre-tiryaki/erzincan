@@ -267,3 +267,48 @@ test('earliest day: final asphalt stays last even when it could start earlier', 
   assert.equal(startOf(plan, 'asfalt'), 32);
   assert.deepEqual(checkRules(jobs, plan), []);
 });
+
+// Two streets, each worked by its own crew: street A has two deep lines and final asphalt, street B an urgent
+// repair and a shallow line.
+const twoStreets: Job[] = [
+  { ...demoJobs.find((j) => j.id === 'icme-suyu')!, id: 'su', streetId: 'a', durationDays: 3, earliestDay: undefined },
+  { ...demoJobs.find((j) => j.id === 'kanalizasyon')!, id: 'kanal', streetId: 'a', durationDays: 5 },
+  { ...demoJobs.find((j) => j.id === 'asfalt')!, id: 'asfalt-a', streetId: 'a', durationDays: 1 },
+  { ...demoJobs.find((j) => j.id === 'dogalgaz-ariza')!, id: 'dogalgaz', streetId: 'b', durationDays: 4 },
+  { ...demoJobs.find((j) => j.id === 'fiber')!, id: 'fiber-b', streetId: 'b', durationDays: 2 },
+];
+const streetJobs = (p: { jobs: { jobId: string }[] }, street: string) =>
+  p.jobs.filter((s) => twoStreets.find((j) => j.id === s.jobId)!.streetId === street);
+
+test('per street: streets are scheduled side by side, not one after another', () => {
+  const plan = buildInitialPlan(twoStreets);
+  assert.equal(startOf(plan, 'su'), 0);
+  assert.equal(startOf(plan, 'dogalgaz'), 0);
+  assert.equal(plan.finishDay, 9);
+  assert.deepEqual(checkRules(twoStreets, plan), []);
+});
+
+test('per street: a delay never shifts the jobs of another street', () => {
+  const initial = buildInitialPlan(twoStreets);
+  for (const [delay, other] of [
+    [{ jobId: 'su', days: 5 }, 'b'],
+    [{ jobId: 'dogalgaz', days: 3 }, 'a'],
+  ] as const) {
+    const options = generateOptions(twoStreets, delay);
+    assert.ok(options.length > 0, delay.jobId);
+    for (const o of options) assert.deepEqual(streetJobs(o.plan, other), streetJobs(initial, other), `${delay.jobId} ${o.id}`);
+  }
+});
+
+test('per street: C moves the delayed job behind the work that fills its wait on the same street', () => {
+  const c = generateOptions(twoStreets, { jobId: 'su', days: 5 }).find((o) => o.id === 'C')!;
+  assert.deepEqual(order({ jobs: streetJobs(c.plan, 'a') }), ['kanal', 'su', 'asfalt-a']);
+  assert.equal(c.delayDays, 0);
+  assert.deepEqual(c.violations, []);
+});
+
+test('per street: the rationale lists only same-street jobs as pulled ahead of the delayed job', () => {
+  const jobs = [twoStreets[0], { ...twoStreets[1], id: 'b-derin', streetId: 'b', type: 'B derin' }, twoStreets[1]];
+  const c = generateOptions(jobs, { jobId: 'su', days: 5 }).find((o) => o.id === 'C')!;
+  assert.match(c.rationale, /doldurulur: Kanalizasyon hattı\./);
+});

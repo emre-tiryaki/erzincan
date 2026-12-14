@@ -14,38 +14,40 @@ const rank = (j: Job) => (j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow
 const fit = (start: number, j: Job, ban?: WinterBan) =>
   ban && !j.urgent && start < ban.endDay && start + j.durationDays > ban.startDay ? ban.endDay : start;
 
-// shortcut: tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
+// Her sokağın kendi ekibi var: sokaklar paralel, bir sokağın işleri ardışık yürür.
+const afterDeps = (j: Job, out: ScheduledJob[]) =>
+  Math.max(0, ...(j.dependsOn ?? []).map((d) => out.find((s) => s.jobId === d)?.endDay ?? 0));
+
 function inOrder(order: Job[], ready: Ready, ban?: WinterBan): ScheduledJob[] {
-  let t = 0;
-  return order.map((j) => {
-    const startDay = fit(Math.max(t, ready[j.id] ?? 0), j, ban);
-    t = startDay + j.durationDays;
-    return { jobId: j.id, startDay, endDay: t };
-  });
+  const free = new Map<string, number>();
+  const out: ScheduledJob[] = [];
+  for (const j of order) {
+    const startDay = fit(Math.max(free.get(j.streetId) ?? 0, ready[j.id] ?? 0, afterDeps(j, out)), j, ban);
+    free.set(j.streetId, startDay + j.durationDays);
+    out.push({ jobId: j.id, startDay, endDay: startDay + j.durationDays });
+  }
+  return out;
 }
 
 // Her adımda kurallara uyan, hazır ve en öncelikli işi seçer. relaxDeepFirst: doğrulanmamış B istisnası.
 function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean, ban?: WinterBan): ScheduledJob[] {
   const done = new Set<string>();
   const out: ScheduledJob[] = [];
-  let t = 0;
+  const free = new Map<string, number>();
   while (out.length < jobs.length) {
     const left = jobs.filter((j) => !done.has(j.id));
     const eligible = left
       .filter((j) => (j.dependsOn ?? []).every((d) => done.has(d)))
       .filter((j) => !j.finalAsphalt || !left.some((o) => o !== j && o.streetId === j.streetId))
-      .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.streetId === j.streetId && o.depth === 'deep'))
-      .sort((a, b) => rank(a) - rank(b));
+      .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.streetId === j.streetId && o.depth === 'deep'));
     if (!eligible.length) throw new Error('Plan kurulamadı: döngüsel ya da eksik bağımlılık');
-    const job = eligible.find((j) => (ready[j.id] ?? 0) <= t);
-    if (!job) {
-      t = Math.min(...eligible.map((j) => ready[j.id] ?? 0));
-      continue;
-    }
-    t = fit(t, job, ban);
-    out.push({ jobId: job.id, startDay: t, endDay: t + job.durationDays });
+    // En erken başlayabilen iş; aynı günde başlayabilenler arasında en öncelikli olan.
+    const startOf = (j: Job) => Math.max(free.get(j.streetId) ?? 0, ready[j.id] ?? 0, afterDeps(j, out));
+    const job = eligible.reduce((a, b) => (startOf(b) < startOf(a) || (startOf(b) === startOf(a) && rank(b) < rank(a)) ? b : a));
+    const startDay = fit(startOf(job), job, ban);
+    out.push({ jobId: job.id, startDay, endDay: startDay + job.durationDays });
     done.add(job.id);
-    t += job.durationDays;
+    free.set(job.streetId, startDay + job.durationDays);
   }
   return out;
 }
@@ -86,7 +88,8 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
   for (const s of plan.jobs) {
     const j = byId.get(s.jobId)!;
     // Work started before the urgent job could start does not postpone it.
-    const postpones = (o: ScheduledJob) => o.startDay >= (j.earliestDay ?? 0) && o.startDay < s.startDay;
+    const postpones = (o: ScheduledJob) =>
+      byId.get(o.jobId)!.streetId === j.streetId && o.startDay >= (j.earliestDay ?? 0) && o.startDay < s.startDay;
     if (j.urgent && plan.jobs.some((o) => !byId.get(o.jobId)!.urgent && postpones(o)))
       add('urgent-first', j.id, `Acil iş (${j.type}) başka bir işin arkasına ertelenmiş.`);
     if (!j.urgent && j.depth === 'shallow')
@@ -149,15 +152,12 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
   const ready: Ready = { ...earliest(jobs), [delay.jobId]: readyDay };
   const initialOrder = initial.jobs.map((s) => byId.get(s.jobId)!);
 
-  // Gecikmeli işin önüne alınan işler (ilk planda arkasındaydılar).
+  // Gecikmeli işin sokağında önüne alınan işler (ilk planda arkasındaydılar).
   const pulled = (plan: Plan) => {
-    const before = (p: Plan) =>
-      p.jobs
-        .slice(
-          0,
-          p.jobs.findIndex((s) => s.jobId === delay.jobId),
-        )
-        .map((s) => s.jobId);
+    const before = (p: Plan) => {
+      const street = p.jobs.filter((s) => byId.get(s.jobId)!.streetId === delayed.streetId).map((s) => s.jobId);
+      return street.slice(0, street.indexOf(delay.jobId));
+    };
     const was = new Set(before(initial));
     return before(plan)
       .filter((id) => !was.has(id))
