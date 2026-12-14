@@ -3,8 +3,9 @@
 Gecikme sonrası yeniden planlama yapan modül. Saf TypeScript ile yazıldı, framework bağımlılığı yok. Backend doğrudan import eder:
 
 ```ts
-import { buildInitialPlan, generateOptions } from '../planner/src/planner.ts';
-import type { Job, Delay, Option } from '../shared/types.ts';
+// backend/src/ altındaki bir modülden
+import { buildInitialPlan, generateOptions } from '../../planner/src/planner.ts';
+import type { Job, Delay, Option } from '../../shared/types.ts';
 ```
 
 Tipler `shared/types.ts` içinde. Sentetik demo verisi `shared/demo-data.ts` içinde (`demoJobs`, `demoDelay`).
@@ -15,7 +16,7 @@ Tipler `shared/types.ts` içinde. Sentetik demo verisi `shared/demo-data.ts` iç
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
 - Demo planı 14 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
-- Gecikme `{ jobId, days }` şeklinde verilir. `days` pozitif tam sayıdır. Anlamı: iş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
+- Gecikme `{ jobId, days }` şeklinde verilir. `days`, 1 ile 14 arasında bir tam sayıdır. İş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 
 ## Tahmini maliyet
 

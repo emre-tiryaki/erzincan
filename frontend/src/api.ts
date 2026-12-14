@@ -1,7 +1,7 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
 import { demoAgencies, demoDelay } from '../../shared/demo-data.ts';
-import type { Delay, Job, Option, Plan } from '../../shared/types.ts';
+import type { Delay, Job, Option, Plan, ScheduledJob } from '../../shared/types.ts';
 
 export type { Delay, Job, Option, Plan };
 
@@ -12,6 +12,17 @@ export interface PlanData {
 
 export interface OptionsData {
   delay: Delay | null;
+  options: Option[];
+}
+
+export interface DelayImpact {
+  delay: Delay;
+  jobs: ScheduledJob[];
+  conflicts: { jobId: string; withJobId: string }[];
+}
+
+export interface ReplanResult {
+  impact: DelayImpact;
   options: Option[];
 }
 
@@ -41,12 +52,31 @@ export const fetchPlan = () => request<PlanData>('/plan');
 
 export const fetchOptions = () => request<OptionsData>('/options');
 
-export const resetDelay = () => request<PlanData>('/reset', { method: 'POST' });
+// Apply edits and resets in UI order, even when the previous request is still pending.
+let pendingWrite: Promise<unknown> = Promise.resolve();
+
+function queueWrite<T>(run: () => Promise<T>): Promise<T> {
+  const result = pendingWrite.then(run);
+  pendingWrite = result.catch(() => undefined);
+  return result;
+}
+
+export const resetDelay = () => queueWrite(() => request<PlanData>('/reset', { method: 'POST' }));
 
 // Records the delay on the server (it replaces any earlier one) and returns the replanned options.
-export async function replan(delay: Delay): Promise<Option[]> {
-  await request('/delay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(delay) });
-  return (await fetchOptions()).options;
+export function replan(delay: Delay): Promise<ReplanResult> {
+  return queueWrite(async () => {
+    const impact = await request<DelayImpact>('/delay', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(delay),
+    });
+    const { delay: activeDelay, options } = await fetchOptions();
+    if (activeDelay?.jobId !== delay.jobId || activeDelay.days !== delay.days) {
+      throw new ApiError('DELAY_CHANGED', 'Gecikme başka bir oturumda değişti.');
+    }
+    return { impact, options };
+  });
 }
 
 export const defaultDelay: Delay = demoDelay;

@@ -32,14 +32,17 @@ describe('App demo flow', () => {
     open('plan');
     await userEvent.click(await screen.findByRole('button', { name: /Gecikme Bildir/ }));
     expect(await screen.findByText('Plan bozuldu')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Plan 97 gün uzuyor');
+    const conflicts = screen.getByRole('alert', { name: 'Plan çakışmaları' });
+    expect(conflicts).toHaveTextContent('İçme suyu hattı ile Kanalizasyon hattı çakışıyor.');
+    expect(conflicts).toHaveTextContent('İçme suyu hattı ile Elektrik kablosu çakışıyor.');
   });
 
   it('updates the impact when the delay changes', async () => {
     open('gecikme');
     await userEvent.click(await screen.findByRole('button', { name: 'Gecikmeyi azalt' }));
     expect(screen.getByRole('status', { name: 'Gecikme süresi' })).toHaveTextContent('5 gün');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Plan 97 gün uzuyor')); // any delay pushes work into the winter ban
+    await waitFor(() => expect(screen.getByRole('row', { name: 'İçme suyu hattı: gün 6–11' })).toBeInTheDocument());
+    expect(screen.getByRole('alert', { name: 'Plan çakışmaları' })).toHaveTextContent('Elektrik kablosu');
     expect((await fetchOptions()).delay).toEqual({ jobId: 'icme-suyu', days: 5 });
   });
 
@@ -50,6 +53,10 @@ describe('App demo flow', () => {
     const b = screen.getByRole('article', { name: 'Seçenek B' });
     const c = screen.getByRole('article', { name: 'Seçenek C' });
     expect(within(c).getByText('Önerilen')).toBeInTheDocument();
+    expect(within(c).getByText('2 Mart 2027')).toBeInTheDocument();
+    expect(within(c).getByText('92 gün')).toBeInTheDocument();
+    expect(within(c).getByText('Kış kazı yasağından etkileniyor')).toBeInTheDocument();
+    expect(within(b).getByText('30 Kasım 2026')).toBeInTheDocument();
     expect(within(a).queryByText('Önerilen')).toBeNull();
     expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
     expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();

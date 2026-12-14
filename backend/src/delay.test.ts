@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
 import { breakPlan } from './delay.ts';
 import type { Job, Plan } from './domain/types.ts';
@@ -90,6 +91,7 @@ describe('POST /delay', () => {
     ['negative days', { jobId: 'icme-suyu', days: -2 }],
     ['zero days', { jobId: 'icme-suyu', days: 0 }],
     ['fractional days', { jobId: 'icme-suyu', days: 1.5 }],
+    ['days above the demo limit', { jobId: 'icme-suyu', days: MAX_DELAY_DAYS + 1 }],
     ['missing jobId', { days: 3 }],
     ['missing days', { jobId: 'icme-suyu' }],
   ])('returns 400 for %s', async (_, payload) => {

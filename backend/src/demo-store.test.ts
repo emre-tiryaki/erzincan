@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/demo-data.ts';
+import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { createDemoStore } from './demo-store.ts';
 
 describe('demo store', () => {
@@ -39,6 +40,7 @@ describe('demo store', () => {
     { jobId: demoDelay.jobId, days: 0 },
     { jobId: demoDelay.jobId, days: -1 },
     { jobId: demoDelay.jobId, days: 1.5 },
+    { jobId: demoDelay.jobId, days: MAX_DELAY_DAYS + 1 },
     { jobId: demoDelay.jobId, days: Number.MAX_SAFE_INTEGER + 1 },
   ])('rejects $jobId with $days days and preserves the current state', (invalidDelay) => {
     const store = createDemoStore();

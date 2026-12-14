@@ -70,7 +70,7 @@ Backend (`backend/`, Fastify; run `npm install` first):
 - Lint (ESLint + Prettier check): `cd backend && npm run lint`
 - Format with Prettier: `cd backend && npm run format`
 
-CI (`.github/workflows/ci.yml`) runs `planner` (typecheck + test) and `backend` (typecheck + lint + test) on every PR to `main`.
+CI (`.github/workflows/ci.yml`) runs planner type checks and tests, backend type checks, lint and tests, and the frontend build and tests on every PR to `main`.
 
 Frontend (`frontend/`, Vite + React + TypeScript + Tailwind v4 + Motion):
 

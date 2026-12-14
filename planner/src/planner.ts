@@ -1,4 +1,5 @@
 import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
+import { isValidDelayDays, MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
 
 type Ready = Record<string, number>; // işin başlayabileceği en erken gün
@@ -99,7 +100,8 @@ export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan): Opt
   const byId = new Map(jobs.map((j) => [j.id, j]));
   const delayed = byId.get(delay.jobId);
   if (!delayed) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
-  if (!Number.isInteger(delay.days) || delay.days <= 0) throw new Error('Gecikme günü pozitif tam sayı olmalı');
+  if (!isValidDelayDays(delay.days))
+    throw new RangeError(`Gecikme günü pozitif tam sayı olmalı ve ${MAX_DELAY_DAYS} günü aşmamalı`);
 
   const initial = buildInitialPlan(jobs, ban);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;

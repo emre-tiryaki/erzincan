@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import type { DemoStore } from './demo-store.ts';
 import type { Delay, Job, Plan, ScheduledJob } from './domain/types.ts';
 
@@ -31,7 +32,10 @@ const scheduledJobSchema = {
 export const delaySchema = {
   type: 'object',
   required: ['jobId', 'days'],
-  properties: { jobId: { type: 'string', minLength: 1 }, days: { type: 'integer', minimum: 1 } },
+  properties: {
+    jobId: { type: 'string', minLength: 1 },
+    days: { type: 'integer', minimum: 1, maximum: MAX_DELAY_DAYS },
+  },
 } as const;
 
 export async function delayRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {

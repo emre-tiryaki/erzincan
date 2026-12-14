@@ -2,6 +2,12 @@
 
 export type Depth = 'deep' | 'shallow' | 'surface';
 
+export const MAX_DELAY_DAYS = 14;
+
+export function isValidDelayDays(days: number): boolean {
+  return Number.isInteger(days) && days >= 1 && days <= MAX_DELAY_DAYS;
+}
+
 export interface Street {
   id: string;
   name: string;
