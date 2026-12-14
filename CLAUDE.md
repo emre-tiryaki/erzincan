@@ -65,6 +65,7 @@ Backend (`backend/`, Fastify; run `npm install` first):
 - Test (Vitest; API tests use Fastify `inject` on `buildApp({ logger: false })`): `cd backend && npm test`
   `src/build.test.ts` also builds and starts the compiled server on port 3999.
 - Single test: `cd backend && npx vitest run -t "<name>"`
+- End-to-end demo flow (`/plan` → `/delay` → `/options` → `/reset`, must be green before frontend work): `cd backend && npx vitest run src/demo-flow.test.ts`
 - Lint (ESLint + Prettier check): `cd backend && npm run lint`
 - Format with Prettier: `cd backend && npm run format`
 
