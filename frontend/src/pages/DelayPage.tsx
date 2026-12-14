@@ -122,7 +122,8 @@ export function DelayPanel({ replanned, ...props }: PanelProps) {
                   onChange={(e) => onChange({ ...delay, jobId: e.target.value })}
                   className="w-full rounded border border-outline-variant bg-surface px-4 py-2.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] text-body-md focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
                 >
-                  {jobs.map((j) => (
+                  {/* Emergency repairs are never postponed: the API rejects their delay. */}
+                  {jobs.filter((j) => !j.urgent).map((j) => (
                     <option key={j.id} value={j.id}>
                       {j.type} ({agencyName(j, agencies)})
                     </option>
