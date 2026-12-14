@@ -34,7 +34,8 @@ describe('App demo flow', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
-    await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
+    await userEvent.selectOptions(screen.getByLabelText('Kurum'), 'Yeni kurum…');
+    await userEvent.type(screen.getByLabelText('Yeni kurum adı'), 'Bulut Örgü Telekom');
     await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
     await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '60000');
     await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
@@ -51,7 +52,8 @@ describe('App demo flow', () => {
     open('');
     fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
-    await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
+    await userEvent.selectOptions(screen.getByLabelText('Kurum'), 'Yeni kurum…');
+    await userEvent.type(screen.getByLabelText('Yeni kurum adı'), 'Bulut Örgü Telekom');
     await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
     await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '60000');
     await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
@@ -65,7 +67,8 @@ describe('App demo flow', () => {
     open('');
     fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     await userEvent.click(screen.getByRole('radio', { name: /Nihai asfalt/ }));
-    await userEvent.type(screen.getByLabelText('Kurum'), 'Belediye');
+    await userEvent.selectOptions(screen.getByLabelText('Kurum'), 'Yeni kurum…');
+    await userEvent.type(screen.getByLabelText('Yeni kurum adı'), 'Belediye');
     await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
     await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '1000');
     await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
