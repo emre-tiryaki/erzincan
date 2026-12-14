@@ -3,6 +3,7 @@ import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { delayRoutes } from './delay.ts';
 import { createDemoStore } from './demo-store.ts';
 import { planRoutes } from './plan.ts';
+import { resetRoutes } from './reset.ts';
 
 // Every error response has this shape: { error: { code, message } }.
 function errorBody(code: string, message: string) {
@@ -34,6 +35,7 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }) {
   const store = createDemoStore();
   app.register(planRoutes, { store });
   app.register(delayRoutes, { store });
+  app.register(resetRoutes, { store });
 
   return app;
 }
