@@ -107,3 +107,24 @@ body {
     backdrop-filter: none !important;
   }
 }
+
+/* Leaflet map: system type, and tooltips as small floating chips. */
+.leaflet-container {
+  font: inherit;
+  background: var(--color-bg);
+}
+.leaflet-tooltip {
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-on-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.leaflet-tooltip-top::before {
+  display: none;
+}
+.leaflet-interactive {
+  transition: stroke-width 120ms ease-out;
+}

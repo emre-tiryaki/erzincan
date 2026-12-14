@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { defaultDelay, type Delay } from './api.ts';
+import type { Assignment } from './data/roads.ts';
 import { go, useRoute } from './route.ts';
 import { Sidebar } from './components/Sidebar.tsx';
 import { MapPage, MapPanel } from './pages/MapPage.tsx';
@@ -12,9 +13,11 @@ export function App() {
   const route = useRoute();
   const [delay, setDelay] = useState<Delay>(defaultDelay);
   const [reported, setReported] = useState(false);
+  const [roadId, setRoadId] = useState<string | null>(null);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
 
   const page = {
-    harita: <MapPage />,
+    harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
     plan: <PlanPage />,
     gecikme: <DelayPage delay={delay} />,
     secenekler: (
@@ -32,7 +35,14 @@ export function App() {
 
   // Right rail: same flat material as the left sidebar, beside the sheet instead of a card inside it.
   const panel = {
-    harita: <MapPanel />,
+    harita: (
+      <MapPanel
+        roadId={roadId}
+        onRoadChange={setRoadId}
+        assignments={assignments}
+        onAssign={(a) => setAssignments((list) => [...list, a])}
+      />
+    ),
     gecikme: (
       <DelayPanel
         delay={delay}

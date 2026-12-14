@@ -1,79 +1,96 @@
-import { useState } from 'react';
-import { motion } from 'motion/react';
-import { getPlan, jobs } from '../api.ts';
+import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { MapContainer, Polyline, TileLayer, Tooltip } from 'react-leaflet';
+import { latLngBounds, type Map as LeafletMap } from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { jobs } from '../api.ts';
 import { jobIcon, jobTone, toneClass } from '../format.ts';
 import { go } from '../route.ts';
-import { Badge, Button, Icon, IconButton } from '../components/ui.tsx';
+import { roadById, roads, type Assignment } from '../data/roads.ts';
+import { Button, Icon, IconButton } from '../components/ui.tsx';
 
-const blockCols: [number, number][] = [[40, 170], [240, 210], [480, 190], [700, 180], [910, 170]];
-const blockRows: [number, number][] = [[36, 120], [186, 150], [366, 170], [566, 145], [741, 125]];
-const roads: [string, number][] = [
-  ['M 0 171 L 1120 171', 14], ['M 0 351 L 1120 351', 16], ['M 0 551 L 1120 551', 14], ['M 0 726 L 1120 726', 12],
-  ['M 225 0 L 225 900', 14], ['M 465 0 L 465 900', 16], ['M 685 0 L 685 900', 14], ['M 895 0 L 895 900', 12],
-  ['M 110 0 L 465 351 L 895 551', 10], ['M 685 171 L 960 351 L 960 726', 10],
-];
-const planned = ['M 80 171 L 465 171', 'M 685 171 L 685 551', 'M 225 551 L 580 551'];
+const bounds = latLngBounds(roads.flatMap((r) => r.lines.flat()));
 
-export function MapPage() {
-  const [zoom, setZoom] = useState(1);
+function ZoomControls({ map, roadId }: { map: LeafletMap | null; roadId: string | null }) {
+  const road = roadById(roadId);
+  return (
+    <>
+      <IconButton icon="add" label="Yakınlaştır" onClick={() => map?.zoomIn()} />
+      <IconButton icon="remove" label="Uzaklaştır" onClick={() => map?.zoomOut()} />
+      <IconButton
+        icon="my_location"
+        label="Seçili sokağa ortala"
+        onClick={() => map?.flyToBounds(road ? latLngBounds(road.lines.flat()) : bounds, { padding: [48, 48], duration: 0.5 })}
+      />
+    </>
+  );
+}
+
+export function MapPage({
+  roadId,
+  onSelect,
+  assignments,
+}: {
+  roadId: string | null;
+  onSelect: (id: string) => void;
+  assignments: Assignment[];
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const [map, setMap] = useState<LeafletMap | null>(null);
+  const planned = new Set(assignments.map((a) => a.roadId));
 
   return (
     <div className="flex min-h-screen flex-1">
       <div className="flex flex-1 p-6">
-      <div className="relative flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
-        <motion.svg
-          viewBox="0 0 1120 900"
-          preserveAspectRatio="xMidYMid slice"
-          className="absolute inset-0 block h-full w-full select-none"
-          style={{ originX: 0.41, originY: 0.39 }}
-          animate={{ scale: zoom }}
-          transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
-          role="img"
-          aria-label="Şehir sokak haritası"
-        >
-          <rect width="1120" height="900" fill="#EFEFF3" />
-          <g fill="#E6E6EB">
-            {blockRows.flatMap(([y, h]) => blockCols.map(([x, w]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} rx="8" />))}
-          </g>
-          <g fill="#E3ECE5">
-            <rect x="248" y="194" width="194" height="134" rx="8" />
-            <rect x="708" y="574" width="164" height="129" rx="8" />
-          </g>
-          <g stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" fill="none">
-            {roads.map(([d, w]) => <path key={d} d={d} strokeWidth={w} />)}
-          </g>
-          <g strokeLinecap="round" fill="none">
-            {planned.map((d) => <path key={d} d={d} stroke="#FF9500" strokeOpacity="0.72" strokeWidth="8" />)}
-          </g>
-          <g className="cursor-pointer" onClick={() => go('plan')}>
-            <path d="M 225 351 L 685 351" stroke="#007AFF" strokeOpacity="0.22" strokeWidth="18" strokeLinecap="round" />
-            <path d="M 225 351 L 685 351" stroke="#007AFF" strokeWidth="9" strokeLinecap="round" />
-            <circle cx="225" cy="351" r="6" fill="#FFFFFF" stroke="#007AFF" strokeWidth="3" />
-            <circle cx="685" cy="351" r="6" fill="#FFFFFF" stroke="#007AFF" strokeWidth="3" />
-          </g>
-          <g fontFamily="Inter, sans-serif" fontSize="12" fontWeight="500" fill="#5D5E60">
-            <text x="195" y="156">Cumhuriyet Cd.</text>
-            <text x="700" y="300">Ihlamur Sk.</text>
-            <text x="330" y="536">Atatürk Blv.</text>
-            <text x="480" y="110" fill="#8A8B90">Güneş Mah.</text>
-            <text x="305" y="266" fill="#5D7262">Kültür Parkı</text>
-          </g>
-          <g transform="translate(382, 304)">
-            <rect width="146" height="32" rx="16" fill="#007AFF" />
-            <text x="73" y="20" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="13" fontWeight="600" fill="#FFFFFF">
-              Örnek Sokak
-            </text>
-          </g>
-        </motion.svg>
+        <div className="relative isolate flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
+          <MapContainer
+            bounds={bounds}
+            boundsOptions={{ padding: [32, 32] }}
+            zoomControl={false}
+            ref={setMap}
+            className="absolute inset-0 h-full w-full"
+            aria-label="Erzincan sokak haritası"
+          >
+            <TileLayer
+              url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+              subdomains="abcd"
+              maxZoom={19}
+            />
+            {roads.map((r) => {
+              const selected = r.id === roadId;
+              const color = selected ? '#007AFF' : planned.has(r.id) ? '#FF9500' : '#8E8E93';
+              const lift = selected || hover === r.id ? 2 : 0;
+              return (
+                <Polyline
+                  key={r.id}
+                  positions={r.lines}
+                  pathOptions={{ color, weight: (selected ? 7 : 5) + lift, opacity: selected ? 1 : 0.75, lineCap: 'round' }}
+                  eventHandlers={{
+                    mousedown: () => onSelect(r.id),
+                    mouseover: () => setHover(r.id),
+                    mouseout: () => setHover((h) => (h === r.id ? null : h)),
+                  }}
+                >
+                  <Tooltip sticky direction="top" offset={[0, -8]}>
+                    {r.name}
+                  </Tooltip>
+                </Polyline>
+              );
+            })}
+          </MapContainer>
 
-        <div className="glass absolute top-4 left-4 z-10 flex items-center gap-4 rounded-lg border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
-          <h1 className="text-title-md">Harita</h1>
-          <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
-          <span className="text-body-sm text-on-surface-variant tabular-nums">4 planlı sokak</span>
-        </div>
+          <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
+            <ZoomControls map={map} roadId={roadId} />
+          </div>
 
-        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2">
-          <div className="glass flex items-center gap-4 rounded border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
+          <div className="glass absolute top-4 left-4 z-[1000] flex items-center gap-4 rounded-lg border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
+            <h1 className="text-title-md">Harita</h1>
+            <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
+            <span className="text-body-sm text-on-surface-variant tabular-nums">{planned.size} planlı sokak</span>
+          </div>
+
+          <div className="glass absolute bottom-8 left-4 z-[1000] flex items-center gap-4 rounded border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <span className="flex items-center gap-1 text-label-sm">
               <span className="inline-block h-1.5 w-3 rounded-full bg-accent" aria-hidden="true" />
               Seçili sokak
@@ -83,62 +100,113 @@ export function MapPage() {
               Planlı çalışma
             </span>
           </div>
-          <IconButton icon="add" label="Yakınlaştır" disabled={zoom >= 2} onClick={() => setZoom((z) => Math.min(2, z + 0.25))} />
-          <IconButton icon="remove" label="Uzaklaştır" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} />
-          <IconButton icon="my_location" label="Seçili sokağa ortala" onClick={() => setZoom(1.5)} />
         </div>
-      </div>
       </div>
     </div>
   );
 }
 
-// Shown in the app's right rail, beside the content sheet.
-export function MapPanel() {
-  const plan = getPlan();
+const field =
+  'min-h-[44px] w-full rounded border border-outline bg-surface px-3 text-body-md text-on-surface shadow-control focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+
+// Shown in the app's right rail, beside the content sheet: pick a street, then a job for it.
+export function MapPanel({
+  roadId,
+  onRoadChange,
+  assignments,
+  onAssign,
+}: {
+  roadId: string | null;
+  onRoadChange: (id: string) => void;
+  assignments: Assignment[];
+  onAssign: (a: Assignment) => void;
+}) {
+  const road = roadById(roadId);
+  const assigned = jobs.filter((j) => assignments.some((a) => a.roadId === roadId && a.jobId === j.id));
+  const free = jobs.filter((j) => !assigned.includes(j));
+  const [jobId, setJobId] = useState('');
+  const canAssign = !!road && free.some((j) => j.id === jobId);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!road || !canAssign) return;
+    onAssign({ roadId: road.id, jobId });
+    setJobId('');
+  };
 
   return (
-        <section aria-label="Seçili sokak detayları" className="flex flex-1 flex-col justify-between gap-6">
-          <div className="flex flex-col gap-6">
-            <header className="flex flex-col gap-1 border-b border-black/10 pb-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-headline-md">Örnek Sokak</h2>
-                <Badge tone="accent">{jobs.length} iş</Badge>
-              </div>
-              <p className="text-body-sm text-on-surface-variant tabular-nums">Merkez Bölge · Toplam {plan.finishDay} gün</p>
-            </header>
-            <div className="flex flex-col gap-2">
-              <h3 className="text-label-sm tracking-wide text-on-surface-variant uppercase">Planlı İşler</h3>
-              <div className="flex flex-col gap-2">
-                {jobs.map((j) => (
-                  <article key={j.id} className="flex flex-col gap-2 rounded border border-outline-variant bg-surface p-4 shadow-tile">
-                    <header className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Icon name={jobIcon(j)} className={`text-[18px] ${toneClass[jobTone(j)].text}`} />
-                        <h4 className="truncate text-title-md">{j.type}</h4>
-                      </div>
-                      <span className="shrink-0 text-label-lg tabular-nums">{j.durationDays} gün</span>
-                    </header>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-body-sm text-on-surface-variant">{j.agency}</p>
-                      {j.urgent ? (
-                        <Badge tone="danger">Acil</Badge>
-                      ) : j.finalAsphalt ? (
-                        <Badge tone="success">Son iş</Badge>
-                      ) : (
-                        <Badge tone="accent">Planlandı</Badge>
-                      )}
-                    </div>
-                  </article>
+    <section aria-label="Sokağa iş ata" className="flex flex-1 flex-col justify-between gap-6">
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1 border-b border-black/10 pb-4">
+          <h2 className="text-headline-md">{road?.name ?? 'Sokak seçilmedi'}</h2>
+          <p className="text-body-sm text-on-surface-variant">
+            {road ? 'Erzincan Merkez' : 'Haritadan bir sokak seçin ya da listeden bulun.'}
+          </p>
+        </header>
+
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1">
+            <span className="text-label-sm text-on-surface-variant">Sokak</span>
+            <select className={field} value={roadId ?? ''} onChange={(e) => onRoadChange(e.target.value)}>
+              <option value="" disabled>
+                Sokak seçin
+              </option>
+              {roads.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-label-sm text-on-surface-variant">İş</span>
+            <select className={field} value={jobId} disabled={!road} onChange={(e) => setJobId(e.target.value)}>
+              <option value="" disabled>
+                İş seçin
+              </option>
+              {free.map((j) => (
+                <option key={j.id} value={j.id}>
+                  {j.type}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" disabled={!canAssign} className="w-full disabled:opacity-40">
+            İşi Ata
+          </Button>
+        </form>
+
+        {assigned.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-label-sm tracking-wide text-on-surface-variant uppercase">Atanan İşler</h3>
+            <ul aria-label="Atanan işler" className="flex flex-col gap-2">
+              <AnimatePresence initial={false}>
+                {assigned.map((j) => (
+                  <motion.li
+                    key={j.id}
+                    layout
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
+                    className="flex items-center justify-between gap-2 rounded border border-outline-variant bg-surface p-3 shadow-tile"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon name={jobIcon(j)} className={`text-[18px] ${toneClass[jobTone(j)].text}`} />
+                      <span className="truncate text-title-md">{j.type}</span>
+                    </span>
+                    <span className="shrink-0 text-label-lg tabular-nums">{j.durationDays} gün</span>
+                  </motion.li>
                 ))}
-              </div>
-            </div>
+              </AnimatePresence>
+            </ul>
           </div>
-          <div className="border-t border-black/10 pt-4">
-            <Button className="w-full" onClick={() => go('plan')}>
-              Planı Gör
-            </Button>
-          </div>
-        </section>
+        )}
+      </div>
+      <div className="border-t border-black/10 pt-4">
+        <Button variant="secondary" className="w-full" onClick={() => go('plan')}>
+          Planı Gör
+        </Button>
+      </div>
+    </section>
   );
 }

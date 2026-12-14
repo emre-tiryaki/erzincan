@@ -17,6 +17,16 @@ describe('App demo flow', () => {
     expect(screen.getByText('17. gün')).toBeInTheDocument();
   });
 
+  it('assigns a job to a real street on the map', async () => {
+    open('');
+    expect(screen.getByText('0 planlı sokak')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Sokak'), 'Ordu Caddesi');
+    await userEvent.selectOptions(screen.getByLabelText('İş'), 'Elektrik kablosu');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
+    expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
+    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+  });
+
   it('shows the broken plan after a delay', async () => {
     open('plan');
     await userEvent.click(screen.getByRole('button', { name: /Gecikme Bildir/ }));
