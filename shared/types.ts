@@ -114,6 +114,7 @@ export interface Option {
   violations: Violation[];
   rationale: string;
   winterBan: boolean; // seçenekte en az bir iş kış yasağı yüzünden bahara kaydı
+  decideBy?: number; // A dışında: seçenek bu günden sonra seçilirse uygulanamaz (gün indeksi)
   savings?: number; // yalnızca D: ileri tarihli işler ayrı kazıyla yapılsaydı ne kadar pahalı olurdu (TL)
 }
 

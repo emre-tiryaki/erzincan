@@ -386,3 +386,17 @@ test('explainOptions: every candidate left out has a reason', () => {
   assert.match(excluded.find((e) => e.id === 'D')!.reason, /ileri tarihli iş yok/);
   assert.deepEqual(generateOptions(demoJobs, { jobId: 'fiber', days: 3 }), options);
 });
+
+// #108: son karar günü, seçeneğin A'dan farklı başlayan ilk işinden bir gün öncesi.
+test('decideBy: the day before the first job that starts differently from A; A has none', () => {
+  const options = generateOptions(demoJobs, { jobId: 'elektrik', days: 3 }, demoWinterBan, demoFutureJobs);
+  const by = (id: string) => options.find((o) => o.id === id)!;
+  assert.equal(by('A').decideBy, undefined);
+  assert.equal(by('C').decideBy, 9); // fiber 10. güne öne alınır (A'da yasak sonrası)
+  assert.equal(by('D').decideBy, 9);
+});
+
+test('decideBy: never before the first day of the plan', () => {
+  const options = generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs);
+  for (const o of options.filter((o) => o.id !== 'A')) assert.equal(o.decideBy, 0, o.id); // kanalizasyon 1. güne alınır
+});

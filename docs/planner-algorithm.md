@@ -83,6 +83,8 @@ Haritadaki formda seçilen tarih varsayılan olarak işin en erken başlangıç 
 | C: Kurallara uygun yeniden sırala | Bekleme süresi yalnızca kurallara uyan işlerle (ör. başka derin hatlar) doldurulur. | Yok |
 | D: İleri tarihli işi öne çek | Gecikmeli işin sokağındaki ileri tarihli işler (`future`) C gibi kurallara uygun sıralanıp aynı hendeğe alınır. | Yok |
 
+A dışındaki her seçenek ayrıca `decideBy` taşır: A'dan farklı başlayan ilk işinin başlangıcından bir gün öncesi, en erken 0. gün. Seçenek bu günden sonra seçilirse uygulanamaz.
+
 Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni), `winterBan` (kış yasağına giren iş var mı).
 
 Eleme kuralları (parantez içinde `excluded` nedeni):
