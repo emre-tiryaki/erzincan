@@ -58,3 +58,23 @@ jobs:
       - run: npm run lint
       # Includes the build smoke test and the end-to-end demo flow.
       - run: npm test
+
+  frontend:
+    name: frontend (build + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      # The frontend integration tests import the backend app.
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: npm test --prefix frontend

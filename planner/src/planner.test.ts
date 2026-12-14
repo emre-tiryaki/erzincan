@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
 import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
 import type { Job } from '../../shared/types.ts';
+import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 
 const order = (o: { jobs: { jobId: string }[] }) => o.jobs.map((s) => s.jobId);
 
@@ -89,6 +90,8 @@ test('hatalı girdi reddedilir', () => {
   assert.throws(() => generateOptions(demoJobs, { jobId: 'yok', days: 3 }), /Bilinmeyen iş/);
   assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 0 }), /pozitif/);
   assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 2.5 }), /tam sayı/);
+  assert.throws(() => generateOptions(demoJobs, { ...demoDelay, days: MAX_DELAY_DAYS + 1 }), RangeError);
+  assert.ok(generateOptions(demoJobs, { ...demoDelay, days: MAX_DELAY_DAYS }).length > 0);
 });
 
 test('farkli sokaklarin kazilari ve nihai asfaltlari ayri degerlendirilir', () => {

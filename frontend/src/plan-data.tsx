@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { fetchPlan, replan, type Delay, type Option, type PlanData } from './api.ts';
+import { ApiError, fetchPlan, replan, type Delay, type ReplanResult, type PlanData } from './api.ts';
 import { Icon } from './components/ui.tsx';
 
 const PlanDataContext = createContext<PlanData | null>(null);
@@ -32,23 +32,29 @@ export function PlanDataLoader({ children }: { children: ReactNode }) {
   return data ? <PlanDataProvider value={data}>{children}</PlanDataProvider> : <Notice error={error} />;
 }
 
-export type Replanned = { options?: Option[]; error?: string };
+export type Replanned = { result?: ReplanResult; error?: string; pending: boolean };
 
 // Sends the delay to the server and loads its options. A null delay sends nothing.
 export function useReplan(delay: Delay | null): Replanned {
-  const [state, setState] = useState<Replanned>({});
+  const [state, setState] = useState<(Omit<Replanned, 'pending'> & { key: string })>();
   const jobId = delay?.jobId;
   const days = delay?.days;
+  const key = jobId && days ? JSON.stringify([jobId, days]) : undefined;
   useEffect(() => {
-    if (!jobId || !days) return setState({});
+    if (!jobId || !days || !key) {
+      setState(undefined);
+      return;
+    }
     let stale = false;
     replan({ jobId, days }).then(
-      (options) => !stale && setState({ options }),
-      () => !stale && setState({ error: offline }),
+      (result) => !stale && setState({ key, result }),
+      (error) => !stale && setState({ key, error: error instanceof ApiError ? error.message : offline }),
     );
     return () => {
       stale = true;
     };
-  }, [jobId, days]);
-  return state;
+  }, [jobId, days, key]);
+  if (!key) return { pending: false };
+  if (state?.key === key) return { ...state, pending: false };
+  return { pending: true };
 }

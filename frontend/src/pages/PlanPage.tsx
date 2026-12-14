@@ -1,4 +1,5 @@
 import { tl } from '../format.ts';
+import { finishDate } from '../demo-date.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { usePlanData } from '../plan-data.tsx';
@@ -28,7 +29,7 @@ export function PlanPage() {
           icon="check_circle"
           iconClass="text-success"
           value={`${plan.finishDay}. gün`}
-          aside={<span className="text-body-sm text-on-surface-variant">Gecikme yok</span>}
+          aside={<span className="text-body-sm text-on-surface-variant">{finishDate(plan.finishDay)}</span>}
         />
         <StatCard
           label="Tahmini maliyet"

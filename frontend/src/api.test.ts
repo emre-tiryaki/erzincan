@@ -18,18 +18,22 @@ describe('api', () => {
   });
 
   it('records the delay and returns the replanned options', async () => {
-    const options = await replan(defaultDelay);
+    const { impact, options } = await replan(defaultDelay);
+    expect(impact.conflicts).toEqual([
+      { jobId: 'icme-suyu', withJobId: 'kanalizasyon' },
+      { jobId: 'icme-suyu', withJobId: 'elektrik' },
+    ]);
     expect(options.map((o) => o.id)).toEqual(['A', 'B', 'C']);
     expect((await fetchOptions()).delay).toEqual(defaultDelay);
   });
 
   it('breaks the plan by keeping the order and waiting (option A)', async () => {
-    const options = await replan(defaultDelay);
+    const { options } = await replan(defaultDelay);
     expect(brokenPlan(options).finishDay).toBe(23);
   });
 
   it('recommends the cheapest option without rule violations', async () => {
-    const options = await replan(defaultDelay);
+    const { options } = await replan(defaultDelay);
     const pick = options.find((o) => o.id === recommend(options))!;
     expect(pick.violations).toEqual([]);
     for (const o of options.filter((x) => !x.violations.length)) expect(pick.cost).toBeLessThanOrEqual(o.cost);
@@ -37,8 +41,7 @@ describe('api', () => {
   });
 
   it('clears the delay on reset', async () => {
-    await replan(defaultDelay);
-    await resetDelay();
+    await Promise.all([replan(defaultDelay), replan({ ...defaultDelay, days: 5 }), resetDelay()]);
     expect((await fetchOptions()).delay).toBeNull();
   });
 

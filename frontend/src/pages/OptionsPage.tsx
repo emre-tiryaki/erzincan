@@ -2,13 +2,14 @@ import { motion } from 'motion/react';
 import { recommend, type Delay, type Option } from '../api.ts';
 import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
 import { tl } from '../format.ts';
+import { finishDate } from '../demo-date.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
 
-type Props = { delay: Delay; reported: boolean; replanned: Replanned; onReset: () => void };
+type Props = { delay: Delay; reported: boolean; replanned: Replanned; onReset: () => void; resetting: boolean; resetError?: string };
 
-export function OptionsPage({ delay, reported, replanned, onReset }: Props) {
+export function OptionsPage({ delay, reported, replanned, onReset, resetting, resetError }: Props) {
   const { jobs } = usePlanData();
   const job = jobs.find((j) => j.id === delay.jobId)!;
 
@@ -17,13 +18,14 @@ export function OptionsPage({ delay, reported, replanned, onReset }: Props) {
       <div className="flex flex-col gap-6">
         <PageHeader crumb={reported ? `${job.type} gecikmesi: ${delay.days} gün` : 'Gecikme yok'} title="Seçenekler">
           {reported && (
-            <Button variant="secondary" onClick={onReset}>
+            <Button variant="secondary" onClick={onReset} disabled={resetting}>
               <Icon name="restart_alt" className="text-[18px]" />
               Sıfırla
             </Button>
           )}
         </PageHeader>
-        {!reported ? <Empty /> : replanned.options ? <Compare options={replanned.options} /> : <Notice error={replanned.error} />}
+        {resetError && <p role="alert">{resetError}</p>}
+        {!reported ? <Empty /> : replanned.result ? <Compare options={replanned.result.options} /> : <Notice error={replanned.error} />}
       </div>
       <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
         <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
@@ -69,7 +71,7 @@ function Compare({ options }: { options: Option[] }) {
 
 function OptionCard({ option: o, recommended, span }: { option: Option; recommended: boolean; span: number }) {
   const metrics = [
-    { label: 'Bitiş', value: `${o.finishDay}. gün`, cls: 'text-on-surface' },
+    { label: 'Bitiş', value: finishDate(o.finishDay), cls: 'text-on-surface' },
     { label: 'Gecikme', value: `${o.delayDays} gün`, cls: o.delayDays > 0 ? 'text-warning-text' : 'text-success-text' },
     { label: 'Kazı', value: o.excavationCount, cls: o.excavationCount > 1 ? 'text-warning-text' : 'text-success-text' },
     { label: 'Maliyet', value: tl(o.cost), cls: 'text-on-surface' },
