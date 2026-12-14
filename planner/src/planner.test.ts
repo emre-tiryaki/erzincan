@@ -23,7 +23,10 @@ test('ilk plan bağımlılığa uyar', () => {
 
 test('su işi gecikir: üç anlamlı seçenek ve gerekçeleri', () => {
   const options = generateOptions(demoJobs, demoDelay);
-  assert.deepEqual(options.map((o) => o.id), ['A', 'B', 'C']);
+  assert.deepEqual(
+    options.map((o) => o.id),
+    ['A', 'B', 'C'],
+  );
 
   const [a, b, c] = options;
   assert.deepEqual([a.finishDay, a.delayDays, a.excavationCount, a.cost], [23, 6, 2, 1_230_000]);
@@ -48,22 +51,33 @@ test('hiçbir seçenekte acil iş ertelenmez, asfalt hep en son', () => {
 test('başka derin iş yoksa aynı plan tekrarlanmaz, en az 2 seçenek kalır', () => {
   const jobs = demoJobs.filter((j) => j.id !== 'kanalizasyon');
   const options = generateOptions(jobs, demoDelay);
-  assert.deepEqual(options.map((o) => o.id), ['A', 'B']);
+  assert.deepEqual(
+    options.map((o) => o.id),
+    ['A', 'B'],
+  );
 });
 
 test('gecikmeli işin önü doldurulamazsa yalnızca A kalır', () => {
   for (const jobId of ['dogalgaz-ariza', 'fiber', 'asfalt'])
-    assert.deepEqual(generateOptions(demoJobs, { jobId, days: 3 }).map((o) => o.id), ['A']);
+    assert.deepEqual(
+      generateOptions(demoJobs, { jobId, days: 3 }).map((o) => o.id),
+      ['A'],
+    );
 });
 
 test('kural ihlalleri yakalanır', () => {
   const jobs: Job[] = demoJobs.map((j) => (j.id === 'elektrik' ? { ...j, dependsOn: ['icme-suyu'] } : j));
-  const bad = { jobs: [
-    { jobId: 'asfalt', startDay: 0, endDay: 2 },
-    { jobId: 'elektrik', startDay: 2, endDay: 5 },
-    { jobId: 'dogalgaz-ariza', startDay: 5, endDay: 6 },
-    { jobId: 'icme-suyu', startDay: 6, endDay: 11 },
-  ], finishDay: 11, excavationCount: 1, cost: 0 };
+  const bad = {
+    jobs: [
+      { jobId: 'asfalt', startDay: 0, endDay: 2 },
+      { jobId: 'elektrik', startDay: 2, endDay: 5 },
+      { jobId: 'dogalgaz-ariza', startDay: 5, endDay: 6 },
+      { jobId: 'icme-suyu', startDay: 6, endDay: 11 },
+    ],
+    finishDay: 11,
+    excavationCount: 1,
+    cost: 0,
+  };
   const rules = new Set(checkRules(jobs, bad).map((v) => v.rule));
   assert.deepEqual(rules, new Set(['urgent-first', 'deep-first', 'asphalt-last', 'dependency']));
 });

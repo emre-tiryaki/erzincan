@@ -6,8 +6,7 @@ export const DAILY_COST = 10_000; // çalışma süresince günlük trafik ve i�
 
 type Ready = Record<string, number>; // işin başlayabileceği en erken gün
 
-const rank = (j: Job) =>
-  j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth];
+const rank = (j: Job) => (j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth]);
 
 // shortcut: tek sokak, tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
 function inOrder(order: Job[], ready: Ready): ScheduledJob[] {
@@ -98,9 +97,18 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
 
   // Gecikmeli işin önüne alınan işler (ilk planda arkasındaydılar).
   const pulled = (plan: Plan) => {
-    const before = (p: Plan) => p.jobs.slice(0, p.jobs.findIndex((s) => s.jobId === delay.jobId)).map((s) => s.jobId);
+    const before = (p: Plan) =>
+      p.jobs
+        .slice(
+          0,
+          p.jobs.findIndex((s) => s.jobId === delay.jobId),
+        )
+        .map((s) => s.jobId);
     const was = new Set(before(initial));
-    return before(plan).filter((id) => !was.has(id)).map((id) => byId.get(id)!.type).join(', ');
+    return before(plan)
+      .filter((id) => !was.has(id))
+      .map((id) => byId.get(id)!.type)
+      .join(', ');
   };
 
   const candidates: { id: Option['id']; title: string; plan: Plan; allowed: Rule[]; why: (p: Plan) => string }[] = [
@@ -109,7 +117,8 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
       title: 'Bekle, sırayı koru',
       plan: toPlan(jobs, inOrder(initialOrder, ready)),
       allowed: [],
-      why: () => `${delayed.type} hazır olana kadar (${readyDay}. gün) beklenir, iş sırası korunur. Kurallara uygundur.`,
+      why: () =>
+        `${delayed.type} hazır olana kadar (${readyDay}. gün) beklenir, iş sırası korunur. Kurallara uygundur.`,
     },
     {
       id: 'B',
@@ -151,7 +160,9 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
         c.why(p),
         extraDigs > 0 ? `Bekleme sırasında sokak geçici kapatılır, ${extraDigs} ek kazı gerekir.` : '',
         `Bitiş: ${p.finishDay}. gün (ilk plana göre +${delayDays} gün), ${p.excavationCount} kazı, tahmini maliyet ${p.cost.toLocaleString('tr-TR')} TL.`,
-      ].filter(Boolean).join(' '),
+      ]
+        .filter(Boolean)
+        .join(' '),
     });
   }
   return options;
