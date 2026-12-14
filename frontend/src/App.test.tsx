@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
@@ -21,8 +21,9 @@ describe('App demo flow', () => {
   it('assigns a job to a real street on the map', async () => {
     open('');
     expect(await screen.findByText('0 planlı sokak')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Sokak'), 'Ordu Caddesi');
-    await userEvent.selectOptions(screen.getByLabelText('İş'), 'Elektrik kablosu');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Ordu Caddesi' }));
+    expect(await screen.findByRole('heading', { name: 'Ordu Caddesi' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /Elektrik kablosu/ }));
     await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
     expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
     expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
