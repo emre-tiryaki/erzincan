@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoDelay, demoFutureJobs, demoJobs } from '../../shared/test-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoStartDate } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 
 const loadDemo = (app: ReturnType<typeof buildApp>) => app.inject({ method: 'POST', url: '/demo' });
@@ -27,6 +27,16 @@ describe('POST /demo', () => {
     await loadDemo(app);
     expect((await app.inject({ method: 'POST', url: '/delay', payload: demoDelay })).statusCode).toBe(200);
     expect((await app.inject('/options')).json().options.length).toBeGreaterThan(0);
+  });
+
+  it('loads the demo start date and winter ban, so the README flow pushes work into spring', async () => {
+    const app = buildApp({ logger: false });
+    expect((await loadDemo(app)).json().startDate).toBe(demoStartDate);
+    await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
+    const { options } = (await app.inject('/options')).json();
+    expect(options.some((o: { winterBan: boolean }) => o.winterBan)).toBe(true);
+    const { bands } = (await app.inject(`/breakpoints?jobId=${demoDelay.jobId}`)).json();
+    expect(bands.find((b: { kind: string }) => b.kind === 'winter-ban').fromDays).toBeLessThanOrEqual(5);
   });
 
   it('refuses with 409 in the common error shape when the database already has jobs', async () => {
