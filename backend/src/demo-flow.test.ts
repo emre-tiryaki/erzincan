@@ -32,7 +32,7 @@ describe('demo flow', () => {
     // 1. Initial plan, no options yet.
     const initial = (await call('GET', '/plan')) as { plan: Plan };
     expect(initial.plan.jobs.length).toBeGreaterThan(0);
-    expect(await call('GET', '/options')).toEqual({ delay: null, options: [] });
+    expect(await call('GET', '/options')).toEqual({ delay: null, options: [], excluded: [] });
 
     // 2. The water job is delayed and the plan breaks.
     const broken = await call('POST', '/delay', demoDelay);
@@ -41,7 +41,11 @@ describe('demo flow', () => {
     expect(broken.conflicts.every((c: { jobId: string }) => c.jobId === demoDelay.jobId)).toBe(true);
 
     // 3. At least two options, each with its costs and rationale, and at least one that keeps every rule.
-    const { delay, options } = (await call('GET', '/options')) as { delay: unknown; options: Option[] };
+    const { delay, options, excluded } = (await call('GET', '/options')) as {
+      delay: unknown;
+      options: Option[];
+      excluded: unknown[];
+    };
     expect(delay).toEqual(demoDelay);
     expect(options.length).toBeGreaterThanOrEqual(2);
     for (const o of options) {
@@ -53,10 +57,10 @@ describe('demo flow', () => {
 
     // 4. Reset brings back the initial plan and clears the options.
     expect(await call('POST', '/reset')).toEqual(initial);
-    expect(await call('GET', '/options')).toEqual({ delay: null, options: [] });
+    expect(await call('GET', '/options')).toEqual({ delay: null, options: [], excluded: [] });
 
     // 5. The demo replays with the same results.
     expect(await call('POST', '/delay', demoDelay)).toEqual(broken);
-    expect(await call('GET', '/options')).toEqual({ delay, options });
+    expect(await call('GET', '/options')).toEqual({ delay, options, excluded });
   });
 });
