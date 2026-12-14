@@ -5,7 +5,7 @@
     "moduleResolution": "nodenext",
     "strict": true,
     "outDir": "dist",
-    "rootDir": "src",
+    "rootDir": "..",
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
