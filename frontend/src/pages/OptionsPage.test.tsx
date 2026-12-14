@@ -48,3 +48,18 @@ it('shows on the D card what doing the future job separately would cost', () => 
   expect(within(screen.getByRole('article', { name: 'Seçenek D' })).getByText('Ayrı yapılsaydı +55.000 TL daha pahalı olurdu.')).toBeVisible();
   expect(within(screen.getByRole('article', { name: 'Seçenek C' })).queryByText(/Ayrı yapılsaydı/)).toBeNull();
 });
+
+it('lists the rules a compliant option follows, and on a non-compliant one the rule it bends', () => {
+  const data = { delay: demoDelay, ...explainOptions(demoJobs, demoDelay) };
+  render(
+    <PlanDataProvider value={demoPlanFixture}>
+      <OptionsPage data={data} onReset={() => {}} resetting={false} />
+    </PlanDataProvider>,
+  );
+  const rules = 'Acil arıza ertelenmez · Derin hat önce · Nihai asfalt en son · Bağlı iş, öncekinden sonra';
+  expect(within(screen.getByRole('article', { name: 'Seçenek C' })).getByText(rules)).toBeVisible();
+  const b = within(screen.getByRole('article', { name: 'Seçenek B' }));
+  expect(b.queryByText(rules)).toBeNull();
+  const bent = data.options.find((o) => o.id === 'B')!.violations[0].message;
+  expect(b.getByRole('alert')).toHaveTextContent(bent);
+});

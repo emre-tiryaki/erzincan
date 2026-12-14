@@ -7,6 +7,9 @@ import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
 
+// The rules checkRules enforces on every option (Rule in shared/types.ts).
+const RULES = 'Acil arıza ertelenmez · Derin hat önce · Nihai asfalt en son · Bağlı iş, öncekinden sonra';
+
 type Props = { data?: OptionsData; error?: string; onReset: () => void; resetting: boolean; resetError?: string };
 
 export function OptionsPage({ data, error, onReset, resetting, resetError }: Props) {
@@ -152,14 +155,24 @@ function OptionCard({ option: o, recommended, span }: { option: Option; recommen
       </div>
 
       {o.violations.length > 0 ? (
-        <div role="alert" className="flex items-center gap-2 rounded border border-outline-variant bg-warning-tint px-4 py-2">
-          <Icon name="warning" className="shrink-0 text-[18px] text-warning" />
-          <span className="text-label-lg text-warning-text">Teknik uygunluk doğrulanmadı</span>
+        <div role="alert" className="flex flex-col gap-1 rounded border border-outline-variant bg-warning-tint px-4 py-2">
+          <div className="flex items-center gap-2">
+            <Icon name="warning" className="shrink-0 text-[18px] text-warning" />
+            <span className="text-label-lg text-warning-text">Teknik uygunluk doğrulanmadı</span>
+          </div>
+          {[...new Set(o.violations.map((v) => v.message))].map((m) => (
+            <p key={m} className="text-body-sm text-warning-text">
+              {m}
+            </p>
+          ))}
         </div>
       ) : (
-        <div className="flex items-center justify-between border-t border-outline-variant pt-4">
-          <span className={`text-body-sm ${recommended ? 'text-accent-text' : 'text-on-surface-variant'}`}>Kurallara uygun</span>
-          <Icon name="check_circle" fill className={`text-[20px] ${recommended ? 'text-accent' : 'text-success'}`} />
+        <div className="flex flex-col gap-1 border-t border-outline-variant pt-4">
+          <div className="flex items-center justify-between">
+            <span className={`text-body-sm ${recommended ? 'text-accent-text' : 'text-on-surface-variant'}`}>Kurallara uygun</span>
+            <Icon name="check_circle" fill className={`text-[20px] ${recommended ? 'text-accent' : 'text-success'}`} />
+          </div>
+          <p className="text-label-sm text-on-surface-variant">{RULES}</p>
         </div>
       )}
     </article>
