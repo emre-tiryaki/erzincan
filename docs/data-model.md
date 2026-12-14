@@ -1,0 +1,83 @@
+# Veri modeli
+
+Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanımlıdır. Model birden fazla sokağı ve kurumu destekler. Her iş bir sokağa ve bir kuruma bağlıdır.
+
+## Sokak, kurum ve iş
+
+| Tip | Alan | Anlamı |
+| --- | --- | --- |
+| `Street` | `id`, `name` | Sokak kimliği ve kullanıcıya gösterilen ad. |
+| `Agency` | `id`, `name` | Kurum kimliği ve kullanıcıya gösterilen ad. |
+| `Job` | `id` | İş kimliği. Plan, gecikme ve bağımlılıklar bu kimliği kullanır. |
+| `Job` | `streetId`, `agencyId` | İşin yapıldığı sokağın ve işi üstlenen kurumun kimlikleri. |
+| `Job` | `type` | İşin görünen adı, örneğin İçme suyu hattı. |
+| `Job` | `depth` | `Depth` değeri. `deep` derin hat, `shallow` sığ hat, `surface` yüzey işi. |
+| `Job` | `durationDays`, `cost` | İşin gün cinsinden süresi ve TL cinsinden kendi bedeli. |
+| `Job` | `urgent` | İşin acil olup olmadığını belirtir. |
+| `Job` | `dependsOn` | İsteğe bağlı iş kimlikleri listesi. Bu işler bitince ilgili iş başlayabilir. |
+| `Job` | `finalAsphalt` | İsteğe bağlı işaret. `true` ise iş, aynı sokakta diğer işlerden sonra yapılacak nihai asfaltı temsil eder. |
+
+## Plan ve gecikme
+
+| Tip | Alan | Anlamı |
+| --- | --- | --- |
+| `ScheduledJob` | `jobId`, `startDay`, `endDay` | İş kimliği, başlangıç günü ve çalışma aralığına dahil olmayan bitiş günü. |
+| `Plan` | `jobs`, `finishDay` | Zamanlanmış iş kayıtları ve son işin bitiş günü. |
+| `Plan` | `excavationCount`, `cost` | Sokak bazında hesaplanan toplam kazı sayısı ve planın tahmini TL maliyeti. |
+| `Delay` | `jobId`, `days` | Geciken iş ve ilk plandaki başlangıcının kaç gün ertelendiği. `days` pozitif bir tam sayıdır. |
+| `Option` | `id`, `title`, `plan` | A, B veya C kimliği, görünen başlık ve yeniden hesaplanan plan. |
+| `Option` | `finishDay`, `excavationCount`, `cost` | Seçenek planının bitişi, kazı sayısı ve tahmini TL maliyeti. |
+| `Option` | `delayDays` | Seçenek planının ilk plandan kaç gün geç bittiği. Gecikme telafi edilirse sıfır olabilir. |
+| `Option` | `violations`, `rationale` | Kural ihlalleri ve kullanıcıya gösterilen gerekçe. |
+| `Violation` | `rule`, `jobId`, `message` | İhlal edilen kural, ilgili iş ve açıklama. |
+
+`Rule` değerleri `urgent-first` (acil iş önce), `deep-first` (derin hat önce), `asphalt-last` (nihai asfalt son) ve `dependency` (ön koşul işler önce) şeklindedir.
+
+Gün indeksleri sıfırdan başlar. `startDay: 1` ve `endDay: 6`, işin 1–5 indeksli günlerde sürdüğünü gösterir. Arayüz, planın başlangıç tarihine göre bu indeksleri takvim tarihine dönüştürür.
+
+## Demo senaryosu ve API örneği
+
+[Demo verisi](../shared/demo-data.ts), Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
+
+`GET /plan` yanıtında üstteki `jobs` dizisi iş tanımlarını, `plan.jobs` dizisi zamanlanmış kayıtları taşır. Aşağıdaki örnekte iki dizi de içme suyu işiyle sınırlandırılmıştır. Plan toplamları altı işin tamamına aittir.
+
+```json
+{
+  "jobs": [
+    {
+      "id": "icme-suyu",
+      "streetId": "demo-sokak",
+      "agencyId": "su-kanalizasyon",
+      "type": "İçme suyu hattı",
+      "depth": "deep",
+      "durationDays": 5,
+      "cost": 300000,
+      "urgent": false
+    }
+  ],
+  "plan": {
+    "jobs": [{ "jobId": "icme-suyu", "startDay": 1, "endDay": 6 }],
+    "finishDay": 17,
+    "excavationCount": 1,
+    "cost": 950000
+  }
+}
+```
+
+Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonra hazır olur.
+
+```json
+{ "jobId": "icme-suyu", "days": 6 }
+```
+
+[Bellek içi depo](../backend/src/demo-store.ts) ilk planı ve aktif gecikmeyi ayrı tutar. Yeni bir geçerli gecikme öncekinin yerini alır. Sıfırlama aktif gecikmeyi temizler. `GET /plan` ilk planı döndürür. Demo verisi ve aktif durum uygulama belleğinde tutulur.
+
+## Sentetik maliyet parametreleri
+
+| Kalem | Birim tutar | Ne zaman eklenir? |
+| --- | ---: | --- |
+| Kazı ve geçici kapatma | 50.000 TL | Her kazıda. |
+| Gecikme | 10.000 TL | İlk plana göre geciken her ek günde. |
+| Yeniden asfaltlama | 25.000 TL | Geçici kapatmadan sonra aynı sokak yeniden kazıldığında. |
+
+Planın tahmini maliyeti, işlerin kendi bedelleriyle bu ek kalemlerin toplamıdır. Nihai asfalt, iş bedellerine dahildir. Tüm tutarlar sentetiktir. Sabitler için [maliyet parametreleri](../planner/src/cost-parameters.ts) dosyasına, hesap kuralları ve A/B/C sonuçları için [planlama algoritması](planner-algorithm.md#demo-senaryosu) belgesine bakın.
