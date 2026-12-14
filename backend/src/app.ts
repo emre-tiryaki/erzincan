@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { delayRoutes } from './delay.ts';
 import { createDemoStore } from './demo-store.ts';
+import { optionsRoutes } from './options.ts';
 import { planRoutes } from './plan.ts';
 import { resetRoutes } from './reset.ts';
 
@@ -36,6 +37,7 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }) {
   app.register(planRoutes, { store });
   app.register(delayRoutes, { store });
   app.register(resetRoutes, { store });
+  app.register(optionsRoutes, { store });
 
   return app;
 }
