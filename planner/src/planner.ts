@@ -1,22 +1,26 @@
-import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation } from '../../shared/types.ts';
+import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
 import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
 
 type Ready = Record<string, number>; // işin başlayabileceği en erken gün
 
 const rank = (j: Job) => (j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth]);
 
+// Acil olmayan iş yasak dönemine taşarsa dönem sonuna kayar. Acil işler muaf.
+const fit = (start: number, j: Job, ban?: WinterBan) =>
+  ban && !j.urgent && start < ban.endDay && start + j.durationDays > ban.startDay ? ban.endDay : start;
+
 // shortcut: tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
-function inOrder(order: Job[], ready: Ready): ScheduledJob[] {
+function inOrder(order: Job[], ready: Ready, ban?: WinterBan): ScheduledJob[] {
   let t = 0;
   return order.map((j) => {
-    const startDay = Math.max(t, ready[j.id] ?? 0);
+    const startDay = fit(Math.max(t, ready[j.id] ?? 0), j, ban);
     t = startDay + j.durationDays;
     return { jobId: j.id, startDay, endDay: t };
   });
 }
 
 // Her adımda kurallara uyan, hazır ve en öncelikli işi seçer. relaxDeepFirst: doğrulanmamış B istisnası.
-function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean): ScheduledJob[] {
+function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean, ban?: WinterBan): ScheduledJob[] {
   const done = new Set<string>();
   const out: ScheduledJob[] = [];
   let t = 0;
@@ -33,6 +37,7 @@ function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean): ScheduledJo
       t = Math.min(...eligible.map((j) => ready[j.id] ?? 0));
       continue;
     }
+    t = fit(t, job, ban);
     out.push({ jobId: job.id, startDay: t, endDay: t + job.durationDays });
     done.add(job.id);
     t += job.durationDays;
@@ -63,8 +68,8 @@ function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
   };
 }
 
-export function buildInitialPlan(jobs: Job[]): Plan {
-  return toPlan(jobs, greedy(jobs, {}, false));
+export function buildInitialPlan(jobs: Job[], ban?: WinterBan): Plan {
+  return toPlan(jobs, greedy(jobs, {}, false, ban));
 }
 
 export function checkRules(jobs: Job[], plan: Plan): Violation[] {
@@ -90,13 +95,13 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
   return v;
 }
 
-export function generateOptions(jobs: Job[], delay: Delay): Option[] {
+export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan): Option[] {
   const byId = new Map(jobs.map((j) => [j.id, j]));
   const delayed = byId.get(delay.jobId);
   if (!delayed) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
   if (!Number.isInteger(delay.days) || delay.days <= 0) throw new Error('Gecikme günü pozitif tam sayı olmalı');
 
-  const initial = buildInitialPlan(jobs);
+  const initial = buildInitialPlan(jobs, ban);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
   const ready: Ready = { [delay.jobId]: readyDay };
   const initialOrder = initial.jobs.map((s) => byId.get(s.jobId)!);
@@ -121,7 +126,7 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
     {
       id: 'A',
       title: 'Bekle, sırayı koru',
-      plan: toPlan(jobs, inOrder(initialOrder, ready)),
+      plan: toPlan(jobs, inOrder(initialOrder, ready, ban)),
       allowed: [],
       why: () =>
         `${delayed.type} hazır olana kadar (${readyDay}. gün) beklenir, iş sırası korunur. Kurallara uygundur.`,
@@ -129,7 +134,7 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
     {
       id: 'B',
       title: 'Doğrulanmamış B: sığ hatları öne al',
-      plan: toPlan(jobs, greedy(jobs, ready, true)),
+      plan: toPlan(jobs, greedy(jobs, ready, true, ban)),
       allowed: ['deep-first'],
       why: (p) =>
         `Bekleme süresinde şu işler ${delayed.type} işinden önce yapılır: ${pulled(p)}. ` +
@@ -138,7 +143,7 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
     {
       id: 'C',
       title: 'Kurallara uygun yeniden sırala',
-      plan: toPlan(jobs, greedy(jobs, ready, false)),
+      plan: toPlan(jobs, greedy(jobs, ready, false, ban)),
       allowed: [],
       why: (p) => `Bekleme süresi kurallara uyan işlerle doldurulur: ${pulled(p)}. Kurallara uygundur.`,
     },
@@ -153,6 +158,11 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
     const delayDays = Math.max(0, c.plan.finishDay - initial.finishDay);
     const p: Plan = { ...c.plan, cost: c.plan.cost + delayDays * DELAY_DAY_COST };
     const extraDigs = p.excavationCount - initial.excavationCount;
+    // Gecikme planı yasak dönemine taşıdıysa, yasak sonrasına kalan işler kış yasağına girmiştir.
+    const banned =
+      ban && initial.finishDay <= ban.startDay && p.finishDay > ban.startDay
+        ? p.jobs.filter((s) => s.startDay >= ban.endDay)
+        : [];
     options.push({
       id: c.id,
       title: c.title,
@@ -162,8 +172,12 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
       excavationCount: p.excavationCount,
       cost: p.cost,
       violations,
+      winterBan: banned.length > 0,
       rationale: [
         c.why(p),
+        banned.length
+          ? `${banned.map((s) => byId.get(s.jobId)!.type).join(', ')} kış yasağına girdi ve ${ban!.endDay}. güne kaydı; gerçek gecikme ${delayDays} gün.`
+          : '',
         extraDigs > 0 ? `Geçici kapatma nedeniyle ${extraDigs} ek kazı ve yeniden asfaltlama gerekir.` : '',
         `Bitiş: ${p.finishDay}. gün (ilk plana göre +${delayDays} gün), ${p.excavationCount} kazı, tahmini maliyet ${p.cost.toLocaleString('tr-TR')} TL.`,
       ]

@@ -14,6 +14,7 @@ Tipler `shared/types.ts` içinde. Sentetik demo verisi `shared/demo-data.ts` iç
 - Tek ekip varsayımıyla işler ardışık yürür. Demo tek sokakta geçer.
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
+- Demo planı 14 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
 - Gecikme `{ jobId, days }` şeklinde verilir. `days` pozitif tam sayıdır. Anlamı: iş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 
 ## Tahmini maliyet
@@ -35,13 +36,25 @@ Toplam maliyet, iş bedelleri ile bu üç kalemin toplamıdır. Nihai asfalt iş
 3. **`asphalt-last`**: Nihai asfalt her zaman en son atılır.
 4. **`dependency`**: Bir iş, `dependsOn` listesindeki işler bitmeden başlayamaz.
 
+### Kış kazı yasağı
+
+Büyükşehirler kışın yeni kazıya izin vermez. Yasak dönemi `WinterBan { startDay, endDay }` ile verilir (`endDay` hariç). Demo değeri `demoWinterBan`: 1 Aralık (17. gün) – 28 Şubat, 1 Mart 2027 (107. gün) serbest.
+
+- Acil olmayan bir iş yasak dönemine taşarsa başlangıcı `endDay` gününe kayar.
+- Acil işler muaftır, yasakta da yapılır.
+- Diğer kurallar (derin önce, nihai asfalt en son) aynen geçerlidir.
+
+`buildInitialPlan(jobs, ban?)` ve `generateOptions(jobs, delay, ban?)` yasağı isteğe bağlı parametre olarak alır. Backend `/options` için `demoWinterBan` verir.
+
+Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winterBan` alanı `true` olur. Gerekçe bahara kayan işleri ve gerçek gecikmeyi yazar ("… kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 97 gün").
+
 `checkRules(jobs, plan)` bir planın ihlallerini listeler.
 
 ## İlk plan: `buildInitialPlan(jobs)`
 
 Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkları bitmiş ve hazır olan işler arasından en öncelikliyi seçer. Öncelik sırası: acil, derin, sığ, yüzey, nihai asfalt.
 
-## Seçenekler: `generateOptions(jobs, delay)`
+## Seçenekler: `generateOptions(jobs, delay, ban?)`
 
 | Seçenek | Ne yapar | İzin verilen ihlal |
 | --- | --- | --- |
@@ -49,7 +62,7 @@ Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkl
 | B: Doğrulanmamış B | Bekleme süresi sığ hatlarla da doldurulur. Sığ hatlar derin hattan önce yapılabilir. | `deep-first` |
 | C: Kurallara uygun yeniden sırala | Bekleme süresi yalnızca kurallara uyan işlerle (ör. başka derin hatlar) doldurulur. | Yok |
 
-Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni).
+Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni), `winterBan` (kış yasağına giren iş var mı).
 
 Eleme kuralları:
 
@@ -63,11 +76,11 @@ Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: a
 
 ## Demo senaryosu
 
-İçme suyu işi 6 gün gecikir:
+İçme suyu işi 6 gün gecikir. İlk plan 17. günde, yani yasak başlamadan biter. Gecikme A ve C'deki işleri yasağa iter; 6 günlük gecikme gerçekte ~3 aya döner:
 
-| | Bitiş | Gecikme | Kazı | Maliyet |
-| --- | --- | --- | --- | --- |
-| İlk plan | 17. gün | – | 1 | 950.000 TL |
-| A | 23. gün | +6 | 2 | 1.085.000 TL |
-| B | 17. gün | +0 | 1 | 950.000 TL |
-| C | 19. gün | +2 | 2 | 1.045.000 TL |
+| | Bitiş | Gecikme | Kazı | Maliyet | Kış yasağı |
+| --- | --- | --- | --- | --- | --- |
+| İlk plan | 17. gün | – | 1 | 950.000 TL | – |
+| A | 114. gün | +97 | 3 | 2.070.000 TL | Elektrik, fiber, asfalt kayar |
+| B | 17. gün | +0 | 1 | 950.000 TL | Girmez |
+| C | 109. gün | +92 | 3 | 2.020.000 TL | Asfalt kayar |
