@@ -151,13 +151,3 @@ body {
 .leaflet-tile-pane {
   filter: grayscale(1) brightness(1.06) contrast(0.9);
 }
-
-/* Labels drawn inside the 3D street model. */
-.street-model-label {
-  white-space: nowrap;
-  border-radius: 4px;
-  background: rgb(255 255 255 / 0.85);
-  padding: 1px 6px;
-  font-size: 12px;
-  pointer-events: none;
-}

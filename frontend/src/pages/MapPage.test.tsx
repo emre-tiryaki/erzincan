@@ -7,16 +7,6 @@ import { demoPlanFixture } from '../plan-fixture.ts';
 import type { PlanData } from '../api.ts';
 import { jobsOnStreet, MapPage, MapPanel } from './MapPage.tsx';
 
-// jsdom has no WebGL: the 3D canvas is a stub.
-vi.mock('@react-three/fiber', () => ({ Canvas: () => <div data-testid="canvas" /> }));
-vi.mock('@react-three/drei', () => ({
-  Bounds: () => null,
-  Edges: () => null,
-  Html: () => null,
-  OrbitControls: () => null,
-  Outlines: () => null,
-}));
-
 const quiet = { id: 'sessiz-sokak', name: 'Sessiz Sokak', lines: [] };
 const data: PlanData = { ...demoPlanFixture, streets: [...demoPlanFixture.streets, quiet] };
 const render = (ui: ReactNode) => rtlRender(<PlanDataProvider value={data}>{ui}</PlanDataProvider>);
@@ -90,19 +80,6 @@ describe('MapPage', () => {
     await userEvent.click(within(results).getByRole('button', { name: quiet.name }));
     expect(onSelect).toHaveBeenCalledWith(quiet.id);
     expect(screen.getByRole('searchbox')).toHaveValue('');
-  });
-
-  it('opens the 3D model of the selected street in a dialog and closes it', async () => {
-    render(<MapPage roadId="demo-sokak" onSelect={() => {}} />);
-    await userEvent.click(screen.getByRole('button', { name: '3B model' }));
-    expect(await screen.findByRole('dialog', { name: 'Renkli Çakıl Sokağı 3B modeli' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Kapat' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('keeps the 3D model button disabled until a street is selected', () => {
-    render(<MapPage roadId={null} onSelect={() => {}} />);
-    expect(screen.getByRole('button', { name: '3B model' })).toBeDisabled();
   });
 
   it('shows the depth conflict check of the recorded lines', () => {

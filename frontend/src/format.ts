@@ -5,7 +5,7 @@ export const tl = (n: number) => `${n.toLocaleString('tr-TR')} TL`;
 type Tone = 'accent' | 'warning' | 'danger' | 'success';
 
 // Job types the map form offers. Only the kind of work; agency, duration and cost come from the user.
-// depthMeters: the usual depth of the line in meters (#67), used by the 3D street model and the depth conflict check.
+// depthMeters: the usual depth of the line in meters, used by the depth conflict check.
 export const jobKinds: {
   type: string;
   depth: Job['depth'];
