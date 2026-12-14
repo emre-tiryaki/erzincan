@@ -53,6 +53,7 @@ Work happens one GitHub issue at a time, step by step. Start an issue with `/iss
 Planner (`planner/`, Node 22.18+ runs its TypeScript natively, no install needed):
 
 - Test: `cd planner && npm test`
+- Typecheck: `cd planner && npm run typecheck`
 - Single test: `cd planner && node --test --test-name-pattern="<name>" src/planner.test.ts`
 
 Backend and frontend commands: add them here when those apps are scaffolded.

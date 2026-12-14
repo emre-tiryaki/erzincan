@@ -1,0 +1,37 @@
+name: CI
+
+# pull_request checks out the PR merged into main, so tests run on the merge result.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  planner:
+    name: planner (typecheck + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: planner
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: planner/package-lock.json
+
+      # npm ci fails if package-lock.json is out of sync with package.json.
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

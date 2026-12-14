@@ -1,0 +1,77 @@
+name: PR conventions
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-conventions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TYPES: feat|fix|docs|refactor|test|chore|style|perf|build|ci
+
+jobs:
+  title:
+    name: PR title is Conventional Commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Squash merge uses the PR title as the commit message on main.
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! grep -Eq "^($TYPES)(\([a-z0-9-]+\))?!?: [^ ].*" <<< "$TITLE"; then
+            echo "::error::PR title '$TITLE' must look like 'feat(scope): description'. Types: $TYPES"
+            exit 1
+          fi
+
+  branch:
+    name: Branch name follows <type>/<name>
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! grep -Eq "^($TYPES)/[a-z0-9][a-z0-9._-]*$" <<< "$BRANCH"; then
+            echo "::error::Branch '$BRANCH' must look like 'feat/12-short-name' (lowercase). Types: $TYPES"
+            exit 1
+          fi
+
+  commits:
+    name: Commits are Conventional Commits, no conflict markers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bad=0
+          while IFS= read -r line; do
+            sha=${line%% *}; subject=${line#* }
+            if ! grep -Eq "^($TYPES)(\([a-z0-9-]+\))?!?: [^ ].*" <<< "$subject"; then
+              echo "::error::Commit $sha: '$subject' is not Conventional Commits"
+              bad=1
+            fi
+          done < <(git log --no-merges --format='%h %s' "$BASE..HEAD")
+          exit $bad
+
+      - name: Check for leftover merge conflict markers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff "$BASE...HEAD" | grep -En '^\+(<<<<<<<|>>>>>>>)( |$)'; then
+            echo "::error::Conflict markers found in the diff. Resolve them before merging."
+            exit 1
+          fi
