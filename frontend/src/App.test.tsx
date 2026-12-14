@@ -155,6 +155,15 @@ describe('App demo flow', () => {
     expect((await fetchOptions()).delay).toEqual({ jobId: 'icme-suyu', days: 5 });
   });
 
+  it('keeps the impact on screen while a changed delay is replanned', async () => {
+    open('gecikme');
+    await screen.findByText('Plan bozuldu');
+    fireEvent.click(screen.getByRole('button', { name: 'Gecikmeyi azalt' }));
+    expect(screen.getByText('Plan bozuldu')).toBeInTheDocument();
+    expect(screen.queryByText('Yükleniyor…')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('row', { name: 'İçme suyu hattı: gün 6–11' })).toBeInTheDocument());
+  });
+
   it('compares options, highlights the recommended one and shows the AYKOME note', async () => {
     open('gecikme');
     await userEvent.click(await screen.findByRole('button', { name: 'Yeniden Planla' }));

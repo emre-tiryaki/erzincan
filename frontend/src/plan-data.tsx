@@ -95,5 +95,6 @@ export function useReplan(delay: Delay | null): Replanned {
   }, [jobId, days, key]);
   if (!key) return { pending: false };
   if (state?.key === key) return { ...state, pending: false };
-  return { pending: true };
+  // Keep the previous result on screen while the new delay is replanned, so the page does not remount.
+  return { result: state?.result, pending: true };
 }
