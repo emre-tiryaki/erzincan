@@ -15,7 +15,7 @@ describe('api', () => {
   });
 
   it('has no options before a delay', async () => {
-    expect(await fetchOptions()).toEqual({ delay: null, options: [], excluded: [] });
+    expect(await fetchOptions()).toEqual({ delay: null, options: [], excluded: [], streetIds: [] });
   });
 
   it('records the delay and returns the replanned options', async () => {
