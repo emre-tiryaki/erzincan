@@ -53,7 +53,7 @@ curl localhost:3000/health
 
 ## GET /plan
 
-İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca çizgileriyle (`lines`, `[enlem, boylam]` noktaları) sokaklar `streets`, kurumlar `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` vardır. `plan_settings` kaydı yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir ve sonra sabit kalır; kış yasağı ve önerilen gecikme yoktur. Aktif gecikme bu yanıtı değiştirmez.
+İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca çizgileriyle (`lines`, `[enlem, boylam]` noktaları) sokaklar `streets`, kurumlar `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` ve varsa kış kazı yasağı `winterBan` (`{ startDay, endDay }`, plan günü; yoksa alan gönderilmez) vardır. `plan_settings` kaydı yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir ve sonra sabit kalır; kış yasağı ve önerilen gecikme yoktur. Aktif gecikme bu yanıtı değiştirmez.
 
 ```bash
 curl localhost:3000/plan
@@ -70,6 +70,7 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
   ],
   "startDate": "2026-11-09",
   "suggestedDelay": { "jobId": "icme-suyu", "days": 6 },
+  "winterBan": { "startDay": 22, "endDay": 112 },
   "jobs": [
     { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "depthMeters": 0.8, "durationDays": 1, "cost": 20000, "urgent": true },
     { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "depthMeters": 1.5, "durationDays": 5, "cost": 300000, "urgent": false },

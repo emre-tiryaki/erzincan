@@ -128,6 +128,10 @@ export function explainOptions(
   return optionsFor(jobs, delay, ban, future);
 }
 
+// Extra delay days after which work ending on finishDay (exclusive) runs into the winter ban; null when past it or no ban.
+export const daysToWinterBan = (finishDay: number, ban?: WinterBan): number | null =>
+  ban && finishDay <= ban.startDay ? ban.startDay - finishDay + 1 : null;
+
 const BREAKPOINT_LABELS = { absorbed: 'Plan esner', 'winter-ban': 'Kış yasağına girer, iş bahara kalır' };
 
 // Kırılma noktaları: 0..maxDays gün gecikmede kurallara uyan en ucuz seçeneğin sonucu, ardışık aynı sonuçlar tek aralık.

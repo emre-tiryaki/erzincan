@@ -93,6 +93,7 @@ export interface PlanData {
   futureJobs: Job[];
   startDate: string;
   suggestedDelay: Delay | null;
+  winterBan?: WinterBan; // omitted when the database has no ban
 }
 
 export type Rule = 'urgent-first' | 'deep-first' | 'asphalt-last' | 'dependency';

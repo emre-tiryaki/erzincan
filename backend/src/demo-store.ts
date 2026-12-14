@@ -242,8 +242,8 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
 
   return {
     getPlan(): PlanData {
-      const { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay } = readState();
-      return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay };
+      const { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, winterBan } = readState();
+      return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, winterBan };
     },
     getState: readState,
     addJob,
