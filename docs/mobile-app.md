@@ -7,7 +7,7 @@ Son kullanıcı (mahalle sakini) için Expo + React Native uygulaması. Sakin, s
 Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar bir panel (sheet) haritanın üstünde durur.
 
 - **Harita** (`react-native-maps`): veritabanındaki sokaklar ve çizgileri (`GET /plan` yanıtındaki `streets`). Veritabanında sokak yoksa harita Erzincan merkezinde boş açılır. Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Başlık kartında dört renk nokta ve etiketle açıklanır (`MapLegend`, `mobile/src/StreetMap.tsx`). Sokağa dokununca seçilir. Harita sokaklara ilk yüklemede ve seçim değişince sığdırılır; yenileme kullanıcının kaydırdığı görünümü korur.
-- **Liste**: veritabanında işi olan sokaklar, kazısı sürenler önce. Uygulama açılışta konum izni ister; izin verilirse sokaklar telefona uzaklığa göre (`byDistance`, `mobile/src/permits.ts`) yakından uzağa sıralanır ve satırda mesafe yazar ("350 m", "1,5 km"). İzin yoksa varsayılan sıra kalır. Kayıt yoksa "Kayıtlı kazı çalışması yok." yazar.
+- **Liste**: veritabanında işi olan sokaklar, kazısı sürenler önce. Sokak kartları yan yana dizilir, liste sağa kaydırılır. Uygulama açılışta konum izni ister; izin verilirse sokaklar telefona uzaklığa göre (`byDistance`, `mobile/src/permits.ts`) yakından uzağa sıralanır ve satırda mesafe yazar ("350 m", "1,5 km"). İzin yoksa varsayılan sıra kalır. Kayıt yoksa "Kayıtlı kazı çalışması yok." yazar.
 - **Sokak detayı**: gecikme uyarısı, kış yasağı uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
 
 ## "Bu kazı kayıtlı mı?" (vatandaş denetçi)

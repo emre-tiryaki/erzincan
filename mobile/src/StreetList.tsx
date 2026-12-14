@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { streetStatus, type StreetWorks } from './neighborhood.ts';
 import { StatusPill, formatDate, formatDistance } from './ui.tsx';
@@ -17,25 +17,27 @@ export function StreetList({ streets, onSelect }: { streets: StreetWorks[]; onSe
     <View style={styles.list}>
       <Text style={styles.heading}>Mahallendeki çalışmalar</Text>
       {streets.length === 0 && <Text style={styles.sub}>Kayıtlı kazı çalışması yok.</Text>}
-      {streets.map((s) => (
-        <Pressable
-          key={s.road.id}
-          accessibilityRole="button"
-          onPress={() => onSelect(s.road.id)}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <View style={styles.rowBody}>
-            <Text style={styles.name}>{s.road.name}</Text>
-            <Text style={styles.sub}>{summary(s)}</Text>
-            <View style={styles.pills}>
-              <StatusPill status={streetStatus(s)} />
-              {s.delayDays > 0 && <Text style={styles.delay}>+{s.delayDays} gün gecikme</Text>}
-              {s.distance !== undefined && Number.isFinite(s.distance) && <Text style={styles.sub}>{formatDistance(s.distance)}</Text>}
+      <ScrollView testID="street-list" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
+        {streets.map((s) => (
+          <Pressable
+            key={s.road.id}
+            accessibilityRole="button"
+            onPress={() => onSelect(s.road.id)}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.rowBody}>
+              <Text style={styles.name}>{s.road.name}</Text>
+              <Text style={styles.sub}>{summary(s)}</Text>
+              <View style={styles.pills}>
+                <StatusPill status={streetStatus(s)} />
+                {s.delayDays > 0 && <Text style={styles.delay}>+{s.delayDays} gün gecikme</Text>}
+                {s.distance !== undefined && Number.isFinite(s.distance) && <Text style={styles.sub}>{formatDistance(s.distance)}</Text>}
+              </View>
             </View>
-          </View>
-          <MaterialIcons name="chevron-right" size={22} color={color.muted} />
-        </Pressable>
-      ))}
+            <MaterialIcons name="chevron-right" size={22} color={color.muted} />
+          </Pressable>
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -43,7 +45,9 @@ export function StreetList({ streets, onSelect }: { streets: StreetWorks[]; onSe
 const styles = StyleSheet.create({
   list: { gap: 8 },
   heading: { fontSize: 17, fontWeight: '600', color: color.onSurface },
+  cards: { gap: 8 },
   row: {
+    width: 260,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: color.surface,
