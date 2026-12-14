@@ -17,8 +17,8 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 | `GET` | `/health` | Sunucu ayakta mı? |
 | `GET` | `/plan` | Demo işleri ve ilk plan. |
 | `POST` | `/jobs` | Haritada tanımlanan işi veritabanına yazar, plan verisini döndürür. |
-| `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. |
-| `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri. |
+| `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. Acil iş geciktirilemez. |
+| `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri ve elenen adaylar. |
 | `POST` | `/reset` | Gecikmeyi temizler, ilk planı döndürür. |
 | `GET` | `/breakpoints?jobId=…` | İş 0–60 gün gecikirse planın nasıl değiştiğini aralıklar hâlinde döndürür. |
 
@@ -127,7 +127,7 @@ curl -X POST localhost:3000/demo
 
 ## POST /delay
 
-Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 14 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır.
+Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 14 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır. Acil iş (`urgent`) ertelenmez kuralı gereği acil işin gecikmesi `400` ile reddedilir; Gecikme panelinin iş listesinde acil işler yoktur.
 
 Yanıt, yeniden planlamadan önceki **bozulan planı** gösterir: `jobs` ilk planın yalnızca geciken iş kaydırılmış hâlidir (`ScheduledJob[]`, toplamlar yoktur). `conflicts`, kaydırılan işin aynı sokakta artık çakıştığı işleri listeler.
 
@@ -160,12 +160,13 @@ Hatalar (durum değişmez):
 | İstek gövdesi | HTTP | Yanıt |
 | --- | ---: | --- |
 | `{"jobId":"yok","days":4}` | 400 | `{"error":{"code":"BAD_REQUEST","message":"Unknown job: yok"}}` |
+| `{"jobId":"dogalgaz-ariza","days":3}` | 400 | `{"error":{"code":"BAD_REQUEST","message":"Urgent job cannot be delayed: dogalgaz-ariza"}}` |
 | `{"jobId":"icme-suyu","days":0}` | 400 | `{"error":{"code":"VALIDATION_ERROR","message":"body/days must be >= 1"}}` |
 | `{"jobId":"icme-suyu"}` | 400 | `{"error":{"code":"VALIDATION_ERROR","message":"body must have required property 'days'"}}` |
 
 ## GET /options
 
-Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`demoFutureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Bu yüzden dizi bir ile dört eleman arasında olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
+Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`demoFutureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Bu yüzden dizi bir ile dört eleman arasında olabilir. Dönmeyen her aday `excluded` dizisinde `{ id, reason }` olarak, kısa Türkçe nedeniyle gelir (`id` sırasıyla). Seçenekler sayfası yalnızca bir seçenek kaldığında bunları "Neden tek seçenek?" başlığı altında listeler. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
 
 Gecikme yokken karşılaştırılacak bir şey yoktur:
 
@@ -174,7 +175,7 @@ curl localhost:3000/options
 ```
 
 ```json
-{ "delay": null, "options": [] }
+{ "delay": null, "options": [], "excluded": [] }
 ```
 
 `POST /delay` ile `{"jobId":"icme-suyu","days":6}` gönderildikten sonra:
@@ -286,15 +287,26 @@ curl localhost:3000/options
       "rationale": "Fiber hat genişletme (150. gün planlı) öne çekilir, İçme suyu hattı gecikmesiyle açılan hendekte yapılır: 1 kazı ve 55.000 TL tasarruf. Kurallara uygundur. Fiber hat genişletme, Nihai asfalt kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 94 gün. Geçici kapatma nedeniyle 2 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 111. gün (ilk plana göre +94 gün), 3 kazı, tahmini maliyet 2.100.000 TL.",
       "winterBan": true
     }
-  ]
+  ],
+  "excluded": []
 }
+```
+
+Tek seçenek kalan bir gecikmede, ör. `{"jobId":"fiber","days":3}` (ileri tarihli iş ve kış yasağı olmadan):
+
+```json
+"excluded": [
+  { "id": "B", "reason": "Derin hat önce kuralına istisna gerekmiyor." },
+  { "id": "C", "reason": "A ile aynı planı üretiyor." },
+  { "id": "D", "reason": "Fiber hat işinin sokağında ileri tarihli iş yok." }
+]
 ```
 
 `violations` boş değilse seçenek bir kuralı çiğner; arayüz bunu açıkça göstermelidir. `rule` değerleri: `urgent-first`, `deep-first`, `asphalt-last`, `dependency`.
 
 ## POST /reset
 
-Aktif gecikmeyi temizler ve `GET /plan` ile aynı yanıtı (işler ve ilk plan) döndürür. Bu sayede demo sunucu yeniden başlatılmadan tekrar oynatılabilir. Sonrasında `GET /options` yine `{ "delay": null, "options": [] }` döner. Gövde gerekmez.
+Aktif gecikmeyi temizler ve `GET /plan` ile aynı yanıtı (işler ve ilk plan) döndürür. Bu sayede demo sunucu yeniden başlatılmadan tekrar oynatılabilir. Sonrasında `GET /options` yine `{ "delay": null, "options": [], "excluded": [] }` döner. Gövde gerekmez.
 
 ```bash
 curl -X POST localhost:3000/reset
