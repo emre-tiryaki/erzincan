@@ -107,9 +107,7 @@ describe('App demo flow', () => {
     open('plan');
     expect(await screen.findByText('İlk planda iş yok.')).toBeInTheDocument();
     expect(screen.queryByText('Veritabanında kayıtlı iş yok.')).toBeNull();
-    const list = screen.getByRole('list', { name: 'İleri tarihli işler' });
-    expect(list).toHaveTextContent('Fiber hat genişletme');
-    expect(list).toHaveTextContent('Renkli Çakıl Sokağı');
+    expect(screen.getByRole('row', { name: 'Fiber hat genişletme: gün 150–152' })).toHaveTextContent('İleri tarihli · ayrı kazı');
   });
 
   it('shows nothing made up when the database is empty', async () => {
