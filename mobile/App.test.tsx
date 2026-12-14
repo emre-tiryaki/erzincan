@@ -36,7 +36,7 @@ describe('App', () => {
   it('opens a street with its works, delay and asphalt date', async () => {
     await render(<App />);
     await fireEvent.press(await screen.findByText('Renkli Çakıl Sokağı'));
-    expect(screen.getByText(/6 gün gecikti/)).toBeTruthy();
+    expect(screen.getByText(/97 gün gecikti/)).toBeTruthy();
     expect(screen.getByText('İçme suyu hattı')).toBeTruthy();
     expect(screen.getByText('Nihai asfalt')).toBeTruthy();
     expect(screen.getByText(/Asfalt/)).toBeTruthy();

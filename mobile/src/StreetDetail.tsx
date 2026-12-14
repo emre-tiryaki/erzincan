@@ -36,11 +36,22 @@ export function StreetDetail({ street, agencies, onBack }: { street: StreetWorks
           )}
           <Text style={styles.body}>
             {active ? `Şu an: ${active.job.type} (${agencyName(active.job, agencies)}). ` : ''}
-            Asfalt ve sokağın açılması: <Text style={styles.strong}>{formatDate(street.finish)}</Text>
+            {street.works.length > 0 && (
+              <>
+                Asfalt ve sokağın açılması: <Text style={styles.strong}>{formatDate(street.finish)}</Text>
+              </>
+            )}
           </Text>
-          <Card>
-            <Gantt street={street} />
-          </Card>
+          {street.later.map((w) => (
+            <Text key={w.job.id} style={styles.body}>
+              Ayrıca: {w.job.type}, {formatDate(w.start)}
+            </Text>
+          ))}
+          {street.works.length > 0 && (
+            <Card>
+              <Gantt street={street} />
+            </Card>
+          )}
         </>
       )}
     </View>

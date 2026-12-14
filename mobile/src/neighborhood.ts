@@ -19,8 +19,9 @@ export interface Work {
 
 export interface StreetWorks {
   road: Street;
-  works: Work[];
-  finish: Date; // day the street's last work (the final asphalt) is done
+  works: Work[]; // the plan's jobs on the street
+  later: Work[]; // later dated jobs (plannedDay), dug separately outside the plan
+  finish: Date; // day the street's final asphalt (else its last plan work) is done
   delayDays: number;
   delayedJob?: Job;
 }
@@ -47,47 +48,48 @@ export function streetWorks(streetId: string, data: ServerData, today = new Date
   const late = delay && data.options.length > 0 ? delay : null;
   const plan: Plan = late ? brokenPlan(data.options) : initial;
   const day0 = planStart(data.startDate);
-  // Later dated jobs (plannedDay) sit outside the plan, dug separately on their own day.
-  const dated = (data.futureJobs ?? [])
-    .filter((j) => j.streetId === streetId && j.plannedDay !== undefined)
-    .map((j) => ({ jobId: j.id, startDay: j.plannedDay!, endDay: j.plannedDay! + j.durationDays, job: j }));
-  const works = [
-    ...plan.jobs.flatMap((s) => {
+  const toWork = ({ job, startDay, endDay }: { job: Job; startDay: number; endDay: number }): Work => {
+    const start = addDays(day0, startDay);
+    const end = addDays(day0, endDay - 1);
+    const status = base < start ? 'planned' : base > end ? 'done' : 'active';
+    return { job, start, end, status };
+  };
+  const works = plan.jobs
+    .flatMap((s) => {
       const job = onStreet.find((j) => j.id === s.jobId);
       return job ? [{ ...s, job }] : [];
-    }),
-    ...dated,
-  ]
+    })
     .sort((a, b) => a.startDay - b.startDay)
-    .map(({ job, startDay, endDay }): Work => {
-      const start = addDays(day0, startDay);
-      const end = addDays(day0, endDay - 1);
-      const status = base < start ? 'planned' : base > end ? 'done' : 'active';
-      return { job, start, end, status };
-    });
-  const finishDay = Math.max(streetFinish(plan, onStreet), ...dated.map((d) => d.endDay));
-  const delayDays = Math.max(0, finishDay - streetFinish(initial, onStreet));
+    .map(toWork);
+  // Later dated jobs (plannedDay) sit outside the plan: they move neither the delay nor the asphalt date.
+  const later = (data.futureJobs ?? [])
+    .filter((j) => j.streetId === streetId && j.plannedDay !== undefined)
+    .map((j) => toWork({ job: j, startDay: j.plannedDay!, endDay: j.plannedDay! + j.durationDays }))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+  const delayDays = Math.max(0, streetFinish(plan, onStreet) - streetFinish(initial, onStreet));
+  const asphalt = works.find((w) => w.job.finalAsphalt) ?? works.at(-1) ?? later.at(-1);
 
   return {
     road,
     works,
-    finish: works.length ? addDays(day0, finishDay - 1) : base,
+    later,
+    finish: asphalt?.end ?? base,
     delayDays,
     delayedJob: late && delayDays > 0 ? data.jobs.find((j) => j.id === late.jobId) : undefined,
   };
 }
 
 export function streetStatus(s: StreetWorks): StreetStatus {
-  if (s.works.length === 0) return 'none';
-  if (s.works.some((w) => w.status === 'active')) return 'active';
-  return s.works.some((w) => w.status === 'planned') ? 'planned' : 'done';
+  const all = [...s.works, ...s.later];
+  if (all.length === 0) return 'none';
+  if (all.some((w) => w.status === 'active')) return 'active';
+  return all.some((w) => w.status === 'planned') ? 'planned' : 'done';
 }
-
 const order: Record<StreetStatus, number> = { active: 0, planned: 1, done: 2, none: 3 };
 
 // Streets in the database with works, those being dug right now first.
 export const neighborhood = (data: ServerData, today = new Date()): StreetWorks[] =>
   data.streets
     .map((s) => streetWorks(s.id, data, today))
-    .filter((s) => s.works.length > 0)
+    .filter((s) => s.works.length + s.later.length > 0)
     .sort((a, b) => order[streetStatus(a)] - order[streetStatus(b)]);
