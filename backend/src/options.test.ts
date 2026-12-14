@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateOptions } from '../../planner/src/planner.ts';
-import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { demoDelay, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
 import { buildApp } from './app.ts';
 import type { Option } from './domain/types.ts';
 
@@ -23,7 +23,7 @@ describe('GET /options', () => {
     const res = await optionsAfterDemoDelay();
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ delay: demoDelay, options: generateOptions(demoJobs, demoDelay) });
+    expect(res.json()).toEqual({ delay: demoDelay, options: generateOptions(demoJobs, demoDelay, demoWinterBan) });
   });
 
   it('returns at least two options, each with finish day, delay days, digs, cost and rationale', async () => {
@@ -39,6 +39,16 @@ describe('GET /options', () => {
         rationale: expect.stringMatching(/\S/),
       });
     }
+  });
+
+  it('reports the real delay when the delay pushes work into the winter ban', async () => {
+    const { options } = (await optionsAfterDemoDelay()).json() as { options: Option[] };
+    const a = options.find((o) => o.id === 'A')!;
+
+    expect(a.winterBan).toBe(true);
+    expect(a.delayDays).toBeGreaterThanOrEqual(90); // not 6 days: work waits until spring
+    expect(a.rationale).toMatch(/kış yasağına girdi/);
+    expect(options.find((o) => o.id === 'B')!.winterBan).toBe(false);
   });
 
   it('keeps the scheduling rules in every option', async () => {
