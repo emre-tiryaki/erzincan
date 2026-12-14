@@ -3,7 +3,7 @@ import { tl } from '../format.ts';
 import { finishDate } from '../demo-date.ts';
 import { go } from '../route.ts';
 import { futureBar, Gantt } from '../components/Gantt.tsx';
-import { usePlanData } from '../plan-data.tsx';
+import { usePlanData, useStreetPick } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
 export function PlanPage() {
@@ -12,6 +12,7 @@ export function PlanPage() {
   const crumb =
     names.length === 1 ? names[0] : `${names.length} sokak: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}`;
   const span = Math.max(plan.finishDay, ...futureJobs.map((j) => j.plannedDay! + j.durationDays));
+  const street = useStreetPick();
   if (plan.jobs.length === 0) {
     return (
       <main className="flex min-h-screen flex-1 flex-col gap-6 p-8">
@@ -30,7 +31,7 @@ export function PlanPage() {
   }
   return (
     <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
-      <PageHeader crumb={crumb} title="Plan">
+      <PageHeader crumb={crumb} title="Plan" street={street}>
         <Button variant="secondary" onClick={() => go('gecikme')}>
           <Icon name="report_problem" className="text-[18px] text-warning" />
           Gecikme Bildir
@@ -65,12 +66,12 @@ export function PlanPage() {
           <div className="flex flex-col gap-1">
             <h2 className="text-headline-md">Koordineli Zaman Çizelgesi</h2>
             <p className="text-body-sm text-on-surface-variant tabular-nums">
-              Gün 0 – {plan.finishDay} · {plan.jobs.length} iş, tek ekip, ardışık
+              Gün 0 – {plan.finishDay} · {plan.jobs.length} iş, her sokakta bir ekip
             </p>
           </div>
           <Legend future={futureJobs.length > 0} />
         </div>
-        <Gantt plan={plan} span={span} showFuture />
+        <Gantt plan={plan} span={span} showFuture streetId={street.value} />
         <div className="flex items-center gap-2 border-t border-outline-variant pt-4">
           <Icon name="info" className="text-[18px] text-accent" />
           <span className="text-body-sm text-on-surface-variant">

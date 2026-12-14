@@ -1,6 +1,6 @@
 import { MAX_DELAY_DAYS } from '../../../shared/types.ts';
 import { agencyName, type Delay, type DelayImpact as DelayImpactData } from '../api.ts';
-import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
+import { Notice, usePlanData, useStreetPick, type Replanned } from '../plan-data.tsx';
 import { go } from '../route.ts';
 import { Breakpoints } from '../components/Breakpoints.tsx';
 import { Gantt } from '../components/Gantt.tsx';
@@ -20,11 +20,12 @@ function DelayImpact({ impact }: { impact: DelayImpactData }) {
   const span = Math.max(finish, initial.finishDay);
   const jobName = (id: string) => jobs.find((job) => job.id === id)?.type ?? id;
   const streetId = jobs.find((job) => job.id === impact.delay.jobId)?.streetId;
+  const street = useStreetPick();
 
   return (
     <div className="flex min-h-screen min-w-0 flex-1">
       <main className="flex min-w-0 flex-1 flex-col gap-6 overflow-x-hidden p-6">
-        <PageHeader crumb={streets.find((street) => street.id === streetId)?.name ?? 'Kazı planı'} title="Plan">
+        <PageHeader crumb={streets.find((street) => street.id === streetId)?.name ?? 'Kazı planı'} title="Plan" street={street}>
           {isBroken ? <Badge tone="danger">Plan bozuldu</Badge> : <Badge tone="success">Plan geçerli</Badge>}
         </PageHeader>
 
@@ -69,6 +70,7 @@ function DelayImpact({ impact }: { impact: DelayImpactData }) {
             span={span}
             tone={(id) => (conflictIds.has(id) ? 'danger' : undefined)}
             marker={{ day: initial.finishDay, label: 'İlk plan bitişi' }}
+            streetId={street.value}
           />
           <div className="flex items-center justify-between gap-4 border-t border-outline-variant pt-4">
             <span className="text-body-sm text-on-surface-variant">

@@ -18,6 +18,14 @@ export function usePlanData(): PlanData {
   return data;
 }
 
+// The street picked in the page header; '' shows every street.
+export function useStreetPick() {
+  const { jobs, futureJobs, streets } = usePlanData();
+  const [value, onChange] = useState('');
+  const ids = new Set([...jobs, ...futureJobs].map((j) => j.streetId));
+  return { value, onChange, options: streets.filter((s) => ids.has(s.id)) };
+}
+
 export function Notice({ error }: { error?: string }) {
   return (
     <div role={error ? 'alert' : 'status'} className="flex flex-1 items-center justify-center gap-2 p-8 text-body-md text-on-surface-variant">

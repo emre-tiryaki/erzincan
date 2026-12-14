@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
@@ -30,4 +30,15 @@ it('names the only street with work even when the database has other streets', (
   render(<PlanDataProvider value={data}><PlanPage /></PlanDataProvider>);
   expect(screen.getByRole('banner')).toHaveTextContent('Renkli Çakıl Sokağı');
   expect(screen.getByRole('banner')).not.toHaveTextContent('Boş Sokak');
+});
+
+it('shows the Gantt of the street picked in the header', () => {
+  render(<PlanDataProvider value={twoStreets}><PlanPage /></PlanDataProvider>);
+  const select = screen.getByRole('combobox', { name: 'Sokak' });
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Tüm sokaklar', 'Renkli Çakıl Sokağı', 'Mavi Taş Sokağı']);
+  fireEvent.change(select, { target: { value: 'ikinci-sokak' } });
+  expect(screen.getByRole('row', { name: /İçme suyu hattı/ })).toBeInTheDocument();
+  expect(screen.queryByRole('row', { name: /Doğalgaz arıza/ })).toBeNull();
+  fireEvent.change(select, { target: { value: '' } });
+  expect(screen.getByRole('row', { name: /Doğalgaz arıza/ })).toBeInTheDocument();
 });
