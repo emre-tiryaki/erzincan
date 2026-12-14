@@ -204,10 +204,11 @@ describe('App demo flow', () => {
     const b = screen.getByRole('article', { name: 'Seçenek B' });
     const c = screen.getByRole('article', { name: 'Seçenek C' });
     expect(within(c).getByText('Önerilen')).toBeInTheDocument();
-    expect(within(c).getByText('2 Mart 2027')).toBeInTheDocument();
-    expect(within(c).getByText('92 gün')).toBeInTheDocument();
-    expect(within(c).getByText('Kış kazı yasağından etkileniyor')).toBeInTheDocument();
-    expect(within(b).getByText('30 Kasım 2026')).toBeInTheDocument();
+    expect(within(c).getByText('27 Kasım 2026')).toBeInTheDocument();
+    expect(within(c).getByText('2 gün')).toBeInTheDocument();
+    expect(within(c).queryByText('Kış kazı yasağından etkileniyor')).toBeNull();
+    expect(within(a).getByText('Kış kazı yasağından etkileniyor')).toBeInTheDocument();
+    expect(within(b).getByText('25 Kasım 2026')).toBeInTheDocument();
     expect(within(a).queryByText('Önerilen')).toBeNull();
     expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
     expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();

@@ -2,8 +2,8 @@ import { demoFutureJobs } from '../../shared/test-data.ts';
 import { delayed, onTime, quietStreet } from './fixtures.ts';
 import { neighborhood, streetStatus, streetWorks } from './neighborhood.ts';
 
-// The test plan starts on 14 November 2026 (day 0); 21 November is day 7.
-const during = new Date(2026, 10, 21);
+// The test plan starts on 9 November 2026 (day 0); 16 November is day 7.
+const during = new Date(2026, 10, 16);
 const before = new Date(2026, 10, 1);
 const after = new Date(2026, 11, 14);
 const street = 'demo-sokak';
@@ -15,8 +15,8 @@ describe('streetWorks', () => {
 
   it('dates the works from the plan start date in the database', () => {
     const { works, finish } = streetWorks(street, onTime, during);
-    expect(works[0].start).toEqual(new Date(2026, 10, 14));
-    expect(finish).toEqual(new Date(2026, 10, 30)); // day 16, the last asphalt day
+    expect(works[0].start).toEqual(new Date(2026, 10, 9));
+    expect(finish).toEqual(new Date(2026, 10, 25)); // day 16, the last asphalt day
   });
 
   it('marks works before, during and after today', () => {
@@ -33,7 +33,7 @@ describe('streetWorks', () => {
     const s = streetWorks(street, delayed, during);
     expect(s.delayDays).toBe(97); // final asphalt moves from day 17 to day 114 over the winter ban
     expect(s.delayedJob?.id).toBe('icme-suyu');
-    expect(s.finish).toEqual(new Date(2027, 2, 7));
+    expect(s.finish).toEqual(new Date(2027, 2, 2));
   });
 
   it('shows no delay while the server has none', () => {
@@ -47,14 +47,14 @@ describe('later dated jobs', () => {
   it('lists a job with a planned day apart from the plan, dated from the plan start', () => {
     const s = streetWorks(street, onTime, during);
     expect(s.later).toMatchObject([{ job: { id: 'fiber-genisleme' }, status: 'planned' }]);
-    expect(s.later[0].start).toEqual(new Date(2027, 3, 13)); // day 150
+    expect(s.later[0].start).toEqual(new Date(2027, 3, 8)); // day 150
     expect(s.works.map((w) => w.job.id)).not.toContain('fiber-genisleme');
   });
 
   it('adds no delay and keeps the final asphalt date', () => {
     const s = streetWorks(street, onTime, during);
     expect(s.delayDays).toBe(0);
-    expect(s.finish).toEqual(new Date(2026, 10, 30)); // final asphalt, not the later fiber job
+    expect(s.finish).toEqual(new Date(2026, 10, 25)); // final asphalt, not the later fiber job
   });
 
   it('lists a street with only a later dated job as planned', () => {
