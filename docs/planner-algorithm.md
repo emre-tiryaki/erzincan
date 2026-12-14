@@ -4,7 +4,7 @@ Gecikme sonrası yeniden planlama yapan modül. Saf TypeScript ile yazıldı, fr
 
 ```ts
 import { buildInitialPlan, generateOptions } from '../planner/src/planner.ts';
-import type { Job, Delay, Option } from '../planner/src/types.ts';
+import type { Job, Delay, Option } from '../shared/types.ts';
 ```
 
 Tipler `planner/src/types.ts` içinde. Sentetik demo verisi `planner/src/demo-data.ts` içinde (`demoJobs`, `demoDelay`).

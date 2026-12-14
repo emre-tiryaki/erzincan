@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
-import { demoDelay, demoJobs } from './demo-data.ts';
+import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
 import type { Job } from '../../shared/types.ts';
 
 const order = (o: { jobs: { jobId: string }[] }) => o.jobs.map((s) => s.jobId);
