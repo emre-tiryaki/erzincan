@@ -1,10 +1,30 @@
 import { useState } from 'react';
 import { DEPTH_CONFLICT_METERS, findDepthConflicts } from '../../../planner/src/planner.ts';
 import type { Job } from '../api.ts';
+import type { DepthConflict } from '../../../shared/types.ts';
 import type { Assignment } from '../data/roads.ts';
 import { usePlanData } from '../plan-data.tsx';
 
-const meters = (m = 0) => `${m.toLocaleString('tr-TR')} m`;
+export const meters = (m = 0) => `${m.toLocaleString('tr-TR')} m`;
+
+// Which two lines are too close and by how much. Advice only, AYKOME decides.
+export function ConflictNote({ conflicts, jobs }: { conflicts: DepthConflict[]; jobs: Job[] }) {
+  const byId = (id: string) => jobs.find((j) => j.id === id)!;
+  return (
+    <p role="note" className="rounded border border-outline-variant px-2 py-1 text-body-sm">
+      {conflicts.map((c) => {
+        const [x, y] = [byId(c.jobId), byId(c.withJobId)];
+        return (
+          <span key={c.jobId + c.withJobId} className="block">
+            {x.type} ({meters(x.depthMeters)}) ile {y.type} ({meters(y.depthMeters)}) arasında {meters(c.gapMeters)}{' '}
+            var.
+          </span>
+        );
+      })}
+      Güvenli fark {meters(DEPTH_CONFLICT_METERS)}. Bu bir öneridir; karar AYKOME'nindir.
+    </p>
+  );
+}
 
 // Jobs placed on map streets: the street a job is assigned to becomes its streetId.
 export function placedJobs(jobs: Job[], assignments: Assignment[]): Job[] {
@@ -57,20 +77,7 @@ export function ConflictCheck({ assignments }: { assignments: Assignment[] }) {
                     <span className="shrink-0 font-medium">Uygun</span>
                   </div>
                 )}
-                {open === key && (
-                  <p role="note" className="rounded border border-outline-variant px-2 py-1 text-body-sm">
-                    {found.map((c) => {
-                      const [x, y] = [byId(c.jobId), byId(c.withJobId)];
-                      return (
-                        <span key={c.jobId + c.withJobId} className="block">
-                          {x.type} ({meters(x.depthMeters)}) ile {y.type} ({meters(y.depthMeters)}) arasında{' '}
-                          {meters(c.gapMeters)} var.
-                        </span>
-                      );
-                    })}
-                    Güvenli fark {meters(DEPTH_CONFLICT_METERS)}. Bu bir öneridir; karar AYKOME'nindir.
-                  </p>
-                )}
+                {open === key && <ConflictNote conflicts={found} jobs={jobs} />}
               </li>
             );
           })}

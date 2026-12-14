@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { roads } from '../data/roads.ts';
 import { MapPage, MapPanel } from './MapPage.tsx';
 
-vi.mock('@deck.gl/react', () => ({ default: () => <div data-testid="deck" /> }));
+vi.mock('@react-three/fiber', () => ({ Canvas: () => <div data-testid="canvas" /> }));
+vi.mock('@react-three/drei', () => ({ Bounds: () => null, Edges: () => null, Html: () => null, OrbitControls: () => null, Outlines: () => null }));
 
 const render = (ui: ReactNode) =>
   rtlRender(<PlanDataProvider value={demoPlanFixture}>{ui}</PlanDataProvider>);
@@ -61,16 +62,16 @@ describe('MapPanel', () => {
 });
 
 describe('MapPage', () => {
-  it('switches between the 2D street map and the 3D depth view', async () => {
-    render(<MapPage roadId={null} onSelect={() => {}} assignments={[{ roadId: roads[0].id, jobId: 'fiber', startDay: 0 }]} />);
-    const toggle = screen.getByRole('button', { name: '3B görünüm' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByTestId('deck')).toBeNull();
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByTestId('deck')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Çakışma kontrolü' })).toBeInTheDocument();
-    await userEvent.click(toggle);
-    expect(screen.queryByTestId('deck')).toBeNull();
+  it('opens the 3D model of the selected street in a dialog and closes it', async () => {
+    render(<MapPage roadId={roads[0].id} onSelect={() => {}} assignments={[]} />);
+    await userEvent.click(screen.getByRole('button', { name: '3B model' }));
+    expect(await screen.findByRole('dialog', { name: `${roads[0].name} 3B modeli` })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Kapat' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the 3D model button disabled until a street is selected', () => {
+    render(<MapPage roadId={null} onSelect={() => {}} assignments={[]} />);
+    expect(screen.getByRole('button', { name: '3B model' })).toBeDisabled();
   });
 });
