@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { agencyName, type Agency } from './shared.ts';
 import type { ServerData } from './neighborhood.ts';
-import { checkPermit, type LatLng, type Permit } from './permits.ts';
+import { checkPermit, PERMIT_BUFFER_M, type LatLng, type Permit } from './permits.ts';
 import { formatDate } from './ui.tsx';
 import { color, radius, tone } from './theme.ts';
 
@@ -33,7 +33,12 @@ export function PermitResult({ permit, agencies }: { permit: Permit | null; agen
 async function currentLocation(): Promise<LatLng> {
   const { granted } = await Location.requestForegroundPermissionsAsync();
   if (!granted) throw new Error('Konum izni verilmedi.');
-  const { coords } = await Location.getCurrentPositionAsync();
+  const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  // A GPS error wider than the permit buffer could wrongly flag a registered excavation, so give no result.
+  if (coords.accuracy == null || coords.accuracy > PERMIT_BUFFER_M) {
+    const margin = coords.accuracy == null ? '' : ` (±${Math.round(coords.accuracy)} m)`;
+    throw new Error(`Konum yeterince hassas değil${margin}. Açık alanda tekrar dene.`);
+  }
   return [coords.latitude, coords.longitude];
 }
 

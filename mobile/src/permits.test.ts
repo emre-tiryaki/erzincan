@@ -33,4 +33,14 @@ describe('checkPermit', () => {
     expect(checkPermit(quietStreet.lines[0][0], onTime, today)).toBeNull();
     expect(checkPermit(metresNorth(0), onTime, new Date(2026, 11, 14))).toBeNull();
   });
+
+  it('returns the work of the nearest street when two streets with works are within the buffer', () => {
+    // A parallel street 15 m north with its own work, listed before the test street.
+    const side = { id: 'yan-sokak', name: 'Yan Sokak', lines: street.lines.map((l) => l.map(([lat, lng]) => [lat + 15 / 111_320, lng] as LatLng)) };
+    const job = { ...onTime.jobs.find((j) => j.id === 'kanalizasyon')!, id: 'yan-kanal', streetId: 'yan-sokak' };
+    const slot = { ...onTime.plan.jobs.find((s) => s.jobId === 'kanalizasyon')!, jobId: 'yan-kanal' };
+    const data = { ...onTime, streets: [side, ...onTime.streets], jobs: [...onTime.jobs, job], plan: { ...onTime.plan, jobs: [...onTime.plan.jobs, slot] } };
+    expect(checkPermit(metresNorth(3), data, today)?.road.id).toBe('demo-sokak');
+    expect(checkPermit(metresNorth(12), data, today)?.work.job.id).toBe('yan-kanal');
+  });
 });
