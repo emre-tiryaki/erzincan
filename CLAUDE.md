@@ -66,8 +66,11 @@ Backend (`backend/`, Fastify; run `npm install` first):
   `src/build.test.ts` also builds and starts the compiled server on port 3999.
 - Single test: `cd backend && npx vitest run -t "<name>"`
 - End-to-end demo flow (`/plan` → `/delay` → `/options` → `/reset`, must be green before frontend work): `cd backend && npx vitest run src/demo-flow.test.ts`
+- Typecheck: `cd backend && npm run typecheck`
 - Lint (ESLint + Prettier check): `cd backend && npm run lint`
 - Format with Prettier: `cd backend && npm run format`
+
+CI (`.github/workflows/ci.yml`) runs `planner` (typecheck + test) and `backend` (typecheck + lint + test) on every PR to `main`.
 
 Frontend commands: add them here when the app is scaffolded.
 
