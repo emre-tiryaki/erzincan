@@ -1,8 +1,5 @@
 import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation } from '../../shared/types.ts';
-
-// Sentetik maliyetler (TL).
-export const EXCAVATION_COST = 50_000; // sokağı bir kez açıp kapatmak
-export const DAILY_COST = 10_000; // çalışma süresince günlük trafik ve işletme etkisi
+import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
 
 type Ready = Record<string, number>; // işin başlayabileceği en erken gün
 
@@ -55,13 +52,14 @@ function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
     if (previousEnd === undefined || job.startDay > previousEnd) excavationCount++;
     lastEndByStreet.set(streetId, job.endDay);
   }
+  const reopeningCount = excavationCount - lastEndByStreet.size;
   const finishDay = Math.max(0, ...sorted.map((s) => s.endDay));
   const jobCost = jobs.reduce((sum, j) => sum + j.cost, 0);
   return {
     jobs: sorted,
     finishDay,
     excavationCount,
-    cost: jobCost + excavationCount * EXCAVATION_COST + finishDay * DAILY_COST,
+    cost: jobCost + excavationCount * EXCAVATION_COST + reopeningCount * REASPHALT_COST,
   };
 }
 
@@ -152,9 +150,9 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
     if (violations.some((x) => !c.allowed.includes(x.rule))) continue; // ihlal eden seçenek elenir
     if (c.id === 'B' && !violations.length) continue; // istisna kullanılmıyorsa B, C ile aynıdır
     if (options.some((o) => JSON.stringify(o.plan.jobs) === JSON.stringify(c.plan.jobs))) continue;
-    const p = c.plan;
+    const delayDays = Math.max(0, c.plan.finishDay - initial.finishDay);
+    const p: Plan = { ...c.plan, cost: c.plan.cost + delayDays * DELAY_DAY_COST };
     const extraDigs = p.excavationCount - initial.excavationCount;
-    const delayDays = p.finishDay - initial.finishDay;
     options.push({
       id: c.id,
       title: c.title,
@@ -166,7 +164,7 @@ export function generateOptions(jobs: Job[], delay: Delay): Option[] {
       violations,
       rationale: [
         c.why(p),
-        extraDigs > 0 ? `Bekleme sırasında sokak geçici kapatılır, ${extraDigs} ek kazı gerekir.` : '',
+        extraDigs > 0 ? `Geçici kapatma nedeniyle ${extraDigs} ek kazı ve yeniden asfaltlama gerekir.` : '',
         `Bitiş: ${p.finishDay}. gün (ilk plana göre +${delayDays} gün), ${p.excavationCount} kazı, tahmini maliyet ${p.cost.toLocaleString('tr-TR')} TL.`,
       ]
         .filter(Boolean)

@@ -10,6 +10,7 @@ test('ilk plan: acil önce, derin sığdan önce, asfalt en son, tek kazı', () 
   const plan = buildInitialPlan(demoJobs);
   assert.deepEqual(order(plan), ['dogalgaz-ariza', 'icme-suyu', 'kanalizasyon', 'elektrik', 'fiber', 'asfalt']);
   assert.equal(plan.finishDay, 17);
+  assert.equal(plan.cost, 950_000);
   assert.equal(plan.excavationCount, 1);
   assert.deepEqual(checkRules(demoJobs, plan), []);
 });
@@ -29,9 +30,11 @@ test('su işi gecikir: üç anlamlı seçenek ve gerekçeleri', () => {
   );
 
   const [a, b, c] = options;
-  assert.deepEqual([a.finishDay, a.delayDays, a.excavationCount, a.cost], [23, 6, 2, 1_230_000]);
-  assert.deepEqual([b.finishDay, b.delayDays, b.excavationCount, b.cost], [17, 0, 1, 1_120_000]);
-  assert.deepEqual([c.finishDay, c.delayDays, c.excavationCount, c.cost], [19, 2, 2, 1_190_000]);
+  assert.deepEqual([a.finishDay, a.delayDays, a.excavationCount, a.cost], [23, 6, 2, 1_085_000]);
+  assert.deepEqual([b.finishDay, b.delayDays, b.excavationCount, b.cost], [17, 0, 1, 950_000]);
+  assert.deepEqual([c.finishDay, c.delayDays, c.excavationCount, c.cost], [19, 2, 2, 1_045_000]);
+
+  for (const option of options) assert.equal(option.plan.cost, option.cost);
 
   assert.deepEqual(a.violations, []);
   assert.deepEqual(c.violations, []);
@@ -93,5 +96,6 @@ test('farkli sokaklarin kazilari ve nihai asfaltlari ayri degerlendirilir', () =
   const jobs = [...demoJobs, { ...asphalt, id: 'ikinci-asfalt', streetId: 'ikinci-sokak' }];
   const plan = buildInitialPlan(jobs);
   assert.equal(plan.excavationCount, 2);
+  assert.equal(plan.cost, 1_150_000);
   assert.deepEqual(checkRules(jobs, plan), []);
 });
