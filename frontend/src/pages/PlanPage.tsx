@@ -5,6 +5,8 @@ import { go } from '../route.ts';
 import { futureBar, Gantt } from '../components/Gantt.tsx';
 import { usePlanData, useStreetPick } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
+import { useState } from 'react';
+import { EXCAVATION_COST, REASPHALT_COST } from '../../../planner/src/cost-parameters.ts';
 
 export function PlanPage() {
   const { plan, jobs, startDate, streets, futureJobs } = usePlanData();
@@ -13,6 +15,7 @@ export function PlanPage() {
     names.length === 1 ? names[0] : `${names.length} sokak: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}`;
   const span = Math.max(plan.finishDay, ...futureJobs.map((j) => j.plannedDay! + j.durationDays));
   const street = useStreetPick();
+  const [costOpen, setCostOpen] = useState(false);
   if (plan.jobs.length === 0) {
     return (
       <main className="flex min-h-screen flex-1 flex-col gap-6 p-8">
@@ -56,10 +59,15 @@ export function PlanPage() {
         <StatCard
           label="Tahmini maliyet"
           icon="payments"
-          value={tl(plan.cost)}
+          value={
+            <button type="button" aria-expanded={costOpen} onClick={() => setCostOpen(!costOpen)} className="cursor-pointer underline decoration-dotted">
+              {tl(plan.cost)}
+            </button>
+          }
           aside={<span className="text-body-sm text-on-surface-variant">Koordineli</span>}
         />
       </section>
+      {costOpen && <CostBreakdown />}
 
       <Card aria-label="Zaman çizelgesi" className="flex flex-1 flex-col gap-6 p-6">
         <div className="flex items-center justify-between gap-4 border-b border-outline-variant pb-4">
@@ -105,5 +113,30 @@ export function Legend({ future = false }: { future?: boolean }) {
         </span>
       )}
     </div>
+  );
+}
+
+// What the estimated cost is made of: each job's own cost, the digs and the re-asphalting after a reopening.
+function CostBreakdown() {
+  const { plan, jobs } = usePlanData();
+  const planned = plan.jobs.map((s) => jobs.find((j) => j.id === s.jobId)!);
+  const reopenings = plan.excavationCount - new Set(planned.map((j) => j.streetId)).size;
+  const rows: [string, number][] = [
+    ...planned.map((j): [string, number] => [j.type, j.cost]),
+    [`Kazı ve geçici kapatma (${plan.excavationCount} × ${tl(EXCAVATION_COST)})`, plan.excavationCount * EXCAVATION_COST],
+    ...(reopenings > 0 ? [[`Yeniden asfaltlama (${reopenings} × ${tl(REASPHALT_COST)})`, reopenings * REASPHALT_COST] as [string, number]] : []),
+    ['Toplam', plan.cost],
+  ];
+  return (
+    <Card className="p-6">
+      <ul aria-label="Maliyet dökümü" className="flex flex-col gap-2 text-body-md">
+        {rows.map(([label, cost], i) => (
+          <li key={i} className={`flex justify-between gap-4 ${i === rows.length - 1 ? 'border-t border-outline-variant pt-2 text-label-lg' : ''}`}>
+            <span>{label}</span>
+            <span className="tabular-nums">{tl(cost)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
