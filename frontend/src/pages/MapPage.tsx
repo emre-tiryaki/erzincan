@@ -96,7 +96,7 @@ export function MapPage({
         <div className="relative isolate flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
           {threeD ? (
             <Suspense fallback={null}>
-              <DepthView items={depthItems} />
+              <DepthView items={depthItems} roadId={roadId} onSelect={onSelect} />
             </Suspense>
           ) : (
           <MapContainer
