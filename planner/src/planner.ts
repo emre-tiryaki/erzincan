@@ -1,0 +1,158 @@
+import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation } from './types.ts';
+
+// Sentetik maliyetler (TL).
+export const EXCAVATION_COST = 50_000; // sokağı bir kez açıp kapatmak
+export const DAILY_COST = 10_000; // çalışma süresince günlük trafik ve işletme etkisi
+
+type Ready = Record<string, number>; // işin başlayabileceği en erken gün
+
+const rank = (j: Job) =>
+  j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth];
+
+// shortcut: tek sokak, tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
+function inOrder(order: Job[], ready: Ready): ScheduledJob[] {
+  let t = 0;
+  return order.map((j) => {
+    const startDay = Math.max(t, ready[j.id] ?? 0);
+    t = startDay + j.durationDays;
+    return { jobId: j.id, startDay, endDay: t };
+  });
+}
+
+// Her adımda kurallara uyan, hazır ve en öncelikli işi seçer. relaxDeepFirst: doğrulanmamış B istisnası.
+function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean): ScheduledJob[] {
+  const done = new Set<string>();
+  const out: ScheduledJob[] = [];
+  let t = 0;
+  while (out.length < jobs.length) {
+    const left = jobs.filter((j) => !done.has(j.id));
+    const eligible = left
+      .filter((j) => (j.dependsOn ?? []).every((d) => done.has(d)))
+      .filter((j) => !j.finalAsphalt || left.length === 1)
+      .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.depth === 'deep'))
+      .sort((a, b) => rank(a) - rank(b));
+    if (!eligible.length) throw new Error('Plan kurulamadı: döngüsel ya da eksik bağımlılık');
+    const job = eligible.find((j) => (ready[j.id] ?? 0) <= t);
+    if (!job) {
+      t = Math.min(...eligible.map((j) => ready[j.id] ?? 0));
+      continue;
+    }
+    out.push({ jobId: job.id, startDay: t, endDay: t + job.durationDays });
+    done.add(job.id);
+    t += job.durationDays;
+  }
+  return out;
+}
+
+// shortcut: arada boş gün kalırsa sokağın geçici kapatıldığı ve yeniden kazıldığı varsayılır.
+function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
+  const sorted = [...scheduled].sort((a, b) => a.startDay - b.startDay);
+  const excavationCount = sorted.filter((s, i) => i === 0 || s.startDay > sorted[i - 1].endDay).length;
+  const finishDay = Math.max(0, ...sorted.map((s) => s.endDay));
+  const jobCost = jobs.reduce((sum, j) => sum + j.cost, 0);
+  return {
+    jobs: sorted,
+    finishDay,
+    excavationCount,
+    cost: jobCost + excavationCount * EXCAVATION_COST + finishDay * DAILY_COST,
+  };
+}
+
+export function buildInitialPlan(jobs: Job[]): Plan {
+  return toPlan(jobs, greedy(jobs, {}, false));
+}
+
+export function checkRules(jobs: Job[], plan: Plan): Violation[] {
+  const byId = new Map(jobs.map((j) => [j.id, j]));
+  const at = new Map(plan.jobs.map((s) => [s.jobId, s]));
+  const v: Violation[] = [];
+  const add = (rule: Rule, jobId: string, message: string) => v.push({ rule, jobId, message });
+
+  for (const s of plan.jobs) {
+    const j = byId.get(s.jobId)!;
+    if (j.urgent && plan.jobs.some((o) => !byId.get(o.jobId)!.urgent && o.startDay < s.startDay))
+      add('urgent-first', j.id, `Acil iş (${j.type}) başka bir işin arkasına ertelenmiş.`);
+    if (!j.urgent && j.depth === 'shallow')
+      for (const o of plan.jobs)
+        if (byId.get(o.jobId)!.depth === 'deep' && o.startDay > s.startDay)
+          add('deep-first', j.id, `Sığ hat (${j.type}), derin hattan (${byId.get(o.jobId)!.type}) önce yapılıyor.`);
+    if (j.finalAsphalt && plan.jobs.some((o) => o !== s && o.endDay > s.startDay))
+      add('asphalt-last', j.id, 'Nihai asfalt son iş değil.');
+    for (const d of j.dependsOn ?? [])
+      if ((at.get(d)?.endDay ?? Infinity) > s.startDay)
+        add('dependency', j.id, `${j.type}, bağlı olduğu iş (${d}) bitmeden başlıyor.`);
+  }
+  return v;
+}
+
+export function generateOptions(jobs: Job[], delay: Delay): Option[] {
+  const byId = new Map(jobs.map((j) => [j.id, j]));
+  const delayed = byId.get(delay.jobId);
+  if (!delayed) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
+  if (!(delay.days > 0)) throw new Error('Gecikme günü pozitif olmalı');
+
+  const initial = buildInitialPlan(jobs);
+  const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
+  const ready: Ready = { [delay.jobId]: readyDay };
+  const initialOrder = initial.jobs.map((s) => byId.get(s.jobId)!);
+
+  // Gecikmeli işin önüne alınan işler (ilk planda arkasındaydılar).
+  const pulled = (plan: Plan) => {
+    const before = (p: Plan) => p.jobs.slice(0, p.jobs.findIndex((s) => s.jobId === delay.jobId)).map((s) => s.jobId);
+    const was = new Set(before(initial));
+    return before(plan).filter((id) => !was.has(id)).map((id) => byId.get(id)!.type).join(', ');
+  };
+
+  const candidates: { id: Option['id']; title: string; plan: Plan; allowed: Rule[]; why: (p: Plan) => string }[] = [
+    {
+      id: 'A',
+      title: 'Bekle, sırayı koru',
+      plan: toPlan(jobs, inOrder(initialOrder, ready)),
+      allowed: [],
+      why: () => `${delayed.type} hazır olana kadar (${readyDay}. gün) beklenir, iş sırası korunur. Kurallara uygundur.`,
+    },
+    {
+      id: 'B',
+      title: 'Doğrulanmamış B: sığ hatları öne al',
+      plan: toPlan(jobs, greedy(jobs, ready, true)),
+      allowed: ['deep-first'],
+      why: (p) =>
+        `Bekleme süresinde şu işler ${delayed.type} işinden önce yapılır: ${pulled(p)}. ` +
+        'Derin hat önce kuralına istisnadır: derin kazının yeni döşenen sığ hatlara zarar vermeyeceği sahada doğrulanmadan uygulanmamalıdır.',
+    },
+    {
+      id: 'C',
+      title: 'Kurallara uygun yeniden sırala',
+      plan: toPlan(jobs, greedy(jobs, ready, false)),
+      allowed: [],
+      why: (p) => `Bekleme süresi kurallara uyan işlerle doldurulur: ${pulled(p)}. Kurallara uygundur.`,
+    },
+  ];
+
+  const options: Option[] = [];
+  for (const c of candidates) {
+    const violations = checkRules(jobs, c.plan);
+    if (violations.some((x) => !c.allowed.includes(x.rule))) continue; // ihlal eden seçenek elenir
+    if (c.id === 'B' && !violations.length) continue; // istisna kullanılmıyorsa B, C ile aynıdır
+    if (options.some((o) => JSON.stringify(o.plan.jobs) === JSON.stringify(c.plan.jobs))) continue;
+    const p = c.plan;
+    const extraDigs = p.excavationCount - initial.excavationCount;
+    const delayDays = p.finishDay - initial.finishDay;
+    options.push({
+      id: c.id,
+      title: c.title,
+      plan: p,
+      finishDay: p.finishDay,
+      delayDays,
+      excavationCount: p.excavationCount,
+      cost: p.cost,
+      violations,
+      rationale: [
+        c.why(p),
+        extraDigs > 0 ? `Bekleme sırasında sokak geçici kapatılır, ${extraDigs} ek kazı gerekir.` : '',
+        `Bitiş: ${p.finishDay}. gün (ilk plana göre +${delayDays} gün), ${p.excavationCount} kazı, tahmini maliyet ${p.cost.toLocaleString('tr-TR')} TL.`,
+      ].filter(Boolean).join(' '),
+    });
+  }
+  return options;
+}

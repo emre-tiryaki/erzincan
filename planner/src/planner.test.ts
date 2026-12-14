@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
+import { demoDelay, demoJobs } from './demo-data.ts';
+import type { Job } from './types.ts';
+
+const order = (o: { jobs: { jobId: string }[] }) => o.jobs.map((s) => s.jobId);
+
+test('ilk plan: acil önce, derin sığdan önce, asfalt en son, tek kazı', () => {
+  const plan = buildInitialPlan(demoJobs);
+  assert.deepEqual(order(plan), ['dogalgaz-ariza', 'icme-suyu', 'kanalizasyon', 'elektrik', 'fiber', 'asfalt']);
+  assert.equal(plan.finishDay, 17);
+  assert.equal(plan.excavationCount, 1);
+  assert.deepEqual(checkRules(demoJobs, plan), []);
+});
+
+test('ilk plan bağımlılığa uyar', () => {
+  const jobs = demoJobs.map((j) => (j.id === 'icme-suyu' ? { ...j, dependsOn: ['kanalizasyon'] } : j));
+  const plan = buildInitialPlan(jobs);
+  assert.ok(order(plan).indexOf('kanalizasyon') < order(plan).indexOf('icme-suyu'));
+  assert.deepEqual(checkRules(jobs, plan), []);
+});
+
+test('su işi gecikir: üç anlamlı seçenek ve gerekçeleri', () => {
+  const options = generateOptions(demoJobs, demoDelay);
+  assert.deepEqual(options.map((o) => o.id), ['A', 'B', 'C']);
+
+  const [a, b, c] = options;
+  assert.deepEqual([a.finishDay, a.delayDays, a.excavationCount, a.cost], [23, 6, 2, 1_230_000]);
+  assert.deepEqual([b.finishDay, b.delayDays, b.excavationCount, b.cost], [17, 0, 1, 1_120_000]);
+  assert.deepEqual([c.finishDay, c.delayDays, c.excavationCount, c.cost], [19, 2, 2, 1_190_000]);
+
+  assert.deepEqual(a.violations, []);
+  assert.deepEqual(c.violations, []);
+  assert.ok(b.violations.length > 0 && b.violations.every((v) => v.rule === 'deep-first'));
+  assert.match(b.rationale, /doğrulanmadan/);
+  for (const o of options) assert.ok(o.rationale.length > 0);
+});
+
+test('hiçbir seçenekte acil iş ertelenmez, asfalt hep en son', () => {
+  for (const o of generateOptions(demoJobs, demoDelay)) {
+    assert.equal(o.plan.jobs[0].jobId, 'dogalgaz-ariza');
+    assert.equal(o.plan.jobs.at(-1)!.jobId, 'asfalt');
+    assert.equal(o.plan.jobs.at(-1)!.endDay, o.finishDay);
+  }
+});
+
+test('başka derin iş yoksa aynı plan tekrarlanmaz, en az 2 seçenek kalır', () => {
+  const jobs = demoJobs.filter((j) => j.id !== 'kanalizasyon');
+  const options = generateOptions(jobs, demoDelay);
+  assert.deepEqual(options.map((o) => o.id), ['A', 'B']);
+});
+
+test('kural ihlalleri yakalanır', () => {
+  const jobs: Job[] = demoJobs;
+  const bad = { jobs: [
+    { jobId: 'asfalt', startDay: 0, endDay: 2 },
+    { jobId: 'elektrik', startDay: 2, endDay: 5 },
+    { jobId: 'dogalgaz-ariza', startDay: 5, endDay: 6 },
+    { jobId: 'icme-suyu', startDay: 6, endDay: 11 },
+  ], finishDay: 11, excavationCount: 1, cost: 0 };
+  const rules = new Set(checkRules(jobs, bad).map((v) => v.rule));
+  assert.deepEqual(rules, new Set(['urgent-first', 'deep-first', 'asphalt-last']));
+});
+
+test('hatalı girdi reddedilir', () => {
+  assert.throws(() => generateOptions(demoJobs, { jobId: 'yok', days: 3 }), /Bilinmeyen iş/);
+  assert.throws(() => generateOptions(demoJobs, { jobId: 'icme-suyu', days: 0 }), /pozitif/);
+});
