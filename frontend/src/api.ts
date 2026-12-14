@@ -1,8 +1,8 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
-import type { Agency, Breakpoint, Delay, ExcludedOption, Job, LatLng, NewJob, Option, Plan, PlanData, ScheduledJob, Street } from '../../shared/types.ts';
+import type { Agency, Breakpoint, Delay, ExcludedOption, Job, JobPreview, LatLng, NewJob, Option, Plan, PlanData, ScheduledJob, Street } from '../../shared/types.ts';
 
-export type { Agency, Breakpoint, Delay, Job, LatLng, NewJob, Option, Plan, PlanData, Street };
+export type { Agency, Breakpoint, Delay, Job, JobPreview, LatLng, NewJob, Option, Plan, PlanData, Street };
 
 export interface OptionsData {
   delay: Delay | null;
@@ -70,6 +70,14 @@ export const createJob = (job: NewJob) =>
   queueWrite(() =>
     request<PlanData>('/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(job) }),
   );
+
+// Where a job would land in the plan and which jobs it would push later, without saving it.
+export const previewJob = (job: NewJob) =>
+  request<JobPreview>('/jobs/preview', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(job),
+  });
 
 // Jury demo: the demo jobs onto a real street of an empty database (POST /demo).
 export const loadDemo = () => queueWrite(() => request<PlanData>('/demo', { method: 'POST' }));
