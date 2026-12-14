@@ -9,11 +9,11 @@ import { usePlanData } from '../plan-data.tsx';
 import { MAX_DELAY_DAYS } from '../../../shared/types.ts';
 import type { Job, NewJob, Road, StreetPlanSummary } from '../api.ts';
 import { Button, Icon, IconButton } from '../components/ui.tsx';
-import { ConflictCheck, conflictsFor } from '../components/ConflictCheck.tsx';
+import { ConflictCheck } from '../components/ConflictCheck.tsx';
 
-// deck.gl is large: load the 3D view only when it is opened.
-const DepthView = lazy(() => import('../components/DepthView.tsx').then((m) => ({ default: m.DepthView })));
+const StreetModel = lazy(() => import('../components/StreetModel.tsx').then((m) => ({ default: m.StreetModel })));
 
+const field = 'w-full rounded border border-outline-variant bg-surface px-2 py-1.5';
 
 function ZoomControls({ map, road, bounds }: { map: LeafletMap | null; road?: Road; bounds: LatLngBounds }) {
   return (
@@ -49,21 +49,12 @@ export function MapPage({
   const [threeD, setThreeD] = useState(false);
   const byId = useMemo(() => new Map(roads.map((road) => [road.id, road])), [roads]);
   const assignments = jobs.map((job) => ({ roadId: job.streetId, jobId: job.id, startDay: job.readyDay ?? 0 }));
-  const { of } = conflictsFor(jobs, assignments);
-  const depthItems = jobs.flatMap((job, index) => {
-    const road = byId.get(job.streetId);
-    return road ? [{ road, job, conflict: of(assignments[index]).length > 0 }] : [];
-  });
+  const selectedRoad = roadId ? byId.get(roadId) : undefined;
 
   return (
     <div className="flex min-h-screen flex-1">
       <div className="flex flex-1 p-6">
         <div className="relative isolate flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
-          {threeD ? (
-            <Suspense fallback={null}>
-              <DepthView items={depthItems} />
-            </Suspense>
-          ) : (
           <MapContainer
             bounds={bounds.isValid() ? bounds : latLngBounds([[39.47, 39.03], [39.95, 39.82]])}
             preferCanvas
@@ -113,10 +104,9 @@ export function MapPage({
               ) : null;
             })}
           </MapContainer>
-          )}
 
           <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
-            <ZoomControls map={map} road={roads.find((road) => road.id === roadId)} bounds={bounds} />
+            <ZoomControls map={map} road={selectedRoad} bounds={bounds} />
           </div>
 
           {roadId && <div className="absolute top-4 right-4 z-[1000] max-h-[65%] overflow-auto">
@@ -130,16 +120,16 @@ export function MapPage({
             <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
             <button
               type="button"
-              aria-pressed={threeD}
-              onClick={() => setThreeD((v) => !v)}
-              className={`flex min-h-[32px] items-center gap-1 rounded px-2 text-label-lg ${threeD ? 'bg-primary text-white' : 'border border-outline-variant'}`}
+              aria-haspopup="dialog"
+              disabled={!selectedRoad}
+              onClick={() => setThreeD(true)}
+              className="flex min-h-[32px] items-center gap-1 rounded border border-outline-variant px-2 text-label-lg disabled:opacity-40"
             >
               <Icon name="view_in_ar" className="text-[18px]" />
               3B görünüm
             </button>
           </div>
 
-          {!threeD && (
           <div className="glass absolute bottom-8 left-4 z-[1000] flex items-center gap-4 rounded border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <span className="flex items-center gap-1 text-label-sm">
               <span className="inline-block h-1.5 w-3 rounded-full bg-accent" aria-hidden="true" />
@@ -150,6 +140,10 @@ export function MapPage({
               Planlı çalışma
             </span>
           </div>
+          {threeD && selectedRoad && (
+            <Suspense fallback={null}>
+              <StreetModel key={selectedRoad.id} road={selectedRoad} allJobs={jobs} onClose={() => setThreeD(false)} />
+            </Suspense>
           )}
         </div>
       </div>
@@ -262,6 +256,10 @@ export function MapPanel({
                 await onCreate({
                   streetId: road.id, agencyId: String(fields.get('agency')), type: String(fields.get('name')),
                   depth: String(fields.get('depth')) as Job['depth'],
+                  depthMeters: fields.get('meters') ? Number(fields.get('meters')) : undefined,
+                  urgent: fields.has('urgent'),
+                  finalAsphalt: fields.has('finalAsphalt'),
+                  plannedDay: fields.has('future') ? startDay : undefined,
                   durationDays: Number(fields.get('duration')), cost: Number(fields.get('cost')), startDay,
                 });
                 form.reset();
@@ -280,6 +278,10 @@ export function MapPanel({
               </select></label>
               <label>Süre (gün)<input className={field} name="duration" type="number" min={1} max={365} required /></label>
               <label>Tahmini maliyet (TL)<input className={field} name="cost" type="number" min={0} step="0.01" required /></label>
+              <label>Derinlik (m)<input className={field} name="meters" type="number" min={0} step="0.01" /></label>
+              <label><input name="urgent" type="checkbox" /> Acil</label>
+              <label><input name="finalAsphalt" type="checkbox" /> Nihai asfalt</label>
+              <label><input name="future" type="checkbox" /> {dayDate(startDate, startDay)} tarihinde ayrı iş</label>
               <Button type="submit" disabled={saving}>İşi oluştur ve ata</Button>
             </form>
           </details>

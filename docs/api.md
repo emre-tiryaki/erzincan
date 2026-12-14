@@ -6,7 +6,7 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 
 - Günler, planın başlangıcından itibaren sıfırdan sayılan gün indeksleridir. `endDay` hariçtir: `startDay: 1, endDay: 6` işin 1–5. günlerde sürdüğünü gösterir. Takvim tarihine çevirmek arayüzün işidir.
 - Tutarlar TL cinsindendir ve sentetiktir.
-- Plan kayıtları ve tek aktif gecikme SQLite'ta saklanır. Aynı `DB_PATH` ile yeniden başlatıldığında gecikme korunur. Varsayılan dosya `backend/data/demo.sqlite` konumundadır.
+- Atamalar, iş bazındaki gecikmeler ve geçerli sokak planları SQLite'ta saklanır. Varsayılan dosya `backend/data/demo.sqlite` konumundadır.
 - Sonuçlar yalnızca öneridir; karar ve izin AYKOME'dedir.
 
 ## Uç noktalar
@@ -268,9 +268,13 @@ curl localhost:3000/options
 
 `violations` boş değilse seçenek bir kuralı çiğner; arayüz bunu açıkça göstermelidir. `rule` değerleri: `urgent-first`, `deep-first`, `asphalt-last`, `dependency`.
 
+## POST /jobs
+
+`streetId`, `agencyId` veya `agencyName`, `type`, `depth`, `durationDays` ve `cost` ile iş oluşturur. `startDay`, `depthMeters`, `urgent`, `finalAsphalt` ve `plannedDay` isteğe bağlıdır. Başarılı yanıt, seçilen sokağın plan verisini HTTP 201 ile döndürür.
+
 ## POST /reset
 
-Aktif gecikmeyi temizler ve `GET /plan` ile aynı yanıtı (işler ve ilk plan) döndürür. Bu sayede demo sunucu yeniden başlatılmadan tekrar oynatılabilir. Sonrasında `GET /options` yine `{ "delay": null, "options": [] }` döner. Gövde gerekmez.
+Aktif gecikmeyi temizler ve `GET /plan` ile aynı yanıtı (işler ve ilk plan) döndürür. Bu sayede demo sunucu yeniden başlatılmadan tekrar oynatılabilir. Sonrasında `GET /options` yine `{ "delay": null, "options": [] }` döner. Gövdeye `streetId` ve isteğe bağlı `jobId` gönderilebilir. Sokak belirtilirse yalnız o sokağın kayıtları etkilenir.
 
 ```bash
 curl -X POST localhost:3000/reset
@@ -280,7 +284,7 @@ Yanıt için [GET /plan](#get-plan) örneğine bakın.
 
 ## GET /breakpoints
 
-Erken uyarı: verilen iş 0–365 gün gecikirse plan ne olur? Sonucun değiştiği yerler aralık (`bands`) olarak döner. Her aralıkta `fromDays`, `toDays` (dahil), `kind` (`absorbed`, `extra-digs`, `winter-ban`), `extraDigs` (yalnızca `extra-digs` için ek kazı sayısı, diğerlerinde 0) ve kullanıcıya gösterilecek `label` vardır. Aktif gecikmeden bağımsızdır. Nasıl hesaplandığı için [planlama algoritması](planner-algorithm.md#kırılma-noktaları-findbreakpointsjobs-jobid-ban-maxdays--60) belgesine bakın.
+Erken uyarı: verilen iş 0–365 gün gecikirse plan ne olur? Sonucun değiştiği yerler aralık (`bands`) olarak döner. Her aralıkta `fromDays`, `toDays` (dahil), `kind` (`absorbed`, `delayed`, `extra-digs`, `winter-ban`, `unavailable`), `extraDigs` (yalnızca `extra-digs` için ek kazı sayısı, diğerlerinde 0) ve kullanıcıya gösterilecek `label` vardır. Aktif gecikmeden bağımsızdır. Nasıl hesaplandığı için [planlama algoritması](planner-algorithm.md#kırılma-noktaları-findbreakpointsjobs-jobid-ban-maxdays--60) belgesine bakın.
 
 ```bash
 curl 'localhost:3000/breakpoints?jobId=icme-suyu'
@@ -289,10 +293,11 @@ curl 'localhost:3000/breakpoints?jobId=icme-suyu'
 ```json
 {
   "jobId": "icme-suyu",
-  "maxDays": 60,
+  "maxDays": 365,
   "bands": [
     { "fromDays": 0, "toDays": 4, "kind": "absorbed", "extraDigs": 0, "label": "Plan esner" },
-    { "fromDays": 5, "toDays": 60, "kind": "winter-ban", "extraDigs": 0, "label": "Kış yasağına girer, iş bahara kalır" }
+    { "fromDays": 5, "toDays": 105, "kind": "winter-ban", "extraDigs": 0, "label": "Kış yasağına girer, iş bahara kalır" },
+    { "fromDays": 106, "toDays": 365, "kind": "extra-digs", "extraDigs": 1, "label": "+1 kazı" }
   ]
 }
 ```

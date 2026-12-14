@@ -93,6 +93,10 @@ export interface StreetScenario {
   delayed: boolean;
 }
 
+export type NewJob = Pick<Job, 'streetId' | 'type' | 'depth' | 'durationDays' | 'cost'> &
+  Partial<Pick<Job, 'urgent' | 'depthMeters' | 'finalAsphalt' | 'plannedDay'>> &
+  ({ agencyId: string; agencyName?: never } | { agencyName: string; agencyId?: never }) & { startDay?: number };
+
 export interface PlanData {
   jobs: Job[];
   plan: Plan;

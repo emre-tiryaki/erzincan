@@ -3,7 +3,7 @@ import { buildApp } from './app.ts';
 
 describe('GET /health', () => {
   it('returns 200 with status ok', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     const res = await app.inject({ method: 'GET', url: '/health' });
 
     expect(res.statusCode).toBe(200);
@@ -13,14 +13,14 @@ describe('GET /health', () => {
 
 describe('CORS', () => {
   it('allows the frontend dev origin', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     const res = await app.inject({ method: 'GET', url: '/health', headers: { origin: 'http://localhost:5173' } });
 
     expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
   });
 
   it('answers the preflight request', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     const res = await app.inject({
       method: 'OPTIONS',
       url: '/health',
@@ -33,7 +33,7 @@ describe('CORS', () => {
   });
 
   it('does not allow other origins', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     const res = await app.inject({ method: 'GET', url: '/health', headers: { origin: 'http://evil.example' } });
 
     // The browser blocks the response because the allowed origin does not match its own.
@@ -43,7 +43,7 @@ describe('CORS', () => {
 
 describe('error responses', () => {
   it('returns 404 in the common format for an unknown route', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     const res = await app.inject({ method: 'GET', url: '/nope' });
 
     expect(res.statusCode).toBe(404);
@@ -51,7 +51,7 @@ describe('error responses', () => {
   });
 
   it('returns 400 in the common format for a validation error', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     app.post('/echo', { schema: { body: { type: 'object', required: ['days'] } } }, async () => ({}));
     const res = await app.inject({ method: 'POST', url: '/echo', payload: {} });
 
@@ -61,7 +61,7 @@ describe('error responses', () => {
   });
 
   it('returns 400 in the common format for malformed JSON', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     app.post('/echo', async () => ({}));
     const res = await app.inject({
       method: 'POST',
@@ -75,7 +75,7 @@ describe('error responses', () => {
   });
 
   it('returns 500 in the common format without leaking the internal message', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:');
     app.get('/boom', async () => {
       throw new Error('db password is hunter2');
     });

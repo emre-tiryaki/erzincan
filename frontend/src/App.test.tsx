@@ -33,7 +33,7 @@ describe('App demo flow', () => {
     await userEvent.selectOptions(screen.getByLabelText('Sokak'), screen.getAllByRole('option', { name: 'Ordu Caddesi' })[0]);
     await userEvent.click(screen.getByRole('radio', { name: /Elektrik kablosu/ }));
     await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
-    expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
+    expect(await screen.findByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
     expect(await screen.findByText('2 planlı sokak')).toBeInTheDocument();
   });
 
@@ -70,7 +70,7 @@ describe('App demo flow', () => {
     expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
     expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();
     expect(screen.getByText(/karar ve izin AYKOME/)).toBeInTheDocument();
-    expect(screen.getByText(/sentetiktir/)).toBeInTheDocument();
+    expect(screen.getByText(/sentetik birim tutarlarla/)).toBeInTheDocument();
   });
 
   it('asks for a delay before showing options', async () => {

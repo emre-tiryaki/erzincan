@@ -1,9 +1,10 @@
-# Build context: repo root (docker compose sets it). The frontend imports shared/.
+# Build context: repo root (docker compose sets it). The frontend imports shared/ and planner/src/.
 FROM node:22-alpine AS build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY shared /app/shared
+COPY planner/src /app/planner/src
 COPY frontend ./
 ARG VITE_API_URL=http://localhost:3000
 ENV VITE_API_URL=$VITE_API_URL

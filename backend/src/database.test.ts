@@ -101,7 +101,7 @@ describe('file-backed demo database', () => {
     });
     const reopened = new DatabaseSync(path);
     try {
-      expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 });
+      expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 6 });
     } finally {
       reopened.close();
     }

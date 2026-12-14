@@ -11,8 +11,8 @@ Different utilities dig up the same street repeatedly; when one job is delayed, 
 - It only recommends. Decisions and permits stay with AYKOME; never present output as a decision.
 - Focus is post-delay decision support, not joint scheduling or conflict detection. The only conflict check is a simple same-street depth warning on the map (#67).
 - Scheduling rules: emergency repairs are never postponed; deep lines go before shallow ones (exception: unverified option B); final asphalt is always last.
-- Demo flow: initial plan → water job is delayed → plan breaks → new options with costs and rationale.
-- Out of scope: login screen, shared-trench optimization, real agency integrations. All data and costs are synthetic.
+- Demo flow: plan for the seeded Fevzi Paşa Caddesi jobs → report a delay → compare options → save a valid street plan.
+- Out of scope: login screen, shared-trench optimization, real agency integrations. Job, agency and permit records are synthetic. Road geometry comes from OpenStreetMap.
 
 ## Stack
 
@@ -61,7 +61,7 @@ Backend (`backend/`, Fastify; run `npm install` first):
 - Dev server (watch mode, port 3000 or `PORT`; CORS allows `CORS_ORIGIN`, default `http://localhost:5173`): `cd backend && npm run dev`
 - Build to `dist/` (compiled from the repo root, so it includes `planner/` and `shared/`): `cd backend && npm run build`
 - Start the built server: `cd backend && npm start`
-- SQLite storage: `DB_PATH` defaults to `backend/data/demo.sqlite`. Custom relative paths resolve from the process working directory. The first start initializes and seeds the file. Tests use `:memory:` or a temporary file to verify persistence.
+- SQLite storage: `DB_PATH` defaults to `backend/data/demo.sqlite`. SQLite schema 6 stores the road catalog, initial synthetic records, street assignments, job delays and published plans. See [the data model](docs/data-model.md#sqlite-deposu). Tests use an in-memory or temporary SQLite file.
 - Health check: `curl localhost:3000/health`
 - Test (Vitest; API tests use Fastify `inject` on `buildApp({ logger: false })`): `cd backend && npm test`
   `src/build.test.ts` also builds and starts the compiled server on port 3999.
@@ -97,8 +97,8 @@ Mobile (`mobile/`, Expo + React Native, end-user app):
 
 Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
 
-- `shared/`: Common data types and synthetic seed data. The backend serves plan data from SQLite. See [docs/data-model.md](docs/data-model.md).
-- `backend/`: Fastify API. Endpoints, example requests and responses, and the error shape: [docs/api.md](docs/api.md). `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema). `src/delay.ts`: `POST /delay` (records the delay in the store and returns the broken plan: the delayed job shifted, plus the jobs it now overlaps). `src/reset.ts`: `POST /reset` (clears the delay and returns the initial plan, so the demo replays without a restart). `src/options.ts`: `GET /options` (planner `generateOptions` for the active delay; `{ delay: null, options: [] }` before any delay). `src/breakpoints.ts`: `GET /breakpoints?jobId=` (planner `findBreakpoints`: 0–60 day delay bands, shown by the slider in the delay panel).
+- `shared/`: Common data types and test-only fixture data (`test-data.ts`). The backend serves plan data from SQLite. See [docs/data-model.md](docs/data-model.md).
+- `backend/`: Fastify API for street geometry, assignments, delays, options, breakpoint analysis and publishing street plans. See [the API reference](docs/api.md) for routes, schemas and the shared error shape.
 - `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).
-- `mobile/`: Expo app for residents to see works on their street; reads `/plan` and `/options` through the frontend API client (base URL `EXPO_PUBLIC_API_URL`, default the Expo dev machine on port 3000). See [docs/mobile-app.md](docs/mobile-app.md).
-- `frontend/`: React UI with four hash routes (harita, plan, gecikme, secenekler). `frontend/src/api.ts` is the HTTP client for the backend (base URL `VITE_API_URL`, default `http://localhost:3000`); `src/plan-data.tsx` loads `/plan` once and sends delays. The map page has a 2B/3B toggle: `src/components/DepthView.tsx` draws assigned lines underground with deck.gl, `src/components/ConflictCheck.tsx` marks lines closer than 0.3 m in depth red (planner `findDepthConflicts`). Tests route `fetch` to an in-process backend (`src/backend-fetch.ts`).
+- `mobile/`: Expo app for residents to see assigned street works and permits. See [the mobile documentation](docs/mobile-app.md).
+- `frontend/`: React UI with four hash routes (harita, plan, gecikme, secenekler). `frontend/src/api.ts` is the HTTP client for the backend (base URL `VITE_API_URL`, default `http://localhost:3000`); `src/plan-data.tsx` loads `/plan` once and sends delays. The map page's "3B model" button opens `src/components/StreetModel.tsx`: a three.js (react-three-fiber) model of the selected street's underground, every line recorded on it at its real depth (`street-model.ts`), lazy-loaded. `src/components/ConflictCheck.tsx` marks recorded lines of different agencies closer than 0.3 m in depth on the same street red (planner `findDepthConflicts`). Line depths come from the job type (`jobKinds` in `src/format.ts`). Tests route `fetch` to an in-process backend (`src/backend-fetch.ts`).

@@ -21,9 +21,18 @@ export function importRoadCatalog(db: DatabaseSync) {
     INSERT INTO road_geometry (street_id, highway, lines, search_name, south, west, north, east, source_ids)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  for (const road of roads) {
-    // Preserve the existing work and delay references when giving the legacy street its real geometry.
-    const id = road.sourceWayIds.includes(92701405) ? 'demo-sokak' : road.id;
+  const hasLegacyLines = db.prepare("SELECT 1 FROM pragma_table_info('streets') WHERE name = 'lines'").get();
+  const legacy = hasLegacyLines
+    ? (db.prepare('SELECT id, name, lines FROM streets ORDER BY id').all() as {
+        id: string;
+        name: string;
+        lines: string;
+      }[])
+    : [];
+  const normalize = (name: string) => name.trim().toLocaleLowerCase('tr');
+  const unmatched = new Map(legacy.map((row) => [row.id, row]));
+
+  function saveGeometry(id: string, road: SourceRoad) {
     const points = road.lines.flat();
     const lat = points.map(([value]) => value);
     const lng = points.map(([, value]) => value);
@@ -32,12 +41,24 @@ export function importRoadCatalog(db: DatabaseSync) {
       id,
       road.highway,
       JSON.stringify(road.lines),
-      road.name.toLocaleLowerCase('tr'),
+      normalize(road.name),
       Math.min(...lat),
       Math.min(...lng),
       Math.max(...lat),
       Math.max(...lng),
       JSON.stringify(road.sourceWayIds),
     );
+  }
+
+  for (const road of roads) {
+    const previous = [...unmatched.values()].find((row) => normalize(row.name) === normalize(road.name));
+    // Keep existing street IDs so previously assigned jobs retain their road geometry.
+    const id = road.sourceWayIds.includes(92701405) ? 'demo-sokak' : (previous?.id ?? road.id);
+    unmatched.delete(id);
+    saveGeometry(id, road);
+  }
+  for (const { id, name, lines } of unmatched.values()) {
+    const paths = (JSON.parse(lines) as Road['lines']).filter((line) => line.length > 1);
+    if (paths.length) saveGeometry(id, { id, name, highway: 'road', lines: paths, sourceWayIds: [] });
   }
 }

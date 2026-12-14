@@ -1,6 +1,6 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
-import type { Agency, Breakpoint, Delay, Job, Option, PermitArea, Plan, PlanData, Road, ScheduledJob, StreetPlanSummary } from '../../shared/types.ts';
+import type { NewJob, Agency, Breakpoint, Delay, Job, Option, PermitArea, Plan, PlanData, Road, ScheduledJob, StreetPlanSummary } from '../../shared/types.ts';
 
 export type { Agency, Breakpoint, Delay, Job, Option, PermitArea, Plan, PlanData, Road, StreetPlanSummary };
 
@@ -68,9 +68,9 @@ export const assignJob = (streetId: string, jobId: string, startDay: number) =>
 export const publishPlan = (streetId: string, delay: Delay, optionId: Option['id']) =>
   queueWrite(() => postJson<{ plan: Plan }>(`/streets/${encodeURIComponent(streetId)}/plan`, { ...delay, optionId }));
 
-export type NewJob = Pick<Job, 'streetId' | 'agencyId' | 'type' | 'depth' | 'durationDays' | 'cost'> & { startDay: number };
+export type { NewJob } from '../../shared/types.ts';
 export const createJob = (job: NewJob) =>
-  queueWrite(() => postJson<{ id: string; streetId: string }>('/jobs', job));
+  queueWrite(() => postJson<PlanData>('/jobs', job));
 
 export interface BreakpointsData {
   jobId: string;

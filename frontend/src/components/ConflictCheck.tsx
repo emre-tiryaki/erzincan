@@ -3,7 +3,7 @@ import { DEPTH_CONFLICT_METERS, findDepthConflicts } from '../../../planner/src/
 import type { Job } from '../api.ts';
 import { usePlanData } from '../plan-data.tsx';
 
-const meters = (m = 0) => `${m.toLocaleString('tr-TR')} m`;
+export const meters = (m = 0) => `${m.toLocaleString('tr-TR')} m`;
 
 interface Assignment {
   roadId: string;
@@ -64,8 +64,21 @@ export function ConflictCheck({ assignments, jobs: allJobs }: { assignments: Ass
                   </div>
                 )}
                 {open === key && (
-                  <p role="note" className="rounded border border-outline-variant px-2 py-1 text-body-sm">
-                    {found.map((c) => {
+                  <ConflictNote conflicts={found} jobs={jobs} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function ConflictNote({ conflicts, jobs }: { conflicts: ReturnType<typeof findDepthConflicts>; jobs: Job[] }) {
+  const byId = (id: string) => jobs.find((j) => j.id === id)!;
+  return (<p role="note" className="rounded border border-outline-variant px-2 py-1 text-body-sm">
+                    {conflicts.map((c) => {
                       const [x, y] = [byId(c.jobId), byId(c.withJobId)];
                       return (
                         <span key={c.jobId + c.withJobId} className="block">
@@ -75,13 +88,5 @@ export function ConflictCheck({ assignments, jobs: allJobs }: { assignments: Ass
                       );
                     })}
                     Güvenli fark {meters(DEPTH_CONFLICT_METERS)}. Bu bir öneridir; karar AYKOME'nindir.
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
+                  </p>);
 }

@@ -44,7 +44,14 @@ export function streetWorks(roadId: string, data: ServerData, today = new Date()
   const plan = publishedPlan ?? initial;
   const [year, month, day] = startDate.split('-').map(Number);
   const day0 = new Date(year, month - 1, day);
-  const works = [...plan.jobs].sort((a, b) => a.startDay - b.startDay).map((s): Work => {
+  const included = new Set(plan.jobs.map((job) => job.jobId));
+  const separate = futureJobs.flatMap((job) =>
+    job.plannedDay === undefined || included.has(job.id)
+      ? []
+      : [{ jobId: job.id, startDay: job.plannedDay, endDay: job.plannedDay + job.durationDays }],
+  );
+  const schedule = [...plan.jobs, ...separate];
+  const works = schedule.sort((a, b) => a.startDay - b.startDay).map((s): Work => {
     const start = addDays(day0, s.startDay);
     const end = addDays(day0, s.endDay - 1);
     const status = base < start ? 'planned' : base > end ? 'done' : 'active';
@@ -54,7 +61,7 @@ export function streetWorks(roadId: string, data: ServerData, today = new Date()
   return {
     road,
     works,
-    finish: addDays(day0, Math.max(0, plan.finishDay - 1)),
+    finish: addDays(day0, Math.max(0, plan.finishDay - 1, ...schedule.map((job) => job.endDay - 1))),
     delayDays: street.delay?.days ?? 0,
     delayedJob: street.delay ? jobById.get(street.delay.jobId) : undefined,
   };

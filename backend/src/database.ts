@@ -92,10 +92,21 @@ export function openDatabase(path: string): DatabaseSync {
       db.exec(schema);
       db.exec(initialData);
       db.exec(depthSeed);
-    } else if (![1, 2, 3, 4, 5].includes(Number(version))) {
+    } else if (![1, 2, 3, 4, 5, 6].includes(Number(version))) {
       throw new Error(`Unsupported database schema version: ${version}`);
     }
-    if (version !== 5) {
+    if (version !== 6) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS street_scenarios (
+          road_id TEXT PRIMARY KEY NOT NULL,
+          started_days_ago INTEGER NOT NULL,
+          delayed INTEGER NOT NULL CHECK (delayed IN (0, 1))
+        ) STRICT;
+      `);
+      if (version >= 1 && version <= 4 && !db.prepare('SELECT 1 FROM jobs LIMIT 1').get()) {
+        db.exec(initialData.replaceAll('INSERT INTO', 'INSERT OR IGNORE INTO'));
+        if (hasColumn(db, 'jobs', 'depth_meters')) db.exec(depthSeed);
+      }
       if (!hasColumn(db, 'jobs', 'depth_meters')) {
         db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
         db.exec(depthSeed);
@@ -111,7 +122,7 @@ export function openDatabase(path: string): DatabaseSync {
           polygon TEXT NOT NULL CHECK (json_valid(polygon))
         ) STRICT;
       `);
-      if (version < 4)
+      if (version < 5)
         db.exec(`INSERT INTO permit_areas VALUES
         ('demo-sokak', '[[39.7454,39.491],[39.7454,39.5042],[39.747,39.5042],[39.747,39.491]]')
         ON CONFLICT (road_id) DO NOTHING`);
@@ -125,7 +136,11 @@ export function openDatabase(path: string): DatabaseSync {
           ALTER TABLE plan_settings ADD COLUMN reasphalt_cost REAL NOT NULL DEFAULT 25000 CHECK (reasphalt_cost >= 0);
         `);
       }
-      db.exec('PRAGMA user_version = 5');
+      db.prepare(
+        `INSERT INTO plan_settings (id, start_date, winter_start_day, winter_end_day, suggested_days)
+         VALUES (1, ?, 17, 107, 6) ON CONFLICT(id) DO NOTHING`,
+      ).run(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date()));
+      db.exec('PRAGMA user_version = 6');
     }
     db.exec('COMMIT');
     return db;

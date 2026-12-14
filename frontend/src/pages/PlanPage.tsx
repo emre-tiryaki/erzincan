@@ -1,10 +1,32 @@
 import { tl } from '../format.ts';
-import { finishDate } from '../demo-date.ts';
+import { dayDate, finishDate } from '../demo-date.ts';
 import type { StreetPlanSummary } from '../api.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
+
+function FutureJobs() {
+  const { futureJobs, streets, startDate } = usePlanData();
+  if (futureJobs.length === 0) return null;
+  return (
+    <Card aria-label="İleri tarihli" className="flex flex-col gap-3 p-6">
+      <h2 className="text-title-md">İleri tarihli işler</h2>
+      <ul aria-label="İleri tarihli işler" className="flex flex-col gap-2">
+        {futureJobs.map((j) => (
+          <li key={j.id} className="flex items-center justify-between gap-4 text-body-md">
+            <span>
+              {j.type} · {streets.find((s) => s.id === j.streetId)?.name ?? j.streetId}
+            </span>
+            <span className="text-on-surface-variant tabular-nums">
+              {dayDate(startDate, j.plannedDay!)} – {dayDate(startDate, j.plannedDay! + j.durationDays - 1)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 export function PlanPage({ streetsWithWork, onSelectStreet }: {
   streetsWithWork: StreetPlanSummary[]; onSelectStreet: (id: string) => void;
@@ -77,6 +99,7 @@ export function PlanPage({ streetsWithWork, onSelectStreet }: {
           </span>
         </div>
       </Card>
+      <FutureJobs />
     </main>
   );
 }

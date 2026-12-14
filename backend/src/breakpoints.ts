@@ -17,7 +17,7 @@ const bandSchema = {
   },
 } as const;
 
-// Early warning: how the plan changes if a job is delayed 0–60 days, as ranges with the same outcome.
+// Early warning: group consecutive delay days with the same outcome.
 export async function breakpointsRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
   app.get<{ Querystring: { jobId: string; optionId?: Option['id'] } }>(
     '/breakpoints',

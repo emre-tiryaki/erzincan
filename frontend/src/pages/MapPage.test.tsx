@@ -12,7 +12,7 @@ vi.mock('react-leaflet', () => ({
   MapContainer: () => <div aria-label="Erzincan sokak haritası" />,
   Marker: () => null, TileLayer: () => null, Polyline: () => null, Tooltip: () => null,
 }));
-vi.mock('@deck.gl/react', () => ({ default: () => <div data-testid="deck" /> }));
+vi.mock('../components/StreetModel.tsx', () => ({ StreetModel: () => <div role="dialog" /> }));
 
 const render = (ui: ReactNode) =>
   rtlRender(<PlanDataProvider value={demoPlanFixture}>{ui}</PlanDataProvider>);
@@ -70,7 +70,7 @@ describe('MapPanel', () => {
 });
 
 it('switches between the API-backed map and the 3D view', async () => {
-  render(<MapPage roads={roads} plans={[]} jobs={[]} roadId={null} onSelect={() => {}} />);
+  render(<MapPage roads={roads} plans={[]} jobs={[]} roadId={roads[0].id} onSelect={() => {}} />);
   await userEvent.click(screen.getByRole('button', { name: '3B görünüm' }));
-  expect(await screen.findByTestId('deck')).toBeInTheDocument();
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });

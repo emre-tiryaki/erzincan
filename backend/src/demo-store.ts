@@ -6,6 +6,7 @@ import {
   type Agency,
   type Delay,
   type Job,
+  type NewJob,
   type PermitArea,
   type Plan,
   type PlanData,
@@ -27,10 +28,10 @@ interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'd
 
 interface SettingsRow {
   startDate: string;
-  winterStartDay: number;
-  winterEndDay: number;
+  winterStartDay: number | null;
+  winterEndDay: number | null;
   suggestedJobId: string | null;
-  suggestedDays: number;
+  suggestedDays: number | null;
   excavationCost: number;
   delayDayCost: number;
   reasphaltCost: number;
@@ -76,7 +77,7 @@ export function createDemoStore(path = ':memory:') {
   ): PlanData & {
     activeDelay: Delay | null;
     delays: Delay[];
-    winterBan: WinterBan;
+    winterBan?: WinterBan;
     costs: PlanningCosts;
     streetId: string;
   } {
@@ -91,7 +92,10 @@ export function createDemoStore(path = ':memory:') {
           : undefined) ??
         (firstStreet.get()?.street_id as string | undefined) ??
         '';
-      const winterBan = { startDay: settings.winterStartDay, endDay: settings.winterEndDay };
+      const winterBan =
+        settings.winterStartDay !== null && settings.winterEndDay !== null
+          ? { startDay: settings.winterStartDay, endDay: settings.winterEndDay }
+          : undefined;
       const costs = {
         excavation: settings.excavationCost,
         delayDay: settings.delayDayCost,
@@ -140,7 +144,10 @@ export function createDemoStore(path = ':memory:') {
             }) as StreetScenario,
         ),
         startDate: settings.startDate,
-        suggestedDelay: suggestedJob ? { jobId: suggestedJob.id, days: settings.suggestedDays } : null,
+        suggestedDelay:
+          suggestedJob && settings.suggestedDays !== null
+            ? { jobId: suggestedJob.id, days: settings.suggestedDays }
+            : null,
         winterBan,
         costs,
         plan: buildInitialPlan(jobs, winterBan, costs),
@@ -255,16 +262,10 @@ export function createDemoStore(path = ':memory:') {
         ORDER BY s.name, s.id LIMIT ?
       `,
         )
-        .all(
-          id ?? null,
-          id ?? null,
-          needle,
-          south,
-          west,
-          north,
-          east,
-          bbox && !needle ? 6000 : 100,
-        ) as unknown as (Omit<Road, 'lines'> & { lines: string })[];
+        .all(id ?? null, id ?? null, needle, south, west, north, east, bbox && !needle ? -1 : 100) as unknown as (Omit<
+        Road,
+        'lines'
+      > & { lines: string })[];
       return rows.map(({ lines, ...row }) => ({ ...row, lines: JSON.parse(lines) as Road['lines'] }));
     },
     assignJob(jobId: string, streetId: string, startDay: number) {
@@ -298,32 +299,53 @@ export function createDemoStore(path = ':memory:') {
         throw error;
       }
     },
-    createJob(
-      input: Pick<Job, 'streetId' | 'agencyId' | 'type' | 'depth' | 'durationDays' | 'cost'> & { startDay: number },
-    ) {
+    createJob(input: NewJob) {
       const id = randomUUID();
       db.exec('BEGIN IMMEDIATE');
       try {
-        if (
-          !selectStreet.get(input.streetId) ||
-          !db.prepare('SELECT 1 FROM agencies WHERE id = ?').get(input.agencyId)
-        ) {
-          throw new RangeError('Unknown street or agency');
+        if (!selectStreet.get(input.streetId)) throw new RangeError(`Unknown street: ${input.streetId}`);
+        let agencyId = input.agencyId;
+        if (input.agencyName) {
+          const name = input.agencyName.trim();
+          const slug = name
+            .toLocaleLowerCase('tr')
+            .replaceAll('\u0131', 'i')
+            .normalize('NFD')
+            .replace(/\p{M}/gu, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+          agencyId = slug || randomUUID();
+          db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?) ON CONFLICT(id) DO NOTHING').run(agencyId, name);
         }
+        if (!agencyId || !db.prepare('SELECT 1 FROM agencies WHERE id = ?').get(agencyId))
+          throw new RangeError('Unknown agency');
+        if (
+          input.finalAsphalt &&
+          input.plannedDay === undefined &&
+          db
+            .prepare('SELECT 1 FROM jobs WHERE street_id = ? AND final_asphalt = 1 AND planned_day IS NULL')
+            .get(input.streetId)
+        )
+          throw new RangeError('This street already has a final asphalt job');
         db.prepare(
           `
-          INSERT INTO jobs (id, street_id, agency_id, type, depth, duration_days, cost, urgent, ready_day, position)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, (SELECT coalesce(max(position) + 1, 0) FROM jobs WHERE street_id = ?))
+          INSERT INTO jobs
+            (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, ready_day, planned_day, final_asphalt, position)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(position) + 1, 0) FROM jobs WHERE street_id = ?))
         `,
         ).run(
           id,
           input.streetId,
-          input.agencyId,
+          agencyId,
           input.type,
           input.depth,
+          input.depthMeters ?? null,
           input.durationDays,
           input.cost,
-          input.startDay,
+          Number(input.urgent ?? false),
+          input.startDay ?? 0,
+          input.plannedDay ?? null,
+          input.finalAsphalt === undefined ? null : Number(input.finalAsphalt),
           input.streetId,
         );
         clearPublished.run(input.streetId);

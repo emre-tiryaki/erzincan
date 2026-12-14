@@ -197,13 +197,17 @@ test('findBreakpoints: bilinmeyen iş hata fırlatır', () => {
 
 // Derinlik çakışması (#67): aynı sokakta derinlik farkı 0.3 m'den az olan hatlar.
 const line = (id: string, depthMeters: number | undefined, streetId = 's', extra: Partial<Job> = {}): Job => ({
-  id, streetId, agencyId: 'a', type: id, depth: 'shallow', durationDays: 1, cost: 0, urgent: false, depthMeters, ...extra,
+  id, streetId, agencyId: id, type: id, depth: 'shallow', durationDays: 1, cost: 0, urgent: false, depthMeters, ...extra,
 });
 
 test('findDepthConflicts: 0.2 m fark çakışmadır', () => {
   assert.deepEqual(findDepthConflicts([line('gaz', 0.8), line('elektrik', 1.0)]), [
     { jobId: 'gaz', withJobId: 'elektrik', streetId: 's', gapMeters: 0.2 },
   ]);
+});
+
+test('findDepthConflicts: ignores two lines from the same agency', () => {
+  assert.deepEqual(findDepthConflicts([line('gaz', 0.8), line('elektrik', 1.0, 's', { agencyId: 'gaz' })]), []);
 });
 
 test('findDepthConflicts: 0.3 m ve üstü fark çakışma değildir', () => {

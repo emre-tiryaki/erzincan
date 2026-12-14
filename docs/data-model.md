@@ -88,9 +88,12 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 | `jobs`, `job_dependencies` | Temel ve ileri tarihli işler, sıralama ve iş bağımlılıkları. |
 | `plan_settings` | Başlangıç tarihi, kış yasağı aralığı ve önerilen demo gecikmesi. |
 | `street_scenarios` | Mobil demo için harita sokaklarının göreli başlangıç günleri. |
-| `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
+| `delays` | Her iş için ayrı gecikme kaydı (1–365 gün). |
+| `road_geometry` | OSM yol geometrileri, kaynak kimlikleri ve koordinat sınırları. |
+| `published_plans` | Her sokak için kullanıcının kaydettiği geçerli plan. |
+| `permit_areas` | Sokaklarla ilişkilendirilmiş sentetik ruhsat alanları. |
 
-[Şema ve seed](../backend/src/database.ts) ilk açılışta tek işlemde oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Şema sürümü `PRAGMA user_version` ile tutulur. Sürüm 2 `jobs.depth_meters` sütununu ekler; sürüm 1 dosyası açılınca sütun eklenir ve demo derinlikleri iş kimliğine göre doldurulur. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
+[SQLite şeması](../backend/src/database.ts) ve [başlangıç kayıtları](../backend/src/initial-data.ts) ilk açılışta tek işlemde oluşturulur. Şema geçişi mevcut işleri ve gecikmeleri korur. `jobs.ready_day` işin en erken başlayabileceği günü, `plan_settings` ise hesaplamada kullanılan birim maliyetleri de tutar. Varsayılan dosya `backend/data/demo.sqlite` konumundadır ve `DB_PATH` ile değiştirilebilir.
 
 ## Sentetik maliyet parametreleri
 

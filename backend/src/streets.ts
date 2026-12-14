@@ -36,35 +36,6 @@ export async function streetRoutes(app: FastifyInstance, { store }: { store: Dem
   app.get('/street-plans', () => store.listPlans());
   app.get('/permit-areas', () => store.listPermitAreas());
   app.get('/jobs', () => store.listJobs());
-  app.post<{ Body: Parameters<DemoStore['createJob']>[0] }>(
-    '/jobs',
-    {
-      schema: {
-        body: {
-          type: 'object',
-          required: ['streetId', 'agencyId', 'type', 'depth', 'durationDays', 'cost', 'startDay'],
-          properties: {
-            streetId: { type: 'string', minLength: 1 },
-            agencyId: { type: 'string', minLength: 1 },
-            type: { type: 'string', minLength: 1, maxLength: 120 },
-            depth: { enum: ['deep', 'shallow', 'surface'] },
-            durationDays: { type: 'integer', minimum: 1, maximum: 365 },
-            cost: { type: 'number', minimum: 0, maximum: 1_000_000_000_000 },
-            startDay: { type: 'integer', minimum: 0, maximum: MAX_DELAY_DAYS },
-          },
-        },
-      },
-    },
-    ({ body }, reply) => {
-      try {
-        if (!body.type.trim()) throw new RangeError('Job name is required');
-        return reply.code(201).send(store.createJob({ ...body, type: body.type.trim() }));
-      } catch (error) {
-        if (error instanceof RangeError) throw badRequest(error.message);
-        throw error;
-      }
-    },
-  );
   app.post<{ Params: { jobId: string }; Body: { streetId: string; startDay?: number } }>(
     '/jobs/:jobId/assignment',
     {

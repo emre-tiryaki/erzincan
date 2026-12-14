@@ -13,7 +13,7 @@ import { color } from './src/theme.ts';
 
 const SHEET = 0.4; // bottom sheet height as a share of the screen; the map fills the rest and sits behind it
 
-// Loads GET /plan and GET /options; pull to refresh picks up a delay reported on the web panel.
+// Pull to refresh loads the latest street assignments, plans and delays.
 function useServerData() {
   const [data, setData] = useState<ServerData | null>(null);
   const [error, setError] = useState(false);
@@ -85,7 +85,7 @@ function Screen() {
               <StreetList streets={streets} onSelect={setSelected} />
             </>
           )}
-          <Text style={styles.note}>Kazı kararı ve izinler AYKOME'dedir. Tüm veriler sentetiktir.</Text>
+          <Text style={styles.note}>Kazı kararı ve izinler AYKOME'dedir. İş ve ruhsat kayıtları sentetiktir.</Text>
         </ScrollView>
       </View>
     </View>

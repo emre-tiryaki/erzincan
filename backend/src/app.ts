@@ -1,3 +1,4 @@
+import { jobsRoutes } from './jobs.ts';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { breakpointsRoutes } from './breakpoints.ts';
@@ -43,6 +44,7 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }, dbPath =
   app.register(optionsRoutes, { store });
   app.register(breakpointsRoutes, { store });
   app.register(streetRoutes, { store });
+  app.register(jobsRoutes, { store });
 
   return app;
 }
