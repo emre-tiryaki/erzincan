@@ -26,6 +26,7 @@ A 3-person team works in this repo. Follow these rules exactly so everyone's wor
 - Make every change on its own branch. Never commit directly to `main`. Name branches by type: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
 - Write every commit in Conventional Commits format: `<type>(<optional scope>): <description>`, e.g. `feat(auth): add login endpoint`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `style`, `perf`, `build`, `ci`.
 - Keep each change minimal: write the least code that fully delivers what was asked. No speculative abstractions, no unrequested features, no refactors outside the task's scope.
+- After coding, format the changed code with Prettier (config: `.prettierrc`) before committing.
 
 ## Issue Workflow
 
@@ -54,6 +55,11 @@ Planner (`planner/`, Node 22.18+ runs its TypeScript natively, no install needed
 
 - Test: `cd planner && npm test`
 - Single test: `cd planner && node --test --test-name-pattern="<name>" src/planner.test.ts`
+
+Formatting (repo root, Prettier is fetched by `npx`, no install needed):
+
+- Format: `npx prettier@3 --write <changed files or folder>`
+- Check: `npx prettier@3 --check planner`
 
 Backend and frontend commands: add them here when those apps are scaffolded.
 
