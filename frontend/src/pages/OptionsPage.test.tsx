@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { explainOptions } from '../../../planner/src/planner.ts';
-import { demoDelay, demoJobs } from '../../../shared/test-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../../shared/test-data.ts';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
 import { OptionsPage } from './OptionsPage.tsx';
@@ -33,4 +33,18 @@ it('does not explain when several options are left', () => {
     </PlanDataProvider>,
   );
   expect(screen.queryByRole('list', { name: 'Neden tek seçenek?' })).toBeNull();
+});
+
+it('shows on the D card what doing the future job separately would cost', () => {
+  render(
+    <PlanDataProvider value={demoPlanFixture}>
+      <OptionsPage
+        data={{ delay: demoDelay, ...explainOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs) }}
+        onReset={() => {}}
+        resetting={false}
+      />
+    </PlanDataProvider>,
+  );
+  expect(within(screen.getByRole('article', { name: 'Seçenek D' })).getByText('Ayrı yapılsaydı +55.000 TL daha pahalı olurdu.')).toBeVisible();
+  expect(within(screen.getByRole('article', { name: 'Seçenek C' })).queryByText(/Ayrı yapılsaydı/)).toBeNull();
 });

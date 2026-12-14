@@ -145,7 +145,11 @@ test('öne çekme: aynı sokaktaki ileri tarihli fiber, gecikmede aynı hendeğe
   assert.equal(d.plan.jobs[0].jobId, 'dogalgaz-ariza');
   assert.equal(d.plan.jobs.at(-1)!.jobId, 'asfalt');
   assert.match(d.rationale, /1 kazı ve [\d.]+ TL tasarruf/);
+  // Tasarruf ayrı alan olarak da gelir: C + ileri tarihli işin kendi kazısı ve yeniden asfaltı, eksi D.
+  assert.equal(d.savings, 55_000);
+  assert.match(d.rationale, /55\.000 TL tasarruf/);
   for (const o of options.filter((o) => o.id !== 'D')) assert.ok(!o.plan.jobs.some((s) => s.jobId === demoFutureJobs[0].id));
+  for (const o of options.filter((o) => o.id !== 'D')) assert.equal(o.savings, undefined, o.id);
 });
 
 test('öne çekme: başka sokaktaki ileri tarihli iş öne çekilmez', () => {

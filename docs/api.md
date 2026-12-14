@@ -181,7 +181,7 @@ Hatalar (durum değişmez):
 
 ## GET /options
 
-Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`demoFutureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Bu yüzden dizi bir ile dört eleman arasında olabilir. Dönmeyen her aday `excluded` dizisinde `{ id, reason }` olarak, kısa Türkçe nedeniyle gelir (`id` sırasıyla). Seçenekler sayfası yalnızca bir seçenek kaldığında bunları "Neden tek seçenek?" başlığı altında listeler. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
+Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`demoFutureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Yalnızca D, TL tasarrufunu ayrıca `savings` alanında taşır: ileri tarihli işler ayrı kazıyla yapılsaydı toplamın ne kadar fazla olacağı. D'nin `cost` değeri öne çekilen işin bedelini de içerir. Bu yüzden dizi bir ile dört eleman arasında olabilir. Dönmeyen her aday `excluded` dizisinde `{ id, reason }` olarak, kısa Türkçe nedeniyle gelir (`id` sırasıyla). Seçenekler sayfası yalnızca bir seçenek kaldığında bunları "Neden tek seçenek?" başlığı altında listeler. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
 
 Gecikme yokken karşılaştırılacak bir şey yoktur:
 
@@ -300,7 +300,8 @@ curl localhost:3000/options
       "cost": 2100000,
       "violations": [],
       "rationale": "Fiber hat genişletme (150. gün planlı) öne çekilir, İçme suyu hattı gecikmesiyle açılan hendekte yapılır: 1 kazı ve 55.000 TL tasarruf. Kurallara uygundur. Fiber hat genişletme, Nihai asfalt kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 94 gün. Geçici kapatma nedeniyle 2 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 111. gün (ilk plana göre +94 gün), 3 kazı, tahmini maliyet 2.100.000 TL.",
-      "winterBan": true
+      "winterBan": true,
+      "savings": 55000
     }
   ],
   "excluded": []

@@ -74,6 +74,8 @@ describe('GET /options', () => {
     expect(d.plan.jobs.map((s) => s.jobId)).toContain('fiber-genisleme');
     expect(d.excavationCount).toBe(c.excavationCount); // the fiber's own dig is saved
     expect(d.rationale).toMatch(/1 kazı ve [\d.]+ TL tasarruf/);
+    expect(d.savings).toBe(55_000);
+    expect(options.filter((o) => o.id !== 'D').map((o) => o.savings)).toEqual([undefined, undefined, undefined]);
   });
 
   it('keeps the scheduling rules in every option', async () => {
