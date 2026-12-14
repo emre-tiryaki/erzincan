@@ -32,7 +32,7 @@ Toplam maliyet, iş bedelleri ile bu üç kalemin toplamıdır. Nihai asfalt iş
 
 ## Kurallar
 
-1. **`urgent-first`**: Acil iş ertelenmez. Aynı sokakta hiçbir acil olmayan iş, acil işten önce başlayamaz.
+1. **`urgent-first`**: Acil iş ertelenmez. Aynı sokakta hiçbir acil olmayan iş, acil işten önce başlayamaz. Acil işin kendisi geciktirilemez: `POST /delay` acil iş için `400` döner.
 2. **`deep-first`**: Derin hat, sığ hattan önce yapılır. Bu kural yalnızca B seçeneğinde esnetilebilir.
 3. **`asphalt-last`**: Nihai asfalt her zaman en son atılır.
 4. **`dependency`**: Bir iş, `dependsOn` listesindeki işler bitmeden başlayamaz.
@@ -74,14 +74,14 @@ Haritadaki formda seçilen tarih varsayılan olarak işin en erken başlangıç 
 
 Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni), `winterBan` (kış yasağına giren iş var mı).
 
-Eleme kuralları:
+Eleme kuralları (parantez içinde `excluded` nedeni):
 
-- İzin verilmeyen bir kuralı ihlal eden seçenek elenir.
-- B, gerçekten istisnaya ihtiyaç duymuyorsa (ihlali yoksa) elenir.
-- Daha önce üretilmiş bir planın aynısı olan seçenek elenir.
-- D, ileri tarihli işi öne çekmek kazı sayısını azaltmıyorsa üretilmez.
+- İzin verilmeyen bir kuralı ihlal eden seçenek elenir ("Kurala aykırı: <ihlal mesajı>").
+- B, gerçekten istisnaya ihtiyaç duymuyorsa (ihlali yoksa) elenir ("Derin hat önce kuralına istisna gerekmiyor.").
+- Daha önce üretilmiş bir planın aynısı olan seçenek elenir ("A ile aynı planı üretiyor.").
+- D, gecikmeli işin sokağında ileri tarihli iş yoksa ("… işinin sokağında ileri tarihli iş yok.") ya da onu öne çekmek kazı sayısını azaltmıyorsa ("İleri tarihli işi öne çekmek kazı sayısını azaltmıyor.") üretilmez.
 
-Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: acil iş, fiber ya da asfalt gecikirse bekleme süresi kurallara uygun biçimde doldurulamaz.
+Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: fiber ya da asfalt gecikirse bekleme süresi kurallara uygun biçimde doldurulamaz. Seçenekler gevşetilmez; bunun yerine `explainOptions(jobs, delay, ban?, future?)` seçeneklerle birlikte elenen adayları ve nedenlerini (`excluded: [{ id, reason }]`) döndürür. `generateOptions` yalnızca seçenekleri döndürür.
 
 ### D: Gecikmeyi fırsata çevir
 

@@ -26,7 +26,14 @@ export function OptionsPage({ data, error, onReset, resetting, resetError }: Pro
           )}
         </PageHeader>
         {resetError && <p role="alert">{resetError}</p>}
-        {!data ? <Notice error={error} /> : delay ? <Compare options={data.options} /> : <Empty />}
+        {!data ? <Notice error={error} /> : delay ? (
+          <>
+            <Compare options={data.options} />
+            {data.options.length === 1 && <Excluded data={data} />}
+          </>
+        ) : (
+          <Empty />
+        )}
       </div>
       <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
         <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
@@ -42,6 +49,25 @@ function Empty() {
       <Icon name="schedule" className="text-[32px] text-on-surface-variant" />
       <p className="text-body-md text-on-surface-variant">Seçenekleri görmek için önce bir gecikme bildirin.</p>
       <Button onClick={() => go('gecikme')}>Gecikme Bildir</Button>
+    </Card>
+  );
+}
+
+// A single option is a valid result: say why the other candidates were left out.
+function Excluded({ data }: { data: OptionsData }) {
+  return (
+    <Card className="flex flex-col gap-3 p-6">
+      <h2 id="neden-tek" className="text-title-md">
+        Neden tek seçenek?
+      </h2>
+      <ul aria-labelledby="neden-tek" className="flex flex-col gap-2 text-body-md text-on-surface-variant">
+        {data.excluded.map((e) => (
+          <li key={e.id}>
+            <span className="text-on-surface">{e.id}: </span>
+            {e.reason}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

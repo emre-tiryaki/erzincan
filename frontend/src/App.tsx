@@ -19,7 +19,8 @@ export function App() {
 
 function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
   const { suggestedDelay, jobs } = usePlanData();
-  const defaultDelay = suggestedDelay ?? (jobs[0] ? { jobId: jobs[0].id, days: 1 } : null);
+  const delayable = jobs.find((j) => !j.urgent);
+  const defaultDelay = suggestedDelay ?? (delayable ? { jobId: delayable.id, days: 1 } : null);
   const route = useRoute();
   const [delay, setDelay] = useState<Delay | null>(activeDelay);
   const current = delay ?? defaultDelay;

@@ -79,6 +79,17 @@ describe('POST /delay', () => {
     expect(body.jobs.map((s: { jobId: string }) => s.jobId).sort()).toEqual(demoJobs.map((j) => j.id).sort());
   });
 
+  it('returns 400 for an urgent job and stores no delay: emergency repairs are never postponed', async () => {
+    const app = buildApp({ logger: false }, ':memory:', demoData);
+    const res = await app.inject({ method: 'POST', url: '/delay', payload: { jobId: 'dogalgaz-ariza', days: 3 } });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: { code: 'BAD_REQUEST', message: 'Urgent job cannot be delayed: dogalgaz-ariza' },
+    });
+    expect((await app.inject({ method: 'GET', url: '/options' })).json().delay).toBeNull();
+  });
+
   it('returns 400 for an unknown job', async () => {
     const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'POST', url: '/delay', payload: { jobId: 'yok', days: 3 } });

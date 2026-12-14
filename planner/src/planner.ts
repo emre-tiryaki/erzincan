@@ -1,4 +1,4 @@
-import type { Breakpoint, Delay, DepthConflict, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
+import type { Breakpoint, Delay, DepthConflict, ExcludedOption, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
 import { isValidDelayDays, MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
 
@@ -106,6 +106,16 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
 }
 
 export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
+  return explainOptions(jobs, delay, ban, future).options;
+}
+
+// The options plus the candidates left out and why, so a single option can be explained.
+export function explainOptions(
+  jobs: Job[],
+  delay: Delay,
+  ban?: WinterBan,
+  future: Job[] = [],
+): { options: Option[]; excluded: ExcludedOption[] } {
   if (!jobs.some((j) => j.id === delay.jobId)) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
   if (!isValidDelayDays(delay.days))
     throw new RangeError(`Gecikme günü pozitif tam sayı olmalı ve ${MAX_DELAY_DAYS} günü aşmamalı`);
@@ -122,7 +132,7 @@ export function findBreakpoints(jobs: Job[], jobId: string, ban?: WinterBan, max
   for (let days = 0; days <= maxDays; days++) {
     const best = days
       ? optionsFor(jobs, { jobId, days }, ban)
-          .filter((o) => !o.violations.length)
+          .options.filter((o) => !o.violations.length)
           .sort((a, b) => a.cost - b.cost)[0]
       : undefined;
     const digs = best ? best.excavationCount - initial.excavationCount : 0;
@@ -143,7 +153,12 @@ export function findBreakpoints(jobs: Job[], jobId: string, ban?: WinterBan, max
 }
 
 // Gün sınırı denetlenmez: kırılma noktası taraması bildirilebilir gecikmenin ötesine bakar.
-function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
+function optionsFor(
+  jobs: Job[],
+  delay: Delay,
+  ban?: WinterBan,
+  future: Job[] = [],
+): { options: Option[]; excluded: ExcludedOption[] } {
   const byId = new Map([...jobs, ...future].map((j) => [j.id, j]));
   const delayed = jobs.find((j) => j.id === delay.jobId)!;
 
@@ -206,7 +221,10 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
       why: (p) => `Bekleme süresi kurallara uyan işlerle doldurulur: ${pulled(p)}. Kurallara uygundur.`,
     },
   ];
-  if (near.length && savedDigs > 0)
+  const excluded: ExcludedOption[] = [];
+  if (!near.length) excluded.push({ id: 'D', reason: `${delayed.type} işinin sokağında ileri tarihli iş yok.` });
+  else if (savedDigs <= 0) excluded.push({ id: 'D', reason: 'İleri tarihli işi öne çekmek kazı sayısını azaltmıyor.' });
+  else
     candidates.push({
       id: 'D',
       title: 'İleri tarihli işi öne çek, aynı hendeği kullan',
@@ -228,9 +246,17 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
   const options: Option[] = [];
   for (const c of candidates) {
     const violations = checkRules(c.jobs ?? jobs, c.plan);
-    if (violations.some((x) => !c.allowed.includes(x.rule))) continue; // ihlal eden seçenek elenir
-    if (c.id === 'B' && !violations.length) continue; // istisna kullanılmıyorsa B, C ile aynıdır
-    if (options.some((o) => JSON.stringify(o.plan.jobs) === JSON.stringify(c.plan.jobs))) continue;
+    const broken = violations.find((x) => !c.allowed.includes(x.rule));
+    const same = options.find((o) => JSON.stringify(o.plan.jobs) === JSON.stringify(c.plan.jobs));
+    const reason = broken
+      ? `Kurala aykırı: ${broken.message}` // ihlal eden seçenek elenir
+      : c.id === 'B' && !violations.length
+        ? 'Derin hat önce kuralına istisna gerekmiyor.' // istisna kullanılmıyorsa B, C ile aynıdır
+        : same && `${same.id} ile aynı planı üretiyor.`;
+    if (reason) {
+      excluded.push({ id: c.id, reason });
+      continue;
+    }
     const delayDays = Math.max(0, c.plan.finishDay - initial.finishDay);
     const p: Plan = { ...c.plan, cost: withDelayCost(c.plan) };
     const extraDigs = p.excavationCount - initial.excavationCount;
@@ -261,7 +287,7 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
         .join(' '),
     });
   }
-  return options;
+  return { options, excluded: excluded.sort((a, b) => a.id.localeCompare(b.id)) };
 }
 
 export const DEPTH_CONFLICT_METERS = 0.3;

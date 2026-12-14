@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateOptions } from '../../planner/src/planner.ts';
+import { explainOptions } from '../../planner/src/planner.ts';
 import { demoData, demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 import type { Option } from './domain/types.ts';
@@ -16,7 +16,7 @@ describe('GET /options', () => {
     const res = await app.inject({ method: 'GET', url: '/options' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ delay: null, options: [] });
+    expect(res.json()).toEqual({ delay: null, options: [], excluded: [] });
   });
 
   it('returns the planner options for the active delay', async () => {
@@ -25,8 +25,20 @@ describe('GET /options', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       delay: demoDelay,
-      options: generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs),
+      ...explainOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs),
     });
+  });
+
+  it('lists each candidate left out with its reason', async () => {
+    const app = buildApp({ logger: false }, ':memory:', demoData);
+    await app.inject({ method: 'POST', url: '/delay', payload: { jobId: 'fiber', days: 3 } });
+    const { options, excluded } = (await app.inject({ method: 'GET', url: '/options' })).json();
+
+    expect(options.map((o: Option) => o.id)).toEqual(['A', 'D']);
+    expect(excluded).toEqual([
+      { id: 'B', reason: expect.stringMatching(/\S/) },
+      { id: 'C', reason: expect.stringMatching(/\S/) },
+    ]);
   });
 
   it('returns at least two options, each with finish day, delay days, digs, cost and rationale', async () => {
@@ -82,7 +94,11 @@ describe('GET /options', () => {
     await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
     await app.inject({ method: 'POST', url: '/reset' });
 
-    expect((await app.inject({ method: 'GET', url: '/options' })).json()).toEqual({ delay: null, options: [] });
+    expect((await app.inject({ method: 'GET', url: '/options' })).json()).toEqual({
+      delay: null,
+      options: [],
+      excluded: [],
+    });
   });
 
   it('returns 404 in the common format for POST /options', async () => {

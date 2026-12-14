@@ -109,6 +109,12 @@ export interface Option {
   winterBan: boolean; // seçenekte en az bir iş kış yasağı yüzünden bahara kaydı
 }
 
+// A candidate option the planner left out, with a short Turkish reason.
+export interface ExcludedOption {
+  id: Option['id'];
+  reason: string;
+}
+
 // Kırılma noktası: [fromDays, toDays] gün gecikmede plan aynı sonucu verir.
 export interface Breakpoint {
   fromDays: number;

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { generateOptions } from '../../planner/src/planner.ts';
+import { explainOptions } from '../../planner/src/planner.ts';
 import { delaySchema } from './delay.ts';
 import type { DemoStore } from './demo-store.ts';
 import { planSchema } from './plan.ts';
@@ -39,7 +39,8 @@ const optionSchema = {
   },
 } as const;
 
-// Options for the active delay. Before any delay there is nothing to compare: { delay: null, options: [] }.
+// Options for the active delay, plus the candidates left out and why.
+// Before any delay there is nothing to compare: { delay: null, options: [], excluded: [] }.
 export async function optionsRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
   app.get(
     '/options',
@@ -48,10 +49,18 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
         response: {
           200: {
             type: 'object',
-            required: ['delay', 'options'],
+            required: ['delay', 'options', 'excluded'],
             properties: {
               delay: { ...delaySchema, type: ['object', 'null'] },
               options: { type: 'array', items: optionSchema },
+              excluded: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['id', 'reason'],
+                  properties: { id: { type: 'string', enum: ['A', 'B', 'C', 'D'] }, reason: { type: 'string' } },
+                },
+              },
             },
           },
         },
@@ -59,10 +68,8 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
     },
     async () => {
       const { jobs, activeDelay, winterBan, futureJobs } = store.getState();
-      return {
-        delay: activeDelay,
-        options: activeDelay ? generateOptions(jobs, activeDelay, winterBan, futureJobs) : [],
-      };
+      if (!activeDelay) return { delay: null, options: [], excluded: [] };
+      return { delay: activeDelay, ...explainOptions(jobs, activeDelay, winterBan, futureJobs) };
     },
   );
 }

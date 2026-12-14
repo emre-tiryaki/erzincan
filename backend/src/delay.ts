@@ -65,6 +65,9 @@ export async function delayRoutes(app: FastifyInstance, { store }: { store: Demo
       },
     },
     async (req) => {
+      // Emergency repairs are never postponed, so they cannot be reported as delayed.
+      if (store.getState().jobs.some((j) => j.id === req.body.jobId && j.urgent))
+        throw Object.assign(new Error(`Urgent job cannot be delayed: ${req.body.jobId}`), { statusCode: 400 });
       try {
         store.applyDelay(req.body);
       } catch (err) {

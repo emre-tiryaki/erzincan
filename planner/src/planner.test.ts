@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInitialPlan, checkRules, findBreakpoints, findDepthConflicts, generateOptions } from './planner.ts';
+import { buildInitialPlan, checkRules, explainOptions, findBreakpoints, findDepthConflicts, generateOptions } from './planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
@@ -311,4 +311,39 @@ test('per street: the rationale lists only same-street jobs as pulled ahead of t
   const jobs = [twoStreets[0], { ...twoStreets[1], id: 'b-derin', streetId: 'b', type: 'B derin' }, twoStreets[1]];
   const c = generateOptions(jobs, { jobId: 'su', days: 5 }).find((o) => o.id === 'C')!;
   assert.match(c.rationale, /doldurulur: Kanalizasyon hattı\./);
+});
+
+test('urgent-first: work on another street does not postpone the urgent job', () => {
+  const urgent = demoJobs.find((j) => j.urgent)!;
+  const other: Job = { ...demoJobs.find((j) => j.id === 'icme-suyu')!, id: 'baska-sokak-su', streetId: 'baska-sokak' };
+  const same: Job = { ...other, id: 'ayni-sokak-su', streetId: urgent.streetId };
+  const plan = (first: Job) => ({
+    jobs: [
+      { jobId: first.id, startDay: 0, endDay: first.durationDays },
+      { jobId: urgent.id, startDay: first.durationDays, endDay: first.durationDays + urgent.durationDays },
+    ],
+    finishDay: 0,
+    excavationCount: 0,
+    cost: 0,
+  });
+  assert.deepEqual(checkRules([urgent, other], plan(other)), []);
+  assert.deepEqual(
+    checkRules([urgent, same], plan(same)).map((v) => v.rule),
+    ['urgent-first'],
+  );
+});
+
+test('explainOptions: every candidate left out has a reason', () => {
+  const { options, excluded } = explainOptions(demoJobs, { jobId: 'fiber', days: 3 });
+  assert.deepEqual(
+    options.map((o) => o.id),
+    ['A'],
+  );
+  assert.deepEqual(
+    excluded.map((e) => e.id),
+    ['B', 'C', 'D'],
+  );
+  for (const e of excluded) assert.match(e.reason, /\S/);
+  assert.match(excluded.find((e) => e.id === 'D')!.reason, /ileri tarihli iş yok/);
+  assert.deepEqual(generateOptions(demoJobs, { jobId: 'fiber', days: 3 }), options);
 });
