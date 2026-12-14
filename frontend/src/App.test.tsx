@@ -4,6 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 import { fetchOptions, replan } from './api.ts';
 
+vi.mock('react-leaflet', () => ({
+  MapContainer: () => <div aria-label="Erzincan sokak haritası" />,
+  TileLayer: () => null,
+  Polyline: () => null,
+  Tooltip: () => null,
+}));
+
 const open = (hash: string) => {
   window.location.hash = hash;
   return render(<App />);
@@ -20,12 +27,13 @@ describe('App demo flow', () => {
 
   it('assigns a job to a real street on the map', async () => {
     open('');
-    expect(await screen.findByText('0 planlı sokak')).toBeInTheDocument();
+    expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Sokak ara'), 'Ordu Caddesi');
     await userEvent.selectOptions(screen.getByLabelText('Sokak'), 'Ordu Caddesi');
     await userEvent.selectOptions(screen.getByLabelText('İş'), 'Elektrik kablosu');
     await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
     expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
-    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+    expect(await screen.findByText('2 planlı sokak')).toBeInTheDocument();
   });
 
   it('shows the broken plan after a delay', async () => {

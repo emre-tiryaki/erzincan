@@ -6,10 +6,12 @@ import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
 export function PlanPage() {
-  const { plan, startDate, streets } = usePlanData();
+  const { plan: initial, publishedPlan, startDate, streets } = usePlanData();
+  const plan = publishedPlan ?? initial;
   return (
     <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
       <PageHeader crumb={streets.length === 1 ? streets[0].name : 'Kazı planı'} title="Plan">
+        {publishedPlan && <Badge tone="success">Geçerli plan</Badge>}
         <Button variant="secondary" onClick={() => go('gecikme')}>
           <Icon name="report_problem" className="text-[18px] text-warning" />
           Gecikme Bildir
@@ -49,7 +51,7 @@ export function PlanPage() {
           </div>
           <Legend />
         </div>
-        <Gantt plan={plan} span={plan.finishDay} />
+        {plan.jobs.length ? <Gantt plan={plan} span={plan.finishDay} /> : <p>Bu sokakta atanmış iş yok.</p>}
         <div className="flex items-center gap-2 border-t border-outline-variant pt-4">
           <Icon name="info" className="text-[18px] text-accent" />
           <span className="text-body-sm text-on-surface-variant">

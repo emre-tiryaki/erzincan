@@ -1,8 +1,8 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
-import type { Agency, Breakpoint, Delay, Job, Option, Plan, PlanData, ScheduledJob } from '../../shared/types.ts';
+import type { Agency, Breakpoint, Delay, Job, Option, PermitArea, Plan, PlanData, Road, ScheduledJob, StreetPlanSummary } from '../../shared/types.ts';
 
-export type { Agency, Breakpoint, Delay, Job, Option, Plan, PlanData };
+export type { Agency, Breakpoint, Delay, Job, Option, PermitArea, Plan, PlanData, Road, StreetPlanSummary };
 
 export interface OptionsData {
   delay: Delay | null;
@@ -42,9 +42,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const fetchPlan = () => request<PlanData>('/plan');
+const scopeQuery = (streetId?: string) => streetId ? `?streetId=${encodeURIComponent(streetId)}` : '';
 
-export const fetchOptions = () => request<OptionsData>('/options');
+export const fetchPlan = (streetId?: string) => request<PlanData>('/plan' + scopeQuery(streetId));
+
+export const fetchOptions = (streetId?: string, jobId?: string) => {
+  const query = new URLSearchParams();
+  if (streetId) query.set('streetId', streetId);
+  if (jobId) query.set('jobId', jobId);
+  return request<OptionsData>('/options?' + query);
+};
+
+export const fetchRoads = () => request<Road[]>('/streets?bbox=-90,-180,90,180');
+export const fetchStreetPlans = () => request<StreetPlanSummary[]>('/street-plans');
+export const fetchRoad = (id: string) => request<Road[]>(`/streets?id=${encodeURIComponent(id)}`).then((roads) => roads[0]);
+export const fetchPermitAreas = () => request<PermitArea[]>('/permit-areas');
+export const fetchJobs = () => request<Job[]>('/jobs');
+const postJson = <T>(path: string, data: unknown) => request<T>(path, {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
+});
+
+export const assignJob = (streetId: string, jobId: string) =>
+  queueWrite(() => postJson<{ streetId: string; jobId: string }>(`/jobs/${encodeURIComponent(jobId)}/assignment`, { streetId }));
+
+export const publishPlan = (streetId: string, delay: Delay, optionId: Option['id']) =>
+  queueWrite(() => postJson<{ plan: Plan }>(`/streets/${encodeURIComponent(streetId)}/plan`, { ...delay, optionId }));
 
 export interface BreakpointsData {
   jobId: string;
@@ -52,8 +74,8 @@ export interface BreakpointsData {
   bands: Breakpoint[];
 }
 
-export const fetchBreakpoints = (jobId: string) =>
-  request<BreakpointsData>(`/breakpoints?jobId=${encodeURIComponent(jobId)}`);
+export const fetchBreakpoints = (jobId: string, optionId?: Option['id']) =>
+  request<BreakpointsData>(`/breakpoints?jobId=${encodeURIComponent(jobId)}${optionId ? `&optionId=${optionId}` : ''}`);
 
 // Apply edits and resets in UI order, even when the previous request is still pending.
 let pendingWrite: Promise<unknown> = Promise.resolve();
@@ -64,7 +86,12 @@ function queueWrite<T>(run: () => Promise<T>): Promise<T> {
   return result;
 }
 
-export const resetDelay = () => queueWrite(() => request<PlanData>('/reset', { method: 'POST' }));
+export const resetDelay = (streetId?: string, jobId?: string) => {
+  const query = new URLSearchParams();
+  if (streetId) query.set('streetId', streetId);
+  if (jobId) query.set('jobId', jobId);
+  return queueWrite(() => request<PlanData>('/reset?' + query, { method: 'POST' }));
+};
 
 // Records the delay on the server (it replaces any earlier one) and returns the replanned options.
 export function replan(delay: Delay): Promise<ReplanResult> {
@@ -74,7 +101,7 @@ export function replan(delay: Delay): Promise<ReplanResult> {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(delay),
     });
-    const { delay: activeDelay, options } = await fetchOptions();
+    const { delay: activeDelay, options } = await fetchOptions(undefined, delay.jobId);
     if (activeDelay?.jobId !== delay.jobId || activeDelay.days !== delay.days) {
       throw new ApiError('DELAY_CHANGED', 'Gecikme başka bir oturumda değişti.');
     }

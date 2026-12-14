@@ -1,16 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  demoAgencies,
-  demoDelay,
-  demoFutureJobs,
-  demoJobs,
-  demoStartDate,
-  demoStreets,
-  demoStreetScenarios,
-  demoWinterBan,
-} from '../../shared/demo-data.ts';
+import { initialData } from './initial-data.ts';
+import { importRoadCatalog } from './road-catalog.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 
 const schema = `
@@ -56,50 +48,27 @@ const schema = `
   ) STRICT;
 `;
 
-function seed(db: DatabaseSync) {
-  const street = db.prepare('INSERT INTO streets (id, name) VALUES (?, ?)');
-  const agency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
-  for (const { id, name } of demoStreets) street.run(id, name);
-  for (const { id, name } of demoAgencies) agency.run(id, name);
-
-  const jobs = [...demoJobs, ...demoFutureJobs];
-  const insertJob = db.prepare(`
-    INSERT INTO jobs
-      (id, street_id, agency_id, type, depth, duration_days, cost, urgent, final_asphalt, planned_day, position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  for (const [position, job] of jobs.entries()) {
-    insertJob.run(
-      job.id,
-      job.streetId,
-      job.agencyId,
-      job.type,
-      job.depth,
-      job.durationDays,
-      job.cost,
-      Number(job.urgent),
-      job.finalAsphalt === undefined ? null : Number(job.finalAsphalt),
-      job.plannedDay ?? null,
-      position,
-    );
-  }
-  const dependency = db.prepare('INSERT INTO job_dependencies (job_id, depends_on, position) VALUES (?, ?, ?)');
-  for (const { id, dependsOn } of jobs) {
-    for (const [position, dependencyId] of (dependsOn ?? []).entries()) dependency.run(id, dependencyId, position);
-  }
-
-  db.prepare(
-    `
-    INSERT INTO plan_settings (id, start_date, winter_start_day, winter_end_day, suggested_job_id, suggested_days)
-    VALUES (1, ?, ?, ?, ?, ?)
-  `,
-  ).run(demoStartDate, demoWinterBan.startDay, demoWinterBan.endDay, demoDelay.jobId, demoDelay.days);
-
-  const scenario = db.prepare('INSERT INTO street_scenarios (road_id, started_days_ago, delayed) VALUES (?, ?, ?)');
-  for (const { roadId, startedDaysAgo, delayed } of demoStreetScenarios) {
-    scenario.run(roadId, startedDaysAgo, Number(delayed));
-  }
-}
+const streetPlanningMigration = `
+  CREATE TABLE road_geometry (
+    street_id TEXT PRIMARY KEY REFERENCES streets(id) ON DELETE CASCADE,
+    highway TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    search_name TEXT NOT NULL,
+    south REAL NOT NULL, west REAL NOT NULL, north REAL NOT NULL, east REAL NOT NULL
+  ) STRICT;
+  ALTER TABLE delays RENAME TO legacy_delays;
+  CREATE TABLE delays (
+    job_id TEXT PRIMARY KEY NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    days INTEGER NOT NULL CHECK (days BETWEEN 1 AND ${MAX_DELAY_DAYS})
+  ) STRICT;
+  INSERT INTO delays SELECT job_id, days FROM legacy_delays;
+  DROP TABLE legacy_delays;
+  CREATE TABLE published_plans (
+    street_id TEXT PRIMARY KEY REFERENCES streets(id) ON DELETE CASCADE,
+    plan_json TEXT NOT NULL CHECK (json_valid(plan_json))
+  ) STRICT;
+  CREATE INDEX jobs_street_idx ON jobs(street_id, position);
+`;
 
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -109,10 +78,29 @@ export function openDatabase(path: string): DatabaseSync {
     const version = db.prepare('PRAGMA user_version').get()?.user_version;
     if (version === 0) {
       db.exec(schema);
-      seed(db);
+      db.exec(initialData);
       db.exec('PRAGMA user_version = 1');
-    } else if (version !== 1) {
+    } else if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
       throw new Error(`Unsupported database schema version: ${version}`);
+    }
+    if (version === 0 || version === 1) {
+      db.exec(streetPlanningMigration);
+    }
+    if (version !== 3 && version !== 4) {
+      db.exec("ALTER TABLE road_geometry ADD COLUMN source_ids TEXT NOT NULL DEFAULT '[]'");
+      importRoadCatalog(db);
+      db.exec('PRAGMA user_version = 3');
+    }
+    if (version !== 4) {
+      db.exec(`
+        CREATE TABLE permit_areas (
+          road_id TEXT PRIMARY KEY REFERENCES streets(id) ON DELETE CASCADE,
+          polygon TEXT NOT NULL CHECK (json_valid(polygon))
+        ) STRICT;
+        INSERT INTO permit_areas VALUES
+          ('demo-sokak', '[[39.7454,39.491],[39.7454,39.5042],[39.747,39.5042],[39.747,39.491]]');
+        PRAGMA user_version = 4;
+      `);
     }
     db.exec('COMMIT');
     return db;

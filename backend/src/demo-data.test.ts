@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildInitialPlan } from '../../planner/src/planner.ts';
-import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/demo-data.ts';
+import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../tests/planning-fixtures.ts';
 import type { Job } from './domain/types.ts';
 
 function missingDependencies(jobs: Job[]) {
@@ -44,6 +44,6 @@ describe('demo data', () => {
     for (const { name } of [...demoStreets, ...demoAgencies]) {
       expect(name).not.toMatch(/[?\uFFFD]/u);
     }
-    expect(demoStreets[0].name).toContain('\u00C7ak\u0131l');
+    expect(demoStreets[0].name).toContain('Paşa');
   });
 });

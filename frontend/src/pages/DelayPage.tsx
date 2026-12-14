@@ -149,6 +149,17 @@ export function DelayPanel({ replanned, ...props }: PanelProps) {
                     onClick={() => onChange({ ...delay, days: delay.days + 1 })}
                   />
                 </div>
+                <label className="text-label-sm">
+                  Gün sayısı
+                  <input type="number" min={1} max={MAX_DELAY_DAYS} defaultValue={delay.days} key={delay.days}
+                    onBlur={(event) => {
+                      const days = event.currentTarget.valueAsNumber;
+                      if (Number.isInteger(days) && days >= 1 && days <= MAX_DELAY_DAYS) onChange({ ...delay, days });
+                      else event.currentTarget.value = String(delay.days);
+                    }}
+                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                    className="ml-2 w-20 rounded border border-outline-variant px-2" />
+                </label>
               </div>
 
               <Breakpoints jobId={delay.jobId} />

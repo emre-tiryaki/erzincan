@@ -4,6 +4,7 @@ WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
 COPY shared /app/shared
+COPY data-assets /app/data-assets
 COPY planner/src /app/planner/src
 COPY backend/src ./src
 ENV NODE_ENV=production PORT=3000

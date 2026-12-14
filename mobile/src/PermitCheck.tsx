@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native
 import * as Location from 'expo-location';
 import { agencyName, type Agency } from './shared.ts';
 import type { ServerData } from './neighborhood.ts';
-import { checkPermit, demoLocation, type LatLng, type Permit } from './permits.ts';
+import { checkPermit, permitExampleLocation, type LatLng, type Permit } from './permits.ts';
 import { formatDate } from './ui.tsx';
 import { color, radius, tone } from './theme.ts';
 
@@ -43,12 +43,13 @@ export function PermitCheck({ data, today }: { data: ServerData; today?: Date })
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ permit: Permit | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const example = permitExampleLocation(data);
 
   const check = async () => {
     setBusy(true);
     setError(null);
     try {
-      const point = demo ? demoLocation : await currentLocation();
+      const point = demo && example ? example : await currentLocation();
       setResult({ permit: checkPermit(point, data, today) });
     } catch (e) {
       setResult(null);
@@ -63,10 +64,10 @@ export function PermitCheck({ data, today }: { data: ServerData; today?: Date })
       <Pressable accessibilityRole="button" accessibilityLabel="Bu kazı kayıtlı mı?" onPress={check} disabled={busy} style={styles.button}>
         <Text style={styles.buttonText}>{busy ? 'Konum alınıyor…' : 'Bu kazı kayıtlı mı?'}</Text>
       </Pressable>
-      <View style={styles.demo}>
-        <Text style={styles.demoText}>Demo konumu (Fevzi Paşa Caddesi)</Text>
+      {example && <View style={styles.demo}>
+        <Text style={styles.demoText}>Kayıtlı örnek konumu kullan</Text>
         <Switch accessibilityRole="switch" value={demo} onValueChange={setDemo} />
-      </View>
+      </View>}
       {error && <Text style={styles.demoText}>{error}</Text>}
       {result && <PermitResult permit={result.permit} agencies={data.agencies} />}
     </View>

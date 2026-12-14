@@ -7,7 +7,7 @@ import {
   demoJobs,
   demoStartDate,
   demoStreets,
-} from '../../shared/demo-data.ts';
+} from '../../tests/planning-fixtures.ts';
 import { buildApp } from './app.ts';
 
 describe('GET /plan', () => {

@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { onTime } from './fixtures.ts';
 import { PermitCheck, PermitResult } from './PermitCheck.tsx';
-import { checkPermit, demoLocation } from './permits.ts';
+import { checkPermit } from './permits.ts';
+import { demoLocation } from './fixtures.ts';
 
 const today = new Date(2026, 11, 14);
 

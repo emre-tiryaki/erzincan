@@ -65,15 +65,24 @@ export async function delayRoutes(app: FastifyInstance, { store }: { store: Demo
       },
     },
     async (req) => {
+      let streetId: string;
       try {
-        store.applyDelay(req.body);
+        streetId = store.applyDelay(req.body);
       } catch (err) {
         // The store rejects an unknown job with a RangeError; that is the client's mistake.
         if (err instanceof RangeError) throw Object.assign(err, { statusCode: 400 });
         throw err;
       }
-      const { jobs, plan, activeDelay } = store.getState();
-      return { delay: activeDelay!, ...breakPlan(jobs, plan, activeDelay!) };
+      const { jobs, plan, delays } = store.getState(streetId);
+      const prior = delays.filter((delay) => delay.jobId !== req.body.jobId);
+      const baseline = {
+        ...plan,
+        jobs: plan.jobs.map((job) => {
+          const days = prior.find((delay) => delay.jobId === job.jobId)?.days ?? 0;
+          return { ...job, startDay: job.startDay + days, endDay: job.endDay + days };
+        }),
+      };
+      return { delay: req.body, ...breakPlan(jobs, baseline, req.body) };
     },
   );
 }

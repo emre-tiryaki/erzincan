@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildInitialPlan } from '../../planner/src/planner.ts';
-import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { demoDelay, demoJobs } from '../../tests/planning-fixtures.ts';
 import { buildApp } from './app.ts';
 import { createDemoStore } from './demo-store.ts';
 import { resetRoutes } from './reset.ts';

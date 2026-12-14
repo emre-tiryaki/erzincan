@@ -1,9 +1,16 @@
-import { brokenPlan, roadById, roads, type Delay, type Job, type Option, type Plan, type PlanData, type Road } from './shared.ts';
+import type { Agency, Delay, Job, PermitArea, PlanData, Road } from './shared.ts';
 
-// What the app loads from the API: GET /plan plus GET /options (the active delay and its options).
-export interface ServerData extends Pick<PlanData, 'jobs' | 'plan' | 'agencies' | 'streetScenarios'> {
+export interface PlannedStreet {
+  road: Road;
+  data: PlanData;
   delay: Delay | null;
-  options: Option[];
+}
+
+export interface ServerData {
+  roads: Road[];
+  plans: PlannedStreet[];
+  agencies: Agency[];
+  permitAreas: PermitArea[];
 }
 
 export type WorkStatus = 'done' | 'active' | 'planned';
@@ -12,14 +19,14 @@ export type StreetStatus = WorkStatus | 'none';
 export interface Work {
   job: Job;
   start: Date;
-  end: Date; // last working day, inclusive
+  end: Date;
   status: WorkStatus;
 }
 
 export interface StreetWorks {
   road: Road;
   works: Work[];
-  finish: Date; // day the final asphalt is done
+  finish: Date;
   delayDays: number;
   delayedJob?: Job;
 }
@@ -27,30 +34,29 @@ export interface StreetWorks {
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 export function streetWorks(roadId: string, data: ServerData, today = new Date()): StreetWorks {
-  const road = roadById(roadId)!;
-  const scenario = data.streetScenarios.find((entry) => entry.roadId === roadId);
+  const road = data.roads.find((entry) => entry.id === roadId)!;
+  const street = data.plans.find((entry) => entry.road.id === roadId);
   const base = addDays(today, 0);
-  if (!scenario) return { road, works: [], finish: base, delayDays: 0 };
+  if (!street) return { road, works: [], finish: base, delayDays: 0 };
 
-  const { jobs, plan: initial, delay } = data;
-  const late = scenario.delayed && delay && data.options.length > 0 ? delay : null;
-  const plan: Plan = late ? brokenPlan(data.options) : initial;
-  const day0 = addDays(today, -scenario.startedDaysAgo);
-  const works = [...plan.jobs]
-    .sort((a, b) => a.startDay - b.startDay)
-    .map((s): Work => {
-      const start = addDays(day0, s.startDay);
-      const end = addDays(day0, s.endDay - 1);
-      const status = base < start ? 'planned' : base > end ? 'done' : 'active';
-      return { job: jobs.find((j) => j.id === s.jobId)!, start, end, status };
-    });
+  const { jobs, futureJobs, plan: initial, publishedPlan, startDate } = street.data;
+  const jobById = new Map([...jobs, ...futureJobs].map((job) => [job.id, job]));
+  const plan = publishedPlan ?? initial;
+  const [year, month, day] = startDate.split('-').map(Number);
+  const day0 = new Date(year, month - 1, day);
+  const works = [...plan.jobs].sort((a, b) => a.startDay - b.startDay).map((s): Work => {
+    const start = addDays(day0, s.startDay);
+    const end = addDays(day0, s.endDay - 1);
+    const status = base < start ? 'planned' : base > end ? 'done' : 'active';
+    return { job: jobById.get(s.jobId)!, start, end, status };
+  });
 
   return {
     road,
     works,
-    finish: addDays(day0, plan.finishDay - 1),
-    delayDays: plan.finishDay - initial.finishDay,
-    delayedJob: late ? jobs.find((j) => j.id === late.jobId) : undefined,
+    finish: addDays(day0, Math.max(0, plan.finishDay - 1)),
+    delayDays: street.delay?.days ?? 0,
+    delayedJob: street.delay ? jobById.get(street.delay.jobId) : undefined,
   };
 }
 
@@ -62,9 +68,8 @@ export function streetStatus(s: StreetWorks): StreetStatus {
 
 const order: Record<StreetStatus, number> = { active: 0, planned: 1, done: 2, none: 3 };
 
-// Streets with works, those being dug right now first.
 export const neighborhood = (data: ServerData, today = new Date()): StreetWorks[] =>
-  roads
-    .map((r) => streetWorks(r.id, data, today))
+  data.plans
+    .map(({ road }) => streetWorks(road.id, data, today))
     .filter((s) => s.works.length > 0)
     .sort((a, b) => order[streetStatus(a)] - order[streetStatus(b)]);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/demo-data.ts';
+import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../tests/planning-fixtures.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { createDemoStore } from './demo-store.ts';
 
@@ -29,7 +29,7 @@ describe('demo store', () => {
     expect(initialResponse).toMatchObject({ jobs: demoJobs, plan: initial.plan });
 
     store.applyDelay(demoDelay);
-    expect(store.getState()).toEqual({ ...initial, activeDelay: demoDelay });
+    expect(store.getState()).toEqual({ ...initial, activeDelay: demoDelay, delays: [demoDelay] });
     expect(store.getPlan()).toEqual(initialResponse);
 
     store.reset();
@@ -73,7 +73,7 @@ describe('demo store', () => {
     store.getState().streets[0].name = 'Changed street';
     store.getPlan().jobs[0].durationDays++;
 
-    expect(store.getState()).toEqual({ ...initial, activeDelay: demoDelay });
+    expect(store.getState()).toEqual({ ...initial, activeDelay: demoDelay, delays: [demoDelay] });
     expect(otherStore.getState()).toEqual(initial);
   });
 });

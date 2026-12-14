@@ -2,7 +2,7 @@ import { delayed, onTime } from './fixtures.ts';
 import { neighborhood, streetStatus, streetWorks } from './neighborhood.ts';
 
 const today = new Date(2026, 11, 14);
-const finish = onTime.plan.finishDay;
+const finish = onTime.plans[0].data.plan.finishDay;
 
 describe('streetWorks', () => {
   it('returns no works for a street without a plan', () => {

@@ -1,5 +1,5 @@
-import { onTime } from './fixtures.ts';
-import { checkPermit, demoLocation, pointInPolygon, type LatLng } from './permits.ts';
+import { demoLocation, onTime } from './fixtures.ts';
+import { checkPermit, pointInPolygon, type LatLng } from './permits.ts';
 
 const today = new Date(2026, 11, 14);
 const square: LatLng[] = [

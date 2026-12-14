@@ -5,6 +5,9 @@ export {
   brokenPlan,
   fetchOptions,
   fetchPlan,
+  fetchRoad,
+  fetchStreetPlans,
+  fetchPermitAreas,
   setApiBase,
   type Agency,
   type Delay,
@@ -12,6 +15,7 @@ export {
   type Option,
   type Plan,
   type PlanData,
+  type PermitArea,
+  type Road,
 } from '../../frontend/src/api.ts';
 export { jobTone, type Tone } from '../../frontend/src/format.ts';
-export { roadById, roads, type Road } from '../../frontend/src/data/roads.ts';

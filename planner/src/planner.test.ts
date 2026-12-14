@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, findBreakpoints, generateOptions } from './planner.ts';
-import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../tests/planning-fixtures.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 

@@ -6,6 +6,7 @@ import { createDemoStore } from './demo-store.ts';
 import { optionsRoutes } from './options.ts';
 import { planRoutes } from './plan.ts';
 import { resetRoutes } from './reset.ts';
+import { streetRoutes } from './streets.ts';
 
 // Every error response has this shape: { error: { code, message } }.
 function errorBody(code: string, message: string) {
@@ -41,6 +42,7 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }, dbPath =
   app.register(resetRoutes, { store });
   app.register(optionsRoutes, { store });
   app.register(breakpointsRoutes, { store });
+  app.register(streetRoutes, { store });
 
   return app;
 }

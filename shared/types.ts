@@ -2,7 +2,7 @@
 
 export type Depth = 'deep' | 'shallow' | 'surface';
 
-export const MAX_DELAY_DAYS = 14;
+export const MAX_DELAY_DAYS = 365;
 
 export function isValidDelayDays(days: number): boolean {
   return Number.isInteger(days) && days >= 1 && days <= MAX_DELAY_DAYS;
@@ -11,6 +11,21 @@ export function isValidDelayDays(days: number): boolean {
 export interface Street {
   id: string;
   name: string;
+}
+
+export interface Road extends Street {
+  lines: [number, number][][];
+  highway: string;
+}
+
+export interface StreetPlanSummary extends Street {
+  jobCount: number;
+  published: boolean;
+}
+
+export interface PermitArea {
+  roadId: string;
+  polygon: [number, number][];
 }
 
 export interface Agency {
@@ -71,6 +86,7 @@ export interface PlanData {
   startDate: string;
   suggestedDelay: Delay | null;
   streetScenarios: StreetScenario[];
+  publishedPlan?: Plan;
 }
 
 export type Rule = 'urgent-first' | 'deep-first' | 'asphalt-last' | 'dependency';
@@ -98,7 +114,7 @@ export interface Option {
 export interface Breakpoint {
   fromDays: number;
   toDays: number;
-  kind: 'absorbed' | 'extra-digs' | 'winter-ban';
-  extraDigs: number; // yalnızca 'extra-digs' için: ilk plana göre ek kazı
+  kind: 'absorbed' | 'delayed' | 'extra-digs' | 'winter-ban' | 'unavailable';
+  extraDigs: number;
   label: string;
 }

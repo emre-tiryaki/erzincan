@@ -1,19 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
-import { roadById, roads } from './shared.ts';
 import { streetStatus, streetWorks, type ServerData } from './neighborhood.ts';
 import { color } from './theme.ts';
 
 const toCoords = (line: [number, number][]) => line.map(([latitude, longitude]) => ({ latitude, longitude }));
-const all = roads.flatMap((r) => r.lines.flatMap(toCoords));
-const lats = all.map((c) => c.latitude);
-const lngs = all.map((c) => c.longitude);
 const region = {
-  latitude: (Math.min(...lats) + Math.max(...lats)) / 2,
-  longitude: (Math.min(...lngs) + Math.max(...lngs)) / 2,
-  latitudeDelta: (Math.max(...lats) - Math.min(...lats)) * 1.3,
-  longitudeDelta: (Math.max(...lngs) - Math.min(...lngs)) * 1.3,
+  latitude: 39.74,
+  longitude: 39.49,
+  latitudeDelta: 0.44,
+  longitudeDelta: 0.76,
 };
 
 const statusColor = { active: '#df342a', planned: color.planned, done: '#24883d', none: color.muted };
@@ -28,16 +24,19 @@ type Props = {
 
 export function StreetMap({ data, selected, onSelect, top, bottom }: Props) {
   const map = useRef<MapView>(null);
+  const roads = data?.roads ?? [];
 
   // Fit the selected street (or all streets) into the part of the map the sheet and title leave visible.
   const fit = () => {
-    const road = roadById(selected);
-    map.current?.fitToCoordinates(road ? road.lines.flatMap(toCoords) : all, {
+    const road = roads.find((item) => item.id === selected);
+    const points = road ? road.lines.flatMap(toCoords) : roads.flatMap((item) => item.lines.flatMap(toCoords));
+    if (!points.length) return;
+    map.current?.fitToCoordinates(points, {
       edgePadding: { top: top + 80, right: 40, bottom: bottom + 40, left: 40 },
       animated: true,
     });
   };
-  useEffect(fit, [selected, top, bottom]);
+  useEffect(fit, [data, selected, top, bottom]);
 
   return (
     <MapView

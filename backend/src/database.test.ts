@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { demoDelay, demoFutureJobs, demoJobs } from '../../shared/demo-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs } from '../../tests/planning-fixtures.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
 

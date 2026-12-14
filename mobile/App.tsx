@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindo
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiBase } from './src/api-base.ts';
-import { fetchOptions, fetchPlan } from './src/shared.ts';
+import { fetchOptions, fetchPermitAreas, fetchPlan, fetchRoad, fetchStreetPlans } from './src/shared.ts';
 import { neighborhood, streetWorks, type ServerData } from './src/neighborhood.ts';
 import { StreetList } from './src/StreetList.tsx';
 import { StreetDetail } from './src/StreetDetail.tsx';
@@ -21,8 +21,13 @@ function useServerData() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [{ jobs, plan, agencies, streetScenarios }, { delay, options }] = await Promise.all([fetchPlan(), fetchOptions()]);
-      setData({ jobs, plan, agencies, streetScenarios, delay, options });
+      const [summaries, permitAreas] = await Promise.all([fetchStreetPlans(), fetchPermitAreas()]);
+      const records = await Promise.all(summaries.map(async ({ id }) => {
+        const [road, data, { delay }] = await Promise.all([fetchRoad(id), fetchPlan(id), fetchOptions(id)]);
+        return road ? { road, data, delay } : null;
+      }));
+      const plans = records.filter((entry) => entry !== null);
+      setData({ roads: plans.map(({ road }) => road), plans, permitAreas, agencies: plans[0]?.data.agencies ?? [] });
       setError(false);
     } catch {
       setError(true);
@@ -72,7 +77,7 @@ function Screen() {
         >
           {!data ? (
             error ? <Offline onRetry={load} /> : <Text style={styles.loading}>Yükleniyor…</Text>
-          ) : selected ? (
+          ) : selected && data.roads.some((road) => road.id === selected) ? (
             <StreetDetail street={streetWorks(selected, data)} agencies={data.agencies} onBack={() => setSelected(null)} />
           ) : (
             <>

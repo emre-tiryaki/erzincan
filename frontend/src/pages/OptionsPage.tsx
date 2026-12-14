@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { recommend, type Option, type OptionsData } from '../api.ts';
 import { Notice, usePlanData } from '../plan-data.tsx';
@@ -7,12 +8,17 @@ import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
 
-type Props = { data?: OptionsData; error?: string; onReset: () => void; resetting: boolean; resetError?: string };
+type Props = {
+  data?: OptionsData; error?: string; onReset: () => void; resetting: boolean; resetError?: string;
+  onPublish: (optionId: Option['id']) => Promise<void>;
+};
 
-export function OptionsPage({ data, error, onReset, resetting, resetError }: Props) {
+export function OptionsPage({ data, error, onReset, resetting, resetError, onPublish }: Props) {
   const { jobs } = usePlanData();
   const delay = data?.delay;
   const job = jobs.find((j) => j.id === delay?.jobId);
+  const [saveError, setSaveError] = useState<string>();
+  const [saving, setSaving] = useState(false);
 
   return (
     <main className="flex min-h-screen flex-1 flex-col justify-between gap-6 overflow-x-hidden p-8">
@@ -26,7 +32,16 @@ export function OptionsPage({ data, error, onReset, resetting, resetError }: Pro
           )}
         </PageHeader>
         {resetError && <p role="alert">{resetError}</p>}
-        {!data ? <Notice error={error} /> : delay ? <Compare options={data.options} /> : <Empty />}
+        {saveError && <p role="alert">{saveError}</p>}
+        {!data ? <Notice error={error} /> : delay ? (
+          <Compare options={data.options} saving={saving || resetting} onPublish={async (id) => {
+            setSaving(true);
+            setSaveError(undefined);
+            try { await onPublish(id); }
+            catch (cause) { setSaveError(cause instanceof Error ? cause.message : 'Plan kaydedilemedi.'); }
+            finally { setSaving(false); }
+          }} />
+        ) : <Empty />}
       </div>
       <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
         <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
@@ -46,7 +61,9 @@ function Empty() {
   );
 }
 
-function Compare({ options }: { options: Option[] }) {
+function Compare({ options, saving, onPublish }: {
+  options: Option[]; saving: boolean; onPublish: (id: Option['id']) => void;
+}) {
   const best = recommend(options);
   const { plan: initial } = usePlanData();
   const span = Math.max(initial.finishDay, ...options.map((o) => o.finishDay));
@@ -64,6 +81,9 @@ function Compare({ options }: { options: Option[] }) {
           transition={{ type: 'spring', bounce: 0, duration: 0.45, delay: i * 0.06 }}
         >
           <OptionCard option={o} recommended={o.id === best} span={span} />
+          <Button className="mt-3 w-full" disabled={saving || o.violations.length > 0} onClick={() => onPublish(o.id)}>
+            Geçerli plan olarak kaydet ({o.id})
+          </Button>
         </motion.div>
       ))}
     </section>

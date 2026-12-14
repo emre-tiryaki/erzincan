@@ -7,11 +7,18 @@ const respond = (body: unknown, status = 200) => Promise.resolve(new Response(JS
 
 // Serves GET /plan and GET /options from the given server state.
 function serve(data: ServerData) {
-  globalThis.fetch = jest.fn((url: string) =>
-    String(url).endsWith('/plan')
-      ? respond({ jobs: data.jobs, plan: data.plan, agencies: data.agencies, streetScenarios: data.streetScenarios })
-      : respond({ delay: data.delay, options: data.options }),
-  ) as jest.Mock;
+  globalThis.fetch = jest.fn((url: string) => {
+    const parsed = new URL(url);
+    const id = parsed.searchParams.get('id') ?? parsed.searchParams.get('streetId');
+    const plan = data.plans.find((entry) => entry.road.id === id);
+    switch (parsed.pathname) {
+      case '/street-plans': return respond(data.plans.map(({ road }) => ({ id: road.id, name: road.name })));
+      case '/streets': return respond(data.roads.filter((road) => road.id === id));
+      case '/permit-areas': return respond(data.permitAreas);
+      case '/plan': return respond({ ...plan?.data, agencies: data.agencies });
+      default: return respond({ delay: plan?.delay ?? null, options: [] });
+    }
+  }) as jest.Mock;
 }
 
 beforeAll(() => jest.useFakeTimers({ now: new Date(2026, 11, 14), doNotFake: ['nextTick', 'setImmediate'] }));
@@ -23,8 +30,8 @@ describe('App', () => {
     await render(<App />);
     expect(await screen.findByText('Fevzi Paşa Caddesi')).toBeTruthy();
     const urls = (globalThis.fetch as jest.Mock).mock.calls.map(([u]) => String(u));
-    expect(urls.some((u) => u.endsWith('/plan'))).toBe(true);
-    expect(urls.some((u) => u.endsWith('/options'))).toBe(true);
+    expect(urls.some((u) => new URL(u).pathname === '/plan')).toBe(true);
+    expect(urls.some((u) => new URL(u).pathname === '/options')).toBe(true);
   });
 
   it('lists streets with works in the neighborhood', async () => {

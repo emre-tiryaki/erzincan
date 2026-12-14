@@ -1,7 +1,7 @@
-import type { Agency, Delay, Job, Street, StreetScenario, WinterBan } from './types.ts';
+import type { Agency, Delay, Job, Street, StreetScenario, WinterBan } from '../shared/types.ts';
 
 export const demoStreets: Street[] = [
-  { id: 'demo-sokak', name: 'Renkli Çakıl Sokağı' },
+  { id: 'demo-sokak', name: 'Fevzi Paşa Caddesi' },
 ];
 
 export const demoAgencies: Agency[] = [

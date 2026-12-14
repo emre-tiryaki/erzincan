@@ -25,34 +25,38 @@ export function Notice({ error }: { error?: string }) {
 
 const offline = 'Sunucuya ulaşılamadı. Backend çalışıyor mu?';
 
-export function PlanDataLoader({ children }: { children: (activeDelay: Delay | null) => ReactNode }) {
+export function PlanDataLoader({ streetId, revision = 0, children }: {
+  streetId?: string; revision?: number; children: (activeDelay: Delay | null) => ReactNode;
+}) {
   const [data, setData] = useState<{ plan: PlanData; delay: Delay | null }>();
   const [error, setError] = useState<string>();
   useEffect(() => {
-    Promise.all([fetchPlan(), fetchOptions()]).then(
-      ([plan, { delay }]) => setData({ plan, delay }),
-      () => setError(offline),
+    let stale = false;
+    Promise.all([fetchPlan(streetId), fetchOptions(streetId)]).then(
+      ([plan, { delay }]) => { if (!stale) { setData({ plan, delay }); setError(undefined); } },
+      () => !stale && setError(offline),
     );
-  }, []);
+    return () => { stale = true; };
+  }, [streetId, revision]);
   return data ? <PlanDataProvider value={data.plan}>{children(data.delay)}</PlanDataProvider> : <Notice error={error} />;
 }
 
 export type Replanned = { result?: ReplanResult; error?: string; pending: boolean };
 
-export function useOptions(active: boolean) {
+export function useOptions(active: boolean, streetId?: string, jobId?: string) {
   const [state, setState] = useState<{ data?: OptionsData; error?: string }>({});
   useEffect(() => {
     setState({});
     if (!active) return;
     let stale = false;
-    fetchOptions().then(
+    fetchOptions(streetId, jobId).then(
       (data) => !stale && setState({ data }),
       () => !stale && setState({ error: offline }),
     );
     return () => {
       stale = true;
     };
-  }, [active]);
+  }, [active, streetId, jobId]);
   return state;
 }
 

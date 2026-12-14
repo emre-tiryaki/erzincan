@@ -41,7 +41,7 @@ const optionSchema = {
 
 // Options for the active delay. Before any delay there is nothing to compare: { delay: null, options: [] }.
 export async function optionsRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
-  app.get(
+  app.get<{ Querystring: { streetId?: string; jobId?: string } }>(
     '/options',
     {
       schema: {
@@ -57,11 +57,13 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
         },
       },
     },
-    async () => {
-      const { jobs, activeDelay, winterBan, futureJobs } = store.getState();
+    async ({ query }) => {
+      const scope = query.streetId || (query.jobId ? store.jobStreet(query.jobId) : undefined);
+      if (scope && !store.hasStreet(scope)) throw Object.assign(new Error('Unknown street'), { statusCode: 404 });
+      const { jobs, activeDelay, winterBan, futureJobs, delays } = store.getState(scope, query.jobId);
       return {
         delay: activeDelay,
-        options: activeDelay ? generateOptions(jobs, activeDelay, winterBan, futureJobs) : [],
+        options: activeDelay ? generateOptions(jobs, activeDelay, winterBan, futureJobs, delays) : [],
       };
     },
   );

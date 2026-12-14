@@ -55,6 +55,7 @@ export const planResponseSchema = {
   properties: {
     jobs: { type: 'array', items: jobSchema },
     plan: planSchema,
+    publishedPlan: planSchema,
     streets: { type: 'array', items: namedRecordSchema },
     agencies: { type: 'array', items: namedRecordSchema },
     futureJobs: { type: 'array', items: jobSchema },
@@ -76,11 +77,14 @@ export const planResponseSchema = {
 } as const;
 
 export async function planRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
-  app.get(
+  app.get<{ Querystring: { streetId?: string } }>(
     '/plan',
     {
       schema: { response: { 200: planResponseSchema } },
     },
-    async () => store.getPlan(),
+    async ({ query }) => {
+      if (query.streetId && !store.hasStreet(query.streetId)) throw Object.assign(new Error('Unknown street'), { statusCode: 404 });
+      return store.getPlan(query.streetId);
+    },
   );
 }

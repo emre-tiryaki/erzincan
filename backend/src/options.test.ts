@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateOptions } from '../../planner/src/planner.ts';
-import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../tests/planning-fixtures.ts';
 import { buildApp } from './app.ts';
 import type { Option } from './domain/types.ts';
 

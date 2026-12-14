@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { findBreakpoints } from '../../planner/src/planner.ts';
-import { demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoFutureJobs, demoJobs, demoWinterBan } from '../../tests/planning-fixtures.ts';
 import { buildApp } from './app.ts';
 
 const get = (url: string) => buildApp({ logger: false }).inject({ method: 'GET', url });
 
 describe('GET /breakpoints', () => {
-  it('returns the 0–60 day bands for the water job', async () => {
+  it('returns the 0–365 day bands for the water job', async () => {
     const res = await get('/breakpoints?jobId=icme-suyu');
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       jobId: 'icme-suyu',
-      maxDays: 60,
-      bands: findBreakpoints(demoJobs, 'icme-suyu', demoWinterBan, 60),
+      maxDays: 365,
+      bands: findBreakpoints(demoJobs, 'icme-suyu', demoWinterBan, 365, demoFutureJobs),
     });
     expect(res.json().bands).toMatchObject([
       { fromDays: 0, toDays: 4, kind: 'absorbed', label: 'Plan esner' },
-      { fromDays: 5, toDays: 60, kind: 'winter-ban', label: 'Kış yasağına girer, iş bahara kalır' },
+      { fromDays: 5, toDays: 365, kind: 'winter-ban', label: 'Kış yasağına girer, iş bahara kalır' },
     ]);
   });
 

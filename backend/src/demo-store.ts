@@ -5,8 +5,12 @@ import {
   type Agency,
   type Delay,
   type Job,
+  type PermitArea,
+  type Plan,
   type PlanData,
+  type Road,
   type Street,
+  type StreetPlanSummary,
   type StreetScenario,
   type WinterBan,
 } from '../../shared/types.ts';
@@ -32,44 +36,53 @@ export function createDemoStore(path = ':memory:') {
     SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth,
            duration_days AS durationDays, cost, urgent,
            final_asphalt AS finalAsphalt, planned_day AS plannedDay
-    FROM jobs ORDER BY position, id
+    FROM jobs WHERE street_id = ? ORDER BY position, id
   `);
   const selectDependencies = db.prepare(`
     SELECT job_id AS jobId, depends_on AS dependsOn
-    FROM job_dependencies ORDER BY job_id, position
+    FROM job_dependencies JOIN jobs ON jobs.id = job_dependencies.job_id
+    WHERE jobs.street_id = ? ORDER BY job_id, job_dependencies.position
   `);
   const selectSettings = db.prepare(`
     SELECT start_date AS startDate, winter_start_day AS winterStartDay, winter_end_day AS winterEndDay,
            suggested_job_id AS suggestedJobId, suggested_days AS suggestedDays
     FROM plan_settings WHERE id = 1
   `);
-  const selectStreets = db.prepare('SELECT id, name FROM streets ORDER BY rowid');
+  const selectStreet = db.prepare('SELECT id, name FROM streets WHERE id = ?');
   const selectAgencies = db.prepare('SELECT id, name FROM agencies ORDER BY rowid');
   const selectScenarios = db.prepare(`
     SELECT road_id AS roadId, started_days_ago AS startedDaysAgo, delayed FROM street_scenarios ORDER BY road_id
   `);
-  const selectDelay = db.prepare('SELECT job_id AS jobId, days FROM delays WHERE id = 1');
-  const writeDelay = db.prepare(`
-    INSERT INTO delays (id, job_id, days)
-    SELECT 1, id, ? FROM jobs WHERE id = ? AND planned_day IS NULL
-    ON CONFLICT (id) DO UPDATE SET job_id = excluded.job_id, days = excluded.days
+  const selectDelays = db.prepare(`
+    SELECT job_id AS jobId, days FROM delays JOIN jobs ON jobs.id = delays.job_id
+    WHERE jobs.street_id = ? AND jobs.planned_day IS NULL ORDER BY delays.rowid DESC
   `);
+  const jobStreet = db.prepare('SELECT street_id FROM jobs WHERE id = ?');
+  const activeJobStreet = db.prepare('SELECT street_id FROM jobs WHERE id = ? AND planned_day IS NULL');
+  const firstStreet = db.prepare('SELECT street_id FROM jobs ORDER BY planned_day IS NOT NULL, position, id LIMIT 1');
+  const selectPublished = db.prepare('SELECT plan_json FROM published_plans WHERE street_id = ?');
+  const clearPublished = db.prepare('DELETE FROM published_plans WHERE street_id = ?');
 
-  function readState(): PlanData & { activeDelay: Delay | null; winterBan: WinterBan } {
+  function readState(streetId?: string, focusJobId?: string): PlanData & {
+    activeDelay: Delay | null; delays: Delay[]; winterBan: WinterBan; streetId: string;
+  } {
     db.exec('BEGIN');
     try {
       const settings = selectSettings.get() as unknown as SettingsRow | undefined;
       if (!settings) throw new Error('Plan settings are missing');
+      const scope = streetId ??
+        (settings.suggestedJobId ? jobStreet.get(settings.suggestedJobId)?.street_id as string | undefined : undefined) ??
+        (firstStreet.get()?.street_id as string | undefined) ?? '';
       const winterBan = { startDay: settings.winterStartDay, endDay: settings.winterEndDay };
       const dependencies = new Map<string, string[]>();
-      for (const { jobId, dependsOn } of selectDependencies.all() as { jobId: string; dependsOn: string }[]) {
+      for (const { jobId, dependsOn } of selectDependencies.all(scope) as { jobId: string; dependsOn: string }[]) {
         const list = dependencies.get(jobId);
         if (list) list.push(dependsOn);
         else dependencies.set(jobId, [dependsOn]);
       }
       const jobs: Job[] = [];
       const futureJobs: Job[] = [];
-      for (const row of selectJobs.all() as unknown as JobRow[]) {
+      for (const row of selectJobs.all(scope) as unknown as JobRow[]) {
         const { urgent, finalAsphalt, plannedDay, ...fields } = row;
         const job: Job = { ...fields, urgent: urgent === 1 };
         const dependsOn = dependencies.get(job.id);
@@ -83,11 +96,15 @@ export function createDemoStore(path = ':memory:') {
         }
       }
       const suggestedJob = jobs.find((job) => job.id === settings.suggestedJobId);
-      const delay = selectDelay.get() as Delay | undefined;
+      const delays = (selectDelays.all(scope) as unknown as Delay[]).map((delay) => ({ ...delay }));
+      const delay = focusJobId ? delays.find((entry) => entry.jobId === focusJobId) : delays[0];
+      const published = selectPublished.get(scope)?.plan_json as string | undefined;
+      const street = selectStreet.get(scope) as unknown as Street | undefined;
       const state = {
+        streetId: scope,
         jobs,
         futureJobs,
-        streets: selectStreets.all().map(({ id, name }) => ({ id, name }) as Street),
+        streets: street ? [{ ...street }] : [],
         agencies: selectAgencies.all().map(({ id, name }) => ({ id, name }) as Agency),
         streetScenarios: selectScenarios.all().map(
           ({ roadId, startedDaysAgo, delayed }) =>
@@ -101,7 +118,9 @@ export function createDemoStore(path = ':memory:') {
         suggestedDelay: suggestedJob ? { jobId: suggestedJob.id, days: settings.suggestedDays } : null,
         winterBan,
         plan: buildInitialPlan(jobs, winterBan),
-        activeDelay: delay ? { ...delay } : null,
+        activeDelay: delay ?? null,
+        delays,
+        ...(published ? { publishedPlan: JSON.parse(published) as Plan } : {}),
       };
       db.exec('COMMIT');
       return state;
@@ -112,19 +131,114 @@ export function createDemoStore(path = ':memory:') {
   }
 
   return {
-    getPlan(): PlanData {
-      const { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, streetScenarios } = readState();
-      return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, streetScenarios };
+    getPlan(streetId?: string): PlanData {
+      const { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, streetScenarios, publishedPlan } = readState(streetId);
+      return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay, streetScenarios, ...(publishedPlan ? { publishedPlan } : {}) };
     },
     getState: readState,
+    jobStreet(jobId: string): string | undefined {
+      return jobStreet.get(jobId)?.street_id as string | undefined;
+    },
+    hasStreet(streetId: string) {
+      return Boolean(selectStreet.get(streetId));
+    },
     applyDelay({ jobId, days }: Delay) {
       if (!isValidDelayDays(days)) {
         throw new RangeError(`Delay days must be an integer from 1 to ${MAX_DELAY_DAYS}`);
       }
-      if (Number(writeDelay.run(days, jobId).changes) === 0) throw new RangeError(`Unknown job: ${jobId}`);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const streetId = activeJobStreet.get(jobId)?.street_id as string | undefined;
+        if (!streetId) throw new RangeError(`Unknown job: ${jobId}`);
+        const existing = db.prepare('SELECT days FROM delays WHERE job_id = ?').get(jobId)?.days;
+        db.prepare('DELETE FROM delays WHERE job_id = ?').run(jobId);
+        db.prepare('INSERT INTO delays VALUES (?, ?)').run(jobId, days);
+        if (existing !== days) clearPublished.run(streetId);
+        db.exec('COMMIT');
+        return streetId;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     },
-    reset() {
-      db.exec('DELETE FROM delays WHERE id = 1');
+    reset(streetId?: string, jobId?: string) {
+      const scope = streetId ?? readState().streetId;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare(`
+          DELETE FROM delays WHERE job_id IN (
+            SELECT id FROM jobs WHERE street_id = ? AND (? IS NULL OR id = ?)
+          )
+        `).run(scope, jobId ?? null, jobId ?? null);
+        clearPublished.run(scope);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    listPlans(): StreetPlanSummary[] {
+      const rows = db.prepare(`
+        SELECT s.id, s.name, count(j.id) AS jobCount, p.street_id IS NOT NULL AS published
+        FROM streets s JOIN jobs j ON j.street_id = s.id
+        LEFT JOIN published_plans p ON p.street_id = s.id
+        GROUP BY s.id ORDER BY s.name, s.id
+      `).all() as unknown as (Omit<StreetPlanSummary, 'published'> & { published: number })[];
+      return rows.map(({ published, ...row }) => ({ ...row, published: Boolean(published) }));
+    },
+    listJobs(): Job[] {
+      return this.listPlans().flatMap(({ id }) => {
+        const { jobs, futureJobs } = readState(id);
+        return [...jobs, ...futureJobs];
+      });
+    },
+    listPermitAreas(): PermitArea[] {
+      const rows = db.prepare('SELECT road_id AS roadId, polygon FROM permit_areas ORDER BY road_id').all() as
+        { roadId: string; polygon: string }[];
+      return rows.map(({ roadId, polygon }) => ({ roadId, polygon: JSON.parse(polygon) as PermitArea['polygon'] }));
+    },
+    listRoads(search?: string, id?: string, bbox?: [number, number, number, number]): Road[] {
+      const needle = search?.trim().toLocaleLowerCase('tr') ?? '';
+      const [south, west, north, east] = bbox ?? [-90, -180, 90, 180];
+      const rows = db.prepare(`
+        SELECT s.id, s.name, g.highway, g.lines
+        FROM road_geometry g JOIN streets s ON g.street_id = s.id
+        WHERE (? IS NULL OR s.id = ?) AND instr(g.search_name, ?) > 0
+          AND g.north >= ? AND g.east >= ? AND g.south <= ? AND g.west <= ?
+        ORDER BY s.name, s.id LIMIT ?
+      `).all(id ?? null, id ?? null, needle, south, west, north, east, bbox && !needle ? 6000 : 100) as unknown as
+        (Omit<Road, 'lines'> & { lines: string })[];
+      return rows.map(({ lines, ...row }) => ({ ...row, lines: JSON.parse(lines) as Road['lines'] }));
+    },
+    assignJob(jobId: string, streetId: string) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const current = jobStreet.get(jobId)?.street_id as string | undefined;
+        if (!current || !selectStreet.get(streetId)) throw new RangeError('Unknown job or street');
+        if (current !== streetId) {
+          if (db.prepare('SELECT 1 FROM job_dependencies WHERE job_id = ? OR depends_on = ?').get(jobId, jobId)) {
+            throw new RangeError('Move dependent jobs together by removing cross-street dependencies first');
+          }
+          if (db.prepare(`
+            SELECT 1 FROM jobs j JOIN jobs existing ON existing.street_id = ?
+            WHERE j.id = ? AND j.final_asphalt = 1 AND j.planned_day IS NULL
+              AND existing.final_asphalt = 1 AND existing.planned_day IS NULL
+          `).get(streetId, jobId)) throw new RangeError('This street already has a final asphalt job');
+          db.prepare('UPDATE jobs SET street_id = ? WHERE id = ?').run(streetId, jobId);
+          clearPublished.run(current);
+          clearPublished.run(streetId);
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    publish(streetId: string, plan: Plan) {
+      db.prepare(`
+        INSERT INTO published_plans (street_id, plan_json) VALUES (?, ?)
+        ON CONFLICT(street_id) DO UPDATE SET plan_json = excluded.plan_json
+      `).run(streetId, JSON.stringify(plan));
     },
     close() {
       db.close();

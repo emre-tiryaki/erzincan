@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { demoDelay } from '../../shared/demo-data.ts';
+import { demoDelay } from '../../tests/planning-fixtures.ts';
 import { buildApp } from './app.ts';
 import type { Option, Plan } from './domain/types.ts';
 

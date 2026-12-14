@@ -96,28 +96,32 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
   return v;
 }
 
-export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
+export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = [], otherDelays: Delay[] = []): Option[] {
   if (!jobs.some((j) => j.id === delay.jobId)) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
   if (!isValidDelayDays(delay.days))
     throw new RangeError(`Gecikme günü pozitif tam sayı olmalı ve ${MAX_DELAY_DAYS} günü aşmamalı`);
-  return optionsFor(jobs, delay, ban, future);
+  return optionsFor(jobs, delay, ban, future, otherDelays);
 }
 
 const BREAKPOINT_LABELS = { absorbed: 'Plan esner', 'winter-ban': 'Kış yasağına girer, iş bahara kalır' };
 
 // Kırılma noktaları: 0..maxDays gün gecikmede kurallara uyan en ucuz seçeneğin sonucu, ardışık aynı sonuçlar tek aralık.
-export function findBreakpoints(jobs: Job[], jobId: string, ban?: WinterBan, maxDays = 60): Breakpoint[] {
+export function findBreakpoints(
+  jobs: Job[], jobId: string, ban?: WinterBan, maxDays = 60,
+  future: Job[] = [], optionId?: Option['id'], otherDelays: Delay[] = [],
+): Breakpoint[] {
   if (!jobs.some((j) => j.id === jobId)) throw new Error(`Bilinmeyen iş: ${jobId}`);
   const initial = buildInitialPlan(jobs, ban);
   const bands: Breakpoint[] = [];
   for (let days = 0; days <= maxDays; days++) {
-    const best = days
-      ? optionsFor(jobs, { jobId, days }, ban)
-          .filter((o) => !o.violations.length)
-          .sort((a, b) => a.cost - b.cost)[0]
-      : undefined;
+    const candidates = days || otherDelays.length ? optionsFor(jobs, { jobId, days }, ban, future, otherDelays) : [];
+    const best = optionId
+      ? candidates.find((o) => o.id === optionId)
+      : candidates.filter((o) => !o.violations.length).sort((a, b) => a.cost - b.cost)[0];
     const digs = best ? best.excavationCount - initial.excavationCount : 0;
-    const kind: Breakpoint['kind'] = best?.winterBan ? 'winter-ban' : digs > 0 ? 'extra-digs' : 'absorbed';
+    const kind: Breakpoint['kind'] =
+      (days || otherDelays.length) && !best ? 'unavailable' :
+      best?.winterBan ? 'winter-ban' : digs > 0 ? 'extra-digs' : best?.delayDays ? 'delayed' : 'absorbed';
     const extraDigs = kind === 'extra-digs' ? digs : 0;
     const last = bands.at(-1);
     if (last && last.kind === kind && last.extraDigs === extraDigs) last.toDays = days;
@@ -127,20 +131,25 @@ export function findBreakpoints(jobs: Job[], jobId: string, ban?: WinterBan, max
         toDays: days,
         kind,
         extraDigs,
-        label: kind === 'extra-digs' ? `+${extraDigs} kazı` : BREAKPOINT_LABELS[kind],
+        label: kind === 'extra-digs' ? `+${extraDigs} kazı` :
+          kind === 'delayed' ? 'Bitiş gecikir' : kind === 'unavailable' ? 'Seçenek üretilemedi' : BREAKPOINT_LABELS[kind],
       });
   }
   return bands;
 }
 
 // Gün sınırı denetlenmez: kırılma noktası taraması bildirilebilir gecikmenin ötesine bakar.
-function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
+function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = [], otherDelays: Delay[] = []): Option[] {
   const byId = new Map([...jobs, ...future].map((j) => [j.id, j]));
   const delayed = jobs.find((j) => j.id === delay.jobId)!;
 
   const initial = buildInitialPlan(jobs, ban);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
   const ready: Ready = { [delay.jobId]: readyDay };
+  for (const other of otherDelays) {
+    const scheduled = initial.jobs.find((job) => job.jobId === other.jobId);
+    if (scheduled && other.jobId !== delay.jobId) ready[other.jobId] = scheduled.startDay + other.days;
+  }
   const initialOrder = initial.jobs.map((s) => byId.get(s.jobId)!);
 
   // Gecikmeli işin önüne alınan işler (ilk planda arkasındaydılar).

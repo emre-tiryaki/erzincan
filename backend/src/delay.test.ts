@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { demoDelay, demoJobs } from '../../tests/planning-fixtures.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
 import { breakPlan } from './delay.ts';

@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { resetDelay, type Delay } from './api.ts';
+import {
+  assignJob, fetchJobs, fetchRoads, fetchStreetPlans, publishPlan, resetDelay,
+  type Delay, type Job, type Road, type StreetPlanSummary,
+} from './api.ts';
 import { Notice, PlanDataLoader, useOptions, usePlanData, useReplan } from './plan-data.tsx';
-import type { Assignment } from './data/roads.ts';
 import { go, useRoute } from './route.ts';
 import { Sidebar } from './components/Sidebar.tsx';
 import { MapPage, MapPanel } from './pages/MapPage.tsx';
@@ -11,41 +13,86 @@ import { DelayPage, DelayPanel } from './pages/DelayPage.tsx';
 import { OptionsPage } from './pages/OptionsPage.tsx';
 
 export function App() {
+  const [streetId, setStreetId] = useState<string>();
+  const [roadId, setRoadId] = useState<string | null>(null);
+  const [roads, setRoads] = useState<Road[]>([]);
+  const [catalog, setCatalog] = useState<{ jobs: Job[]; plans: StreetPlanSummary[] }>();
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let stale = false;
+    fetchRoads().then((data) => !stale && setRoads(data), () => !stale && setError('Sokaklar yüklenemedi.'));
+    return () => { stale = true; };
+  }, []);
+  useEffect(() => {
+    let stale = false;
+    Promise.all([fetchJobs(), fetchStreetPlans()]).then(
+      ([jobs, plans]) => !stale && setCatalog({ jobs, plans }),
+      () => !stale && setError('İşler yüklenemedi.'),
+    );
+    return () => { stale = true; };
+  }, [revision]);
+
   return (
     <MotionConfig reducedMotion="user">
-      <PlanDataLoader>{(activeDelay) => <DemoWorkspace activeDelay={activeDelay} />}</PlanDataLoader>
+      {error || !catalog || roads.length === 0 ? <Notice error={error} /> : (
+        <PlanDataLoader key={streetId ?? 'default'} streetId={streetId} revision={revision}>
+          {(activeDelay) => (
+            <Workspace
+              activeDelay={activeDelay} roads={roads} plans={catalog.plans} allJobs={catalog.jobs}
+              roadId={roadId} setRoadId={setRoadId} setStreetId={setStreetId} reload={() => setRevision((n) => n + 1)}
+            />
+          )}
+        </PlanDataLoader>
+      )}
     </MotionConfig>
   );
 }
 
-function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
-  const { suggestedDelay, jobs } = usePlanData();
+function Workspace({ activeDelay, roads, plans, allJobs, roadId, setRoadId, setStreetId, reload }: {
+  activeDelay: Delay | null;
+  roads: Road[];
+  plans: StreetPlanSummary[];
+  allJobs: Job[];
+  roadId: string | null;
+  setRoadId: (id: string) => void;
+  setStreetId: (id: string) => void;
+  reload: () => void;
+}) {
+  const { suggestedDelay, jobs, streets } = usePlanData();
+  const streetId = streets[0]?.id;
   const defaultDelay = suggestedDelay ?? (jobs[0] ? { jobId: jobs[0].id, days: 1 } : null);
   const route = useRoute();
   const [delay, setDelay] = useState<Delay | null>(activeDelay ?? defaultDelay);
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
-  const [roadId, setRoadId] = useState<string | null>(null);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const replanned = useReplan(route === 'gecikme' ? delay : null);
-  const options = useOptions(route === 'secenekler');
+  const selectedDelay = delay && jobs.some((job) => job.id === delay.jobId) ? delay : defaultDelay;
+  const replanned = useReplan(route === 'gecikme' ? selectedDelay : null);
+  const options = useOptions(route === 'secenekler', streetId, selectedDelay?.jobId);
 
   const page = {
-    harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
+    harita: <MapPage roadId={roadId} onSelect={setRoadId} roads={roads} plans={plans} />,
     plan: <PlanPage />,
-    gecikme: delay ? <DelayPage replanned={replanned} /> : <Notice error="İlk planda geciktirilebilecek iş yok." />,
+    gecikme: selectedDelay ? <DelayPage replanned={replanned} /> : <Notice error="Bu sokakta geciktirilebilecek iş yok." />,
     secenekler: (
       <OptionsPage
         data={options.data}
         error={options.error}
         resetting={resetting}
         resetError={resetError}
+        onPublish={async (optionId) => {
+          if (!streetId || !options.data?.delay) return;
+          await publishPlan(streetId, options.data.delay, optionId);
+          reload();
+          go('plan');
+        }}
         onReset={async () => {
           setResetting(true);
           setResetError(undefined);
           try {
-            await resetDelay();
+            await resetDelay(streetId, options.data?.delay?.jobId);
             setDelay(defaultDelay);
+            reload();
             go('plan');
           } catch {
             setResetError('Demo sıfırlanamadı. Tekrar deneyin.');
@@ -63,13 +110,21 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
       <MapPanel
         roadId={roadId}
         onRoadChange={setRoadId}
-        assignments={assignments}
-        onAssign={(a) => setAssignments((list) => [...list, a])}
+        roads={roads}
+        jobs={allJobs}
+        onAssign={async (id, jobId) => {
+          await assignJob(id, jobId);
+          reload();
+        }}
+        onViewPlan={() => {
+          if (roadId) setStreetId(roadId);
+          go('plan');
+        }}
       />
     ),
-    gecikme: delay ? (
+    gecikme: selectedDelay ? (
       <DelayPanel
-        delay={delay}
+        delay={selectedDelay}
         replanned={replanned}
         onChange={setDelay}
         onReplan={() => go('secenekler')}
@@ -87,7 +142,14 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
           }`}
         >
         {route !== 'harita' && (
-          <nav aria-label="Demo adımları" className="flex flex-wrap gap-4 border-b border-outline-variant px-8 py-3 text-label-lg">
+          <nav aria-label="Plan adımları" className="flex flex-wrap gap-4 border-b border-outline-variant px-8 py-3 text-label-lg">
+            <label>
+              Çalışma atanan sokaklar
+              <select className="ml-2" value={streetId ?? ''} onChange={(event) => setStreetId(event.target.value)}>
+                {!plans.some((item) => item.id === streetId) && <option value={streetId ?? ''}>{streets[0]?.name ?? 'Sokak seçin'}</option>}
+                {plans.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.jobCount} iş){item.published ? ' · Geçerli plan var' : ''}</option>)}
+              </select>
+            </label>
             {([
               ['plan', 'İlk plan'],
               ['gecikme', 'Gecikme ve çakışmalar'],
