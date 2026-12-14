@@ -15,7 +15,7 @@ Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'ta
 - Her sokağın kendi ekibi vardır. Bir sokağın işleri ardışık yürür, farklı sokakların işleri paralel yürür. Bir sokaktaki gecikme başka sokağın işlerini kaydırmaz; yalnızca `dependsOn` ile bağlı işler sokaklar arasında birbirini bekler. Demo tek sokakta geçer.
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
-- Demo planı 14 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
+- Demo planı 9 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
 - Gecikme `{ jobId, days }` şeklinde verilir. `days`, 1 ile 14 arasında bir tam sayıdır. İş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 
 ## Tahmini maliyet
@@ -39,7 +39,7 @@ Toplam maliyet, iş bedelleri ile bu üç kalemin toplamıdır. Nihai asfalt iş
 
 ### Kış kazı yasağı
 
-Büyükşehirler kışın yeni kazıya izin vermez. Yasak dönemi `WinterBan { startDay, endDay }` ile verilir (`endDay` hariç). Demo değeri `demoWinterBan`: 1 Aralık (17. gün) – 28 Şubat, 1 Mart 2027 (107. gün) serbest.
+Büyükşehirler kışın yeni kazıya izin vermez. Yasak dönemi `WinterBan { startDay, endDay }` ile verilir (`endDay` hariç). Demo değeri `demoWinterBan`: 1 Aralık (22. gün) – 28 Şubat, 1 Mart 2027 (112. gün) serbest. İlk plan 17. günde biter; yasağa 5 gün pay kalır.
 
 - Acil olmayan bir iş yasak dönemine taşarsa başlangıcı `endDay` gününe kayar.
 - Acil işler muaftır, yasakta da yapılır.
@@ -47,7 +47,7 @@ Büyükşehirler kışın yeni kazıya izin vermez. Yasak dönemi `WinterBan { s
 
 `buildInitialPlan(jobs, ban?)` ve `generateOptions(jobs, delay, ban?)` yasağı isteğe bağlı parametre olarak alır. Backend yasak aralığını SQLite'taki plan ayarlarından alır.
 
-Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winterBan` alanı `true` olur. Gerekçe bahara kayan işleri ve gerçek gecikmeyi yazar ("… kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 97 gün").
+Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winterBan` alanı `true` olur. Gerekçe bahara kayan işleri ve gerçek gecikmeyi yazar ("… kış yasağına girdi ve 112. güne kaydı; gerçek gecikme 97 gün").
 
 `checkRules(jobs, plan)` bir planın ihlallerini listeler.
 
@@ -110,7 +110,7 @@ Gecikme olmadan önce uyarır: "Bu iş kaç gün gecikirse plan çöker?"
   - `absorbed` ("Plan esner"): ek kazı ya da yasak yok.
 - Aynı sonucu veren ardışık günler `{ fromDays, toDays, kind, extraDigs, label }` aralığında birleşir. `extraDigs` yalnızca `extra-digs` için doludur, diğer türlerde 0'dır.
 
-Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–60 gün kış yasağı.** Kanalizasyon 4 günlük beklemeyi doldurur. 5 günden fazla gecikmede asfalt ilk planın bitişini (17. gün = yasağın başı) aşar ve bahara kalır. Bu yüzden demoda "+1 kazı" aralığı oluşmaz. Yasak verilmezse sonuç 0–4 esner, 5–60 +1 kazı olur.
+Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–9 gün +1 kazı, 10–60 gün kış yasağı.** Kanalizasyon 4 günlük beklemeyi doldurur. 5–9 günlük gecikmede kurallara uygun plan bir geçici kapatmayla (ek kazı) yasaktan önce biter. 10 gün ve üstünde asfalt yasağın başını (22. gün) aşar ve bahara kalır. Yasak verilmezse sonuç 0–4 esner, 5–60 +1 kazı olur.
 
 **Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
 
@@ -122,14 +122,14 @@ Harita ekranı bu fonksiyonu veritabanındaki tüm işlerle (ilk plan ve ileri t
 
 ## Demo senaryosu
 
-İçme suyu işi 6 gün gecikir. İlk plan 17. günde, yani yasak başlamadan biter. Gecikme A ve C'deki işleri yasağa iter; 6 günlük gecikme gerçekte ~3 aya döner:
+İçme suyu işi 6 gün gecikir. İlk plan 17. günde, yani yasaktan 5 gün önce biter. Kurallara uygun C ve D yasaktan önce biter; beklemek (A) ise asfaltı yasağa iter ve 6 günlük gecikme gerçekte ~3 aya döner:
 
 | | Bitiş | Gecikme | Kazı | Maliyet | Kış yasağı |
 | --- | --- | --- | --- | --- | --- |
 | İlk plan | 17. gün | – | 1 | 950.000 TL | – |
-| A | 114. gün | +97 | 3 | 2.070.000 TL | Elektrik, fiber, asfalt kayar |
+| A | 114. gün | +97 | 3 | 2.070.000 TL | Asfalt kayar |
 | B | 17. gün | +0 | 1 | 950.000 TL | Girmez |
-| C | 109. gün | +92 | 3 | 2.020.000 TL | Asfalt kayar |
-| D | 111. gün | +94 | 3 | 2.100.000 TL | Fiber genişletme, asfalt kayar |
+| C | 19. gün | +2 | 2 | 1.045.000 TL | Girmez |
+| D | 21. gün | +4 | 2 | 1.125.000 TL | Girmez |
 
-D, 150. günde ayrı kazıyla yapılacak fiber genişletmeyi C'nin hendeğine alır: C + ayrı fiber kazısı 4 kazı ve 2.155.000 TL tutarken D 3 kazı ve 2.100.000 TL tutar (1 kazı, 55.000 TL tasarruf).
+D, 150. günde ayrı kazıyla yapılacak fiber genişletmeyi C'nin hendeğine alır: C + ayrı fiber kazısı 3 kazı ve 1.180.000 TL tutarken D 2 kazı ve 1.125.000 TL tutar (1 kazı, 55.000 TL tasarruf).

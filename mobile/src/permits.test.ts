@@ -1,7 +1,7 @@
 import { onTime, quietStreet } from './fixtures.ts';
 import { checkPermit, distanceToStreet, PERMIT_BUFFER_M, type LatLng } from './permits.ts';
 
-const today = new Date(2026, 10, 21);
+const today = new Date(2026, 10, 16);
 const street = onTime.streets[0]; // its line runs east along latitude 39.746
 const metresNorth = (m: number): LatLng => [39.746 + m / 111_320, 39.501];
 

@@ -50,7 +50,7 @@ Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağl
 
 Aşağıdaki adımlar veritabanında testlerdeki kayıtların (`shared/test-data.ts`) bulunduğunu varsayar. Uygulama bu kayıtları kendisi yüklemez.
 
-1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.
+1. **Planı Gör** ile ilk planı açın. Demo takvimi 9 Kasım 2026'da başlar.
 2. **Gecikme Bildir** ile içme suyu işinin altı günlük gecikmesini açın. Kanalizasyon ve elektrik işleriyle oluşan iki çakışmayı kontrol edin.
    Sağ paneldeki **Kırılma noktaları** kaydırıcısıyla erken uyarıyı gösterin: içme suyu işi 0–4 gün gecikirse plan esner, 5 gün ve üstünde iş kış yasağı nedeniyle bahara kalır.
 3. **Yeniden Planla** ile A, B, C ve D seçeneklerini karşılaştırın. A ve C, kış kazı yasağı nedeniyle mart ayına sarkar. B saha doğrulaması gerektirir. C, kurallara uyan en düşük maliyetli seçenek olarak vurgulanır. D, 150. günde ayrıca kazılacak fiber genişletmeyi aynı hendeğe alır ve gerekçede kazı ile TL tasarrufunu yazar.

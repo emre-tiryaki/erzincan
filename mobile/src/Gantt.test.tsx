@@ -3,7 +3,7 @@ import { streetWorks } from './neighborhood.ts';
 import { delayed } from './fixtures.ts';
 import { Gantt } from './Gantt.tsx';
 
-const today = new Date(2026, 10, 21); // day 7 of the test plan: works are running
+const today = new Date(2026, 10, 16); // day 7 of the test plan: works are running
 const after = new Date(2026, 11, 14); // after the delayed plan ends
 
 describe('Gantt', () => {

@@ -113,9 +113,10 @@ export const demoFutureJobs: Job[] = [
 // Demo gecikmesi: su işi 6 gün gecikir.
 export const demoDelay: Delay = { jobId: 'icme-suyu', days: 6 };
 
-// Demo planı 14 Kasım 2026'da başlar. Kış yasağı 1 Aralık (17. gün) – 28 Şubat; 1 Mart 2027 (107. gün) serbest.
-export const demoStartDate = '2026-11-14';
-export const demoWinterBan: WinterBan = { startDay: 17, endDay: 107 };
+// Demo planı 9 Kasım 2026'da başlar. Kış yasağı 1 Aralık (22. gün) – 28 Şubat; 1 Mart 2027 (112. gün) serbest.
+// İlk plan 17. günde biter: yasağa 5 gün pay kalır, kısa gecikmeyi kurallara uygun seçenekler yasaktan önce bitirir.
+export const demoStartDate = '2026-11-09';
+export const demoWinterBan: WinterBan = { startDay: 22, endDay: 112 };
 
 // Everything above as one database content, for buildApp and createDemoStore in tests.
 export const demoData = {

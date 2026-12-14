@@ -120,6 +120,19 @@ test('kış yasağı: yasağa düşen iş bahara kayar, gerçek gecikme ve gerek
   for (const o of options.filter((o) => !o.winterBan)) assert.doesNotMatch(o.rationale, /kış yasağı/);
 });
 
+// #91: ilk plan ile yasak arasında pay var; demo gecikmesinde kurallara uygun seçenekler yasaktan önce biter.
+test('kış yasağı: demo gecikmesinde C ve D yasağa girmez, beklemek (A) bahara kalır', () => {
+  assert.ok(buildInitialPlan(demoJobs, demoWinterBan).finishDay < demoWinterBan.startDay);
+  const options = generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs);
+  const by = (id: string) => options.find((o) => o.id === id)!;
+  assert.deepEqual(
+    options.map((o) => [o.id, o.winterBan]),
+    [['A', true], ['B', false], ['C', false], ['D', false]],
+  );
+  assert.equal(by('C').finishDay, 19);
+  assert.deepEqual(by('C').violations, []);
+});
+
 test('kış yasağı: acil iş kaymaz, nihai asfalt yine en son', () => {
   const ban = { startDay: 0, endDay: 50 };
   const plan = buildInitialPlan(demoJobs, ban);
@@ -162,10 +175,11 @@ test('öne çekme: başka sokaktaki ileri tarihli iş öne çekilmez', () => {
 const bandsOf = (bands: ReturnType<typeof findBreakpoints>) =>
   bands.map(({ fromDays, toDays, kind, extraDigs }) => ({ fromDays, toDays, kind, extraDigs }));
 
-test('findBreakpoints: su işi demo yasağıyla 0–4 gün esner, 5–60 gün kış yasağına girer', () => {
+test('findBreakpoints: su işi demo yasağıyla 0–4 gün esner, 5–9 gün +1 kazı, 10–60 gün kış yasağına girer', () => {
   assert.deepEqual(bandsOf(findBreakpoints(demoJobs, 'icme-suyu', demoWinterBan)), [
     { fromDays: 0, toDays: 4, kind: 'absorbed', extraDigs: 0 },
-    { fromDays: 5, toDays: 60, kind: 'winter-ban', extraDigs: 0 },
+    { fromDays: 5, toDays: 9, kind: 'extra-digs', extraDigs: 1 },
+    { fromDays: 10, toDays: 60, kind: 'winter-ban', extraDigs: 0 },
   ]);
 });
 
@@ -365,9 +379,13 @@ test('urgent-first: work started before the urgent job is ready but still runnin
 });
 
 test('urgent-first: work pushed past the winter ban does not hold the street for an urgent repair inside the ban', () => {
-  const jobs = [line('fiber', 0.5, 's', { durationDays: 2, earliestDay: 16 }), line('ariza', 0.8, 's', { urgent: true, earliestDay: 20 })];
+  const { startDay } = demoWinterBan;
+  const jobs = [
+    line('fiber', 0.5, 's', { durationDays: 2, earliestDay: startDay - 1 }),
+    line('ariza', 0.8, 's', { urgent: true, earliestDay: startDay + 3 }),
+  ];
   const plan = buildInitialPlan(jobs, demoWinterBan);
-  assert.equal(startOf(plan, 'ariza'), 20);
+  assert.equal(startOf(plan, 'ariza'), startDay + 3);
   assert.equal(startOf(plan, 'fiber'), demoWinterBan.endDay);
   assert.deepEqual(checkRules(jobs, plan), []);
 });
