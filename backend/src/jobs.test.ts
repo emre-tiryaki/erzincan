@@ -48,6 +48,14 @@ describe('POST /jobs', () => {
     expect(body.agencies).toHaveLength(1);
   });
 
+  it('reuses one agency for names that differ only in case', async () => {
+    const app = buildApp({ logger: false });
+    await post(app, { ...job, agencyName: 'ASKİ' });
+    const body = (await post(app, { ...job, agencyName: 'Aski' })).json();
+
+    expect(body.agencies).toHaveLength(1);
+  });
+
   it('keeps a job with a start day out of the initial plan as a later dated job', async () => {
     const app = buildApp({ logger: false });
     const body = (await post(app, { ...job, plannedDay: 30 })).json();

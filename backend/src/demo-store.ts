@@ -65,7 +65,6 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   `);
 
   const hasStreet = db.prepare('SELECT 1 FROM streets WHERE id = ?');
-  const agencyByName = db.prepare('SELECT id FROM agencies WHERE name = ?');
   const hasAgency = db.prepare('SELECT 1 FROM agencies WHERE id = ?');
   const hasJob = db.prepare('SELECT 1 FROM jobs WHERE id = ?');
   const insertAgency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
@@ -87,11 +86,8 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
     db.exec('BEGIN IMMEDIATE');
     try {
       const name = job.agencyName.trim();
-      let agencyId = (agencyByName.get(name) as { id: string } | undefined)?.id;
-      if (!agencyId) {
-        agencyId = freeId(slug(name), hasAgency);
-        insertAgency.run(agencyId, name);
-      }
+      const agencyId = slug(name);
+      if (!hasAgency.get(agencyId)) insertAgency.run(agencyId, name);
       const id = freeId(slug(job.type), hasJob);
       insertJob.run(
         id,
