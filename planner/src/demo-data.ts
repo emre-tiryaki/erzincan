@@ -1,10 +1,11 @@
-import type { Job } from './types.ts';
+import type { Job } from '../../shared/types.ts';
 
 // Sentetik demo verisi: tek sokak, birkaç kurumun işleri ve nihai asfalt.
 export const demoJobs: Job[] = [
   {
     id: 'dogalgaz-ariza',
-    agency: 'Doğalgaz dağıtım',
+    streetId: 'demo-sokak',
+    agencyId: 'dogalgaz',
     type: 'Doğalgaz arıza onarımı',
     depth: 'shallow',
     durationDays: 1,
@@ -13,7 +14,8 @@ export const demoJobs: Job[] = [
   },
   {
     id: 'icme-suyu',
-    agency: 'Su ve kanalizasyon idaresi',
+    streetId: 'demo-sokak',
+    agencyId: 'su-kanalizasyon',
     type: 'İçme suyu hattı',
     depth: 'deep',
     durationDays: 5,
@@ -22,7 +24,8 @@ export const demoJobs: Job[] = [
   },
   {
     id: 'kanalizasyon',
-    agency: 'Su ve kanalizasyon idaresi',
+    streetId: 'demo-sokak',
+    agencyId: 'su-kanalizasyon',
     type: 'Kanalizasyon hattı',
     depth: 'deep',
     durationDays: 4,
@@ -31,17 +34,28 @@ export const demoJobs: Job[] = [
   },
   {
     id: 'elektrik',
-    agency: 'Elektrik dağıtım',
+    streetId: 'demo-sokak',
+    agencyId: 'elektrik',
     type: 'Elektrik kablosu',
     depth: 'shallow',
     durationDays: 3,
     cost: 120_000,
     urgent: false,
   },
-  { id: 'fiber', agency: 'Telekom', type: 'Fiber hat', depth: 'shallow', durationDays: 2, cost: 60_000, urgent: false },
+  {
+    id: 'fiber',
+    streetId: 'demo-sokak',
+    agencyId: 'telekom',
+    type: 'Fiber hat',
+    depth: 'shallow',
+    durationDays: 2,
+    cost: 60_000,
+    urgent: false,
+  },
   {
     id: 'asfalt',
-    agency: 'Belediye',
+    streetId: 'demo-sokak',
+    agencyId: 'belediye',
     type: 'Nihai asfalt',
     depth: 'surface',
     durationDays: 2,

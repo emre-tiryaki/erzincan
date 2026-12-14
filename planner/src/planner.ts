@@ -1,4 +1,4 @@
-import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation } from './types.ts';
+import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation } from '../../shared/types.ts';
 
 // Sentetik maliyetler (TL).
 export const EXCAVATION_COST = 50_000; // sokağı bir kez açıp kapatmak
@@ -8,7 +8,7 @@ type Ready = Record<string, number>; // işin başlayabileceği en erken gün
 
 const rank = (j: Job) => (j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth]);
 
-// shortcut: tek sokak, tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
+// shortcut: tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
 function inOrder(order: Job[], ready: Ready): ScheduledJob[] {
   let t = 0;
   return order.map((j) => {
@@ -27,8 +27,8 @@ function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean): ScheduledJo
     const left = jobs.filter((j) => !done.has(j.id));
     const eligible = left
       .filter((j) => (j.dependsOn ?? []).every((d) => done.has(d)))
-      .filter((j) => !j.finalAsphalt || left.length === 1)
-      .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.depth === 'deep'))
+      .filter((j) => !j.finalAsphalt || !left.some((o) => o !== j && o.streetId === j.streetId))
+      .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.streetId === j.streetId && o.depth === 'deep'))
       .sort((a, b) => rank(a) - rank(b));
     if (!eligible.length) throw new Error('Plan kurulamadı: döngüsel ya da eksik bağımlılık');
     const job = eligible.find((j) => (ready[j.id] ?? 0) <= t);
@@ -46,7 +46,15 @@ function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean): ScheduledJo
 // shortcut: arada boş gün kalırsa sokağın geçici kapatıldığı ve yeniden kazıldığı varsayılır.
 function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
   const sorted = [...scheduled].sort((a, b) => a.startDay - b.startDay);
-  const excavationCount = sorted.filter((s, i) => i === 0 || s.startDay > sorted[i - 1].endDay).length;
+  const streetByJob = new Map(jobs.map((job) => [job.id, job.streetId]));
+  const lastEndByStreet = new Map<string, number>();
+  let excavationCount = 0;
+  for (const job of sorted) {
+    const streetId = streetByJob.get(job.jobId)!;
+    const previousEnd = lastEndByStreet.get(streetId);
+    if (previousEnd === undefined || job.startDay > previousEnd) excavationCount++;
+    lastEndByStreet.set(streetId, job.endDay);
+  }
   const finishDay = Math.max(0, ...sorted.map((s) => s.endDay));
   const jobCost = jobs.reduce((sum, j) => sum + j.cost, 0);
   return {
@@ -73,9 +81,9 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
       add('urgent-first', j.id, `Acil iş (${j.type}) başka bir işin arkasına ertelenmiş.`);
     if (!j.urgent && j.depth === 'shallow')
       for (const o of plan.jobs)
-        if (byId.get(o.jobId)!.depth === 'deep' && o.startDay > s.startDay)
+        if (byId.get(o.jobId)!.streetId === j.streetId && byId.get(o.jobId)!.depth === 'deep' && o.startDay > s.startDay)
           add('deep-first', j.id, `Sığ hat (${j.type}), derin hattan (${byId.get(o.jobId)!.type}) önce yapılıyor.`);
-    if (j.finalAsphalt && plan.jobs.some((o) => o !== s && o.endDay > s.startDay))
+    if (j.finalAsphalt && plan.jobs.some((o) => o !== s && byId.get(o.jobId)!.streetId === j.streetId && o.endDay > s.startDay))
       add('asphalt-last', j.id, 'Nihai asfalt son iş değil.');
     for (const d of j.dependsOn ?? [])
       if ((at.get(d)?.endDay ?? Infinity) > s.startDay)
