@@ -16,7 +16,6 @@ const planned = ['M 80 171 L 465 171', 'M 685 171 L 685 551', 'M 225 551 L 580 5
 
 export function MapPage() {
   const [zoom, setZoom] = useState(1);
-  const plan = getPlan();
 
   return (
     <div className="flex min-h-screen flex-1">
@@ -90,11 +89,18 @@ export function MapPage() {
         </div>
       </div>
       </div>
+    </div>
+  );
+}
 
-      <section aria-label="Seçili sokak detayları" className="z-10 flex w-[380px] shrink-0 flex-col p-6 pl-0">
-        <div className="flex flex-1 flex-col justify-between gap-6 rounded-lg border border-outline-variant bg-surface p-6 shadow-card">
+// Shown in the app's right rail, beside the content sheet.
+export function MapPanel() {
+  const plan = getPlan();
+
+  return (
+        <section aria-label="Seçili sokak detayları" className="flex flex-1 flex-col justify-between gap-6">
           <div className="flex flex-col gap-6">
-            <header className="flex flex-col gap-1 border-b border-outline-variant pb-4">
+            <header className="flex flex-col gap-1 border-b border-black/10 pb-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-headline-md">Örnek Sokak</h2>
                 <Badge tone="accent">{jobs.length} iş</Badge>
@@ -128,13 +134,11 @@ export function MapPage() {
               </div>
             </div>
           </div>
-          <div className="border-t border-outline-variant pt-4">
+          <div className="border-t border-black/10 pt-4">
             <Button className="w-full" onClick={() => go('plan')}>
               Planı Gör
             </Button>
           </div>
-        </div>
-      </section>
-    </div>
+        </section>
   );
 }
