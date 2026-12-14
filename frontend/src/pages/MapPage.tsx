@@ -20,11 +20,12 @@ export function MapPage() {
 
   return (
     <div className="flex min-h-screen flex-1">
-      <div className="relative flex-1 overflow-hidden">
+      <div className="flex flex-1 p-6">
+      <div className="relative flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
         <motion.svg
           viewBox="0 0 1120 900"
           preserveAspectRatio="xMidYMid slice"
-          className="block h-full min-h-screen w-full select-none"
+          className="absolute inset-0 block h-full w-full select-none"
           style={{ originX: 0.41, originY: 0.39 }}
           animate={{ scale: zoom }}
           transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
@@ -66,13 +67,13 @@ export function MapPage() {
           </g>
         </motion.svg>
 
-        <div className="glass absolute top-6 left-6 z-10 flex items-center gap-4 rounded-lg border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
+        <div className="glass absolute top-4 left-4 z-10 flex items-center gap-4 rounded-lg border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
           <h1 className="text-title-md">Harita</h1>
           <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
           <span className="text-body-sm text-on-surface-variant tabular-nums">4 planlı sokak</span>
         </div>
 
-        <div className="absolute bottom-6 left-6 z-10 flex items-center gap-2">
+        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2">
           <div className="glass flex items-center gap-4 rounded border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <span className="flex items-center gap-1 text-label-sm">
               <span className="inline-block h-1.5 w-3 rounded-full bg-accent" aria-hidden="true" />
@@ -87,6 +88,7 @@ export function MapPage() {
           <IconButton icon="remove" label="Uzaklaştır" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} />
           <IconButton icon="my_location" label="Seçili sokağa ortala" onClick={() => setZoom(1.5)} />
         </div>
+      </div>
       </div>
 
       <section aria-label="Seçili sokak detayları" className="z-10 flex w-[380px] shrink-0 flex-col p-6 pl-0">
