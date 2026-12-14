@@ -72,7 +72,13 @@ Backend (`backend/`, Fastify; run `npm install` first):
 
 CI (`.github/workflows/ci.yml`) runs `planner` (typecheck + test) and `backend` (typecheck + lint + test) on every PR to `main`.
 
-Frontend commands: add them here when the app is scaffolded.
+Frontend (`frontend/`, Vite + React + TypeScript + Tailwind v4 + Motion):
+
+- Install: `cd frontend && npm install`
+- Dev server: `cd frontend && npm run dev`
+- Test: `cd frontend && npm test`
+- Typecheck: `cd frontend && npm run typecheck`
+- Build: `cd frontend && npm run build`
 
 ## Architecture
 
@@ -81,3 +87,4 @@ Detailed architecture belongs in `docs/` (see Documentation); keep only a short 
 - `shared/`: Common data types and synthetic demo data. See [docs/data-model.md](docs/data-model.md).
 - `backend/`: Fastify API. Endpoints, example requests and responses, and the error shape: [docs/api.md](docs/api.md). `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema). `src/delay.ts`: `POST /delay` (records the delay in the store and returns the broken plan: the delayed job shifted, plus the jobs it now overlaps). `src/reset.ts`: `POST /reset` (clears the delay and returns the initial plan, so the demo replays without a restart). `src/options.ts`: `GET /options` (planner `generateOptions` for the active delay; `{ delay: null, options: [] }` before any delay).
 - `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).
+- `frontend/`: React UI with four hash routes (harita, plan, gecikme, secenekler). Until the API exists, `frontend/src/api.ts` calls the planner directly; swap it for HTTP calls later.
