@@ -2,7 +2,8 @@
 FROM node:22-alpine AS build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+# Cache mount keeps downloaded packages between builds, so a lockfile change does not refetch everything.
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY shared /app/shared
 COPY planner/src /app/planner/src
 COPY frontend ./
