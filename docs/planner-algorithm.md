@@ -4,7 +4,7 @@ Gecikme sonrası yeniden planlama yapan modül. Saf TypeScript ile yazıldı, fr
 
 ```ts
 // backend/src/ altındaki bir modülden
-import { buildInitialPlan, generateOptions } from '../../planner/src/planner.ts';
+import { buildInitialPlan, findBreakpoints, generateOptions } from '../../planner/src/planner.ts';
 import type { Job, Delay, Option } from '../../shared/types.ts';
 ```
 
@@ -89,6 +89,20 @@ Gerekçe ikisini yazar: "… öne çekilir, İçme suyu hattı gecikmesiyle aç�
 Not: D'nin `cost` alanı ileri tarihli işin bedelini de içerdiği için diğer seçeneklerle doğrudan karşılaştırılamaz. Tasarruf gerekçede yazılır.
 
 Bu genel ortak hendek optimizasyonu değildir. Yalnızca gecikme anında, aynı sokaktaki ileri tarihli işi öne çekme önerisidir.
+
+## Kırılma noktaları: `findBreakpoints(jobs, jobId, ban?, maxDays = 60)`
+
+Gecikme olmadan önce uyarır: "Bu iş kaç gün gecikirse plan çöker?"
+
+- İş 0'dan `maxDays` güne kadar her gün gecikmeyle planlanır. 1–14 gün sınırı burada uygulanmaz.
+- 0. gün ilk plandır. Diğer günlerde kurallara uyan (`violations` boş) en ucuz seçeneğe bakılır. İleri tarihli işler verilmez, D seçeneği dahil edilmez.
+- Sonuç üç türden biridir:
+  - `winter-ban` ("Kış yasağına girer, iş bahara kalır"): seçenek kış yasağına giriyor.
+  - `extra-digs` ("+N kazı"): yasak yok ama ilk plana göre N ek kazı gerekiyor.
+  - `absorbed` ("Plan esner"): ek kazı ya da yasak yok.
+- Aynı sonucu veren ardışık günler `{ fromDays, toDays, kind, extraDigs, label }` aralığında birleşir. `extraDigs` yalnızca `extra-digs` için doludur, diğer türlerde 0'dır.
+
+Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–60 gün kış yasağı.** Kanalizasyon 4 günlük beklemeyi doldurur. 5 günden fazla gecikmede asfalt ilk planın bitişini (17. gün = yasağın başı) aşar ve bahara kalır. Bu yüzden demoda "+1 kazı" aralığı oluşmaz. Yasak verilmezse sonuç 0–4 esner, 5–60 +1 kazı olur.
 
 **Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
 

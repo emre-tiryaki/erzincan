@@ -18,6 +18,7 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 | `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. |
 | `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri. |
 | `POST` | `/reset` | Gecikmeyi temizler, ilk planı döndürür. |
+| `GET` | `/breakpoints?jobId=…` | İş 0–60 gün gecikirse planın nasıl değiştiğini aralıklar hâlinde döndürür. |
 
 Demo akışı: `GET /plan` → `POST /delay` → `GET /options` → `POST /reset`.
 
@@ -31,7 +32,7 @@ Tüm hatalar aynı biçimdedir:
 
 | HTTP | `code` | Ne zaman? |
 | ---: | --- | --- |
-| 400 | `VALIDATION_ERROR` | İstek gövdesi şemaya uymuyor. Örneğin alan eksik, tip yanlış veya `days` 1–14 aralığının dışında. |
+| 400 | `VALIDATION_ERROR` | İstek gövdesi ya da sorgu şemaya uymuyor. Örneğin alan eksik, tip yanlış veya `days` 1–14 aralığının dışında. |
 | 400 | `BAD_REQUEST` | Gövde geçerli ama anlamsız, örneğin bilinmeyen `jobId`. |
 | 404 | `NOT_FOUND` | Böyle bir yol yok. |
 | 500 | `INTERNAL_ERROR` | Sunucu hatası. Mesaj her zaman `Internal Server Error`. |
@@ -260,3 +261,29 @@ curl -X POST localhost:3000/reset
 ```
 
 Yanıt için [GET /plan](#get-plan) örneğine bakın.
+
+## GET /breakpoints
+
+Erken uyarı: verilen iş 0–60 gün gecikirse plan ne olur? Sonucun değiştiği yerler aralık (`bands`) olarak döner. Her aralıkta `fromDays`, `toDays` (dahil), `kind` (`absorbed`, `extra-digs`, `winter-ban`), `extraDigs` (yalnızca `extra-digs` için ek kazı sayısı, diğerlerinde 0) ve kullanıcıya gösterilecek `label` vardır. Aktif gecikmeden bağımsızdır. Nasıl hesaplandığı için [planlama algoritması](planner-algorithm.md#kırılma-noktaları-findbreakpointsjobs-jobid-ban-maxdays--60) belgesine bakın.
+
+```bash
+curl 'localhost:3000/breakpoints?jobId=icme-suyu'
+```
+
+```json
+{
+  "jobId": "icme-suyu",
+  "maxDays": 60,
+  "bands": [
+    { "fromDays": 0, "toDays": 4, "kind": "absorbed", "extraDigs": 0, "label": "Plan esner" },
+    { "fromDays": 5, "toDays": 60, "kind": "winter-ban", "extraDigs": 0, "label": "Kış yasağına girer, iş bahara kalır" }
+  ]
+}
+```
+
+Hatalar:
+
+| İstek | HTTP | Yanıt |
+| --- | ---: | --- |
+| `/breakpoints?jobId=yok` | 400 | `{"error":{"code":"BAD_REQUEST","message":"Unknown job: yok"}}` |
+| `/breakpoints` | 400 | `{"error":{"code":"VALIDATION_ERROR","message":"querystring must have required property 'jobId'"}}` |

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
+import { buildInitialPlan, checkRules, findBreakpoints, generateOptions } from './planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
@@ -152,4 +152,45 @@ test('öne çekme: başka sokaktaki ileri tarihli iş öne çekilmez', () => {
   const future = demoFutureJobs.map((j) => ({ ...j, streetId: 'baska-sokak' }));
   assert.ok(!generateOptions(demoJobs, demoDelay, demoWinterBan, future).some((o) => o.id === 'D'));
   assert.ok(!generateOptions(demoJobs, demoDelay).some((o) => o.id === 'D'));
+});
+
+// Kırılma noktaları (#52): 0–60 gün gecikme taranır, sonucun değiştiği yerler aralık olarak döner.
+const bandsOf = (bands: ReturnType<typeof findBreakpoints>) =>
+  bands.map(({ fromDays, toDays, kind, extraDigs }) => ({ fromDays, toDays, kind, extraDigs }));
+
+test('findBreakpoints: su işi demo yasağıyla 0–4 gün esner, 5–60 gün kış yasağına girer', () => {
+  assert.deepEqual(bandsOf(findBreakpoints(demoJobs, 'icme-suyu', demoWinterBan)), [
+    { fromDays: 0, toDays: 4, kind: 'absorbed', extraDigs: 0 },
+    { fromDays: 5, toDays: 60, kind: 'winter-ban', extraDigs: 0 },
+  ]);
+});
+
+test('findBreakpoints: yasak yokken 5. günden itibaren +1 kazı', () => {
+  const bands = findBreakpoints(demoJobs, 'icme-suyu');
+  assert.deepEqual(bandsOf(bands), [
+    { fromDays: 0, toDays: 4, kind: 'absorbed', extraDigs: 0 },
+    { fromDays: 5, toDays: 60, kind: 'extra-digs', extraDigs: 1 },
+  ]);
+  assert.deepEqual(
+    bands.map((b) => b.label),
+    ['Plan esner', '+1 kazı'],
+  );
+});
+
+test('findBreakpoints: aralıklar 0 ile maxDays arasını boşluksuz kapsar', () => {
+  for (const job of demoJobs) {
+    const bands = findBreakpoints(demoJobs, job.id, demoWinterBan, 30);
+    assert.equal(bands[0].fromDays, 0);
+    assert.equal(bands.at(-1)!.toDays, 30);
+    for (let i = 1; i < bands.length; i++) assert.equal(bands[i].fromDays, bands[i - 1].toDays + 1);
+  }
+});
+
+test('findBreakpoints: kış yasağı aralığının etiketi işin bahara kaldığını söyler', () => {
+  const ban = findBreakpoints(demoJobs, 'icme-suyu', demoWinterBan).at(-1)!;
+  assert.equal(ban.label, 'Kış yasağına girer, iş bahara kalır');
+});
+
+test('findBreakpoints: bilinmeyen iş hata fırlatır', () => {
+  assert.throws(() => findBreakpoints(demoJobs, 'yok', demoWinterBan), /Bilinmeyen iş: yok/);
 });

@@ -1,4 +1,4 @@
-import type { Delay, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
+import type { Breakpoint, Delay, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
 import { isValidDelayDays, MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
 
@@ -97,11 +97,46 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
 }
 
 export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
-  const byId = new Map([...jobs, ...future].map((j) => [j.id, j]));
-  const delayed = jobs.find((j) => j.id === delay.jobId);
-  if (!delayed) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
+  if (!jobs.some((j) => j.id === delay.jobId)) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
   if (!isValidDelayDays(delay.days))
     throw new RangeError(`Gecikme günü pozitif tam sayı olmalı ve ${MAX_DELAY_DAYS} günü aşmamalı`);
+  return optionsFor(jobs, delay, ban, future);
+}
+
+const BREAKPOINT_LABELS = { absorbed: 'Plan esner', 'winter-ban': 'Kış yasağına girer, iş bahara kalır' };
+
+// Kırılma noktaları: 0..maxDays gün gecikmede kurallara uyan en ucuz seçeneğin sonucu, ardışık aynı sonuçlar tek aralık.
+export function findBreakpoints(jobs: Job[], jobId: string, ban?: WinterBan, maxDays = 60): Breakpoint[] {
+  if (!jobs.some((j) => j.id === jobId)) throw new Error(`Bilinmeyen iş: ${jobId}`);
+  const initial = buildInitialPlan(jobs, ban);
+  const bands: Breakpoint[] = [];
+  for (let days = 0; days <= maxDays; days++) {
+    const best = days
+      ? optionsFor(jobs, { jobId, days }, ban)
+          .filter((o) => !o.violations.length)
+          .sort((a, b) => a.cost - b.cost)[0]
+      : undefined;
+    const digs = best ? best.excavationCount - initial.excavationCount : 0;
+    const kind: Breakpoint['kind'] = best?.winterBan ? 'winter-ban' : digs > 0 ? 'extra-digs' : 'absorbed';
+    const extraDigs = kind === 'extra-digs' ? digs : 0;
+    const last = bands.at(-1);
+    if (last && last.kind === kind && last.extraDigs === extraDigs) last.toDays = days;
+    else
+      bands.push({
+        fromDays: days,
+        toDays: days,
+        kind,
+        extraDigs,
+        label: kind === 'extra-digs' ? `+${extraDigs} kazı` : BREAKPOINT_LABELS[kind],
+      });
+  }
+  return bands;
+}
+
+// Gün sınırı denetlenmez: kırılma noktası taraması bildirilebilir gecikmenin ötesine bakar.
+function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
+  const byId = new Map([...jobs, ...future].map((j) => [j.id, j]));
+  const delayed = jobs.find((j) => j.id === delay.jobId)!;
 
   const initial = buildInitialPlan(jobs, ban);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
