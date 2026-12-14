@@ -41,19 +41,18 @@ export const planSchema = {
   },
 } as const;
 
+// GET /plan and POST /reset both return the jobs and their initial plan.
+export const planResponseSchema = {
+  type: 'object',
+  required: ['jobs', 'plan'],
+  properties: { jobs: { type: 'array', items: jobSchema }, plan: planSchema },
+} as const;
+
 export async function planRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {
   app.get(
     '/plan',
     {
-      schema: {
-        response: {
-          200: {
-            type: 'object',
-            required: ['jobs', 'plan'],
-            properties: { jobs: { type: 'array', items: jobSchema }, plan: planSchema },
-          },
-        },
-      },
+      schema: { response: { 200: planResponseSchema } },
     },
     async () => store.getPlan(),
   );

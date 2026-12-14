@@ -75,5 +75,5 @@ Frontend commands: add them here when the app is scaffolded.
 Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
 
 - `shared/`: Common data types and synthetic demo data. See [docs/data-model.md](docs/data-model.md).
-- `backend/`: Fastify API. `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema). `src/delay.ts`: `POST /delay` (records the delay in the store and returns the broken plan: the delayed job shifted, plus the jobs it now overlaps).
+- `backend/`: Fastify API. `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema). `src/delay.ts`: `POST /delay` (records the delay in the store and returns the broken plan: the delayed job shifted, plus the jobs it now overlaps). `src/reset.ts`: `POST /reset` (clears the delay and returns the initial plan, so the demo replays without a restart).
 - `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).
