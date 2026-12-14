@@ -23,7 +23,7 @@ describe('api', () => {
       { jobId: 'icme-suyu', withJobId: 'kanalizasyon' },
       { jobId: 'icme-suyu', withJobId: 'elektrik' },
     ]);
-    expect(options.map((o) => o.id)).toEqual(['A', 'B', 'C']);
+    expect(options.map((o) => o.id)).toEqual(['A', 'B', 'C', 'D']);
     expect((await fetchOptions()).delay).toEqual(defaultDelay);
   });
 

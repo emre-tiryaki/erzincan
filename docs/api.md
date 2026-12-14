@@ -16,7 +16,7 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 | `GET` | `/health` | Sunucu ayakta mı? |
 | `GET` | `/plan` | Demo işleri ve ilk plan. |
 | `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. |
-| `GET` | `/options` | Aktif gecikme için A/B/C seçenekleri. |
+| `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri. |
 | `POST` | `/reset` | Gecikmeyi temizler, ilk planı döndürür. |
 
 Demo akışı: `GET /plan` → `POST /delay` → `GET /options` → `POST /reset`.
@@ -124,7 +124,7 @@ Hatalar (durum değişmez):
 
 ## GET /options
 
-Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`) kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. Bu yüzden dizi iki veya üç elemanlı olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
+Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`demoFutureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Bu yüzden dizi bir ile dört eleman arasında olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
 
 Gecikme yokken karşılaştırılacak bir şey yoktur:
 
@@ -218,6 +218,31 @@ curl localhost:3000/options
       "cost": 2020000,
       "violations": [],
       "rationale": "Bekleme süresi kurallara uyan işlerle doldurulur: Kanalizasyon hattı. Kurallara uygundur. Nihai asfalt kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 92 gün. Geçici kapatma nedeniyle 2 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 109. gün (ilk plana göre +92 gün), 3 kazı, tahmini maliyet 2.020.000 TL.",
+      "winterBan": true
+    },
+    {
+      "id": "D",
+      "title": "İleri tarihli işi öne çek, aynı hendeği kullan",
+      "plan": {
+        "jobs": [
+          { "jobId": "dogalgaz-ariza", "startDay": 0, "endDay": 1 },
+          { "jobId": "kanalizasyon", "startDay": 1, "endDay": 5 },
+          { "jobId": "icme-suyu", "startDay": 7, "endDay": 12 },
+          { "jobId": "elektrik", "startDay": 12, "endDay": 15 },
+          { "jobId": "fiber", "startDay": 15, "endDay": 17 },
+          { "jobId": "fiber-genisleme", "startDay": 107, "endDay": 109 },
+          { "jobId": "asfalt", "startDay": 109, "endDay": 111 }
+        ],
+        "finishDay": 111,
+        "excavationCount": 3,
+        "cost": 2100000
+      },
+      "finishDay": 111,
+      "delayDays": 94,
+      "excavationCount": 3,
+      "cost": 2100000,
+      "violations": [],
+      "rationale": "Fiber hat genişletme (150. gün planlı) öne çekilir, İçme suyu hattı gecikmesiyle açılan hendekte yapılır: 1 kazı ve 55.000 TL tasarruf. Kurallara uygundur. Fiber hat genişletme, Nihai asfalt kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 94 gün. Geçici kapatma nedeniyle 2 ek kazı ve yeniden asfaltlama gerekir. Bitiş: 111. gün (ilk plana göre +94 gün), 3 kazı, tahmini maliyet 2.100.000 TL.",
       "winterBan": true
     }
   ]

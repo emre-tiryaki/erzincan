@@ -25,12 +25,13 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `Plan` | `jobs`, `finishDay` | Zamanlanmış iş kayıtları ve son işin bitiş günü. |
 | `Plan` | `excavationCount`, `cost` | Sokak bazında hesaplanan toplam kazı sayısı ve planın tahmini TL maliyeti. |
 | `Delay` | `jobId`, `days` | Geciken iş ve ilk plandaki başlangıcının kaç gün ertelendiği. `days`, 1 ile 14 arasında bir tam sayıdır. |
-| `Option` | `id`, `title`, `plan` | A, B veya C kimliği, görünen başlık ve yeniden hesaplanan plan. |
+| `Option` | `id`, `title`, `plan` | A, B, C veya D kimliği, görünen başlık ve yeniden hesaplanan plan. |
 | `Option` | `finishDay`, `excavationCount`, `cost` | Seçenek planının bitişi, kazı sayısı ve tahmini TL maliyeti. |
 | `Option` | `delayDays` | Seçenek planının ilk plandan kaç gün geç bittiği. Gecikme telafi edilirse sıfır olabilir. |
 | `Option` | `violations`, `rationale` | Kural ihlalleri ve kullanıcıya gösterilen gerekçe. |
 | `Option` | `winterBan` | Gecikme planı kış kazı yasağına taşıdı ve en az bir iş yasak sonrasına kaydı. |
 | `WinterBan` | `startDay`, `endDay` | Acil olmayan işlerin yapılamadığı kış yasağı aralığı (`endDay` hariç). Demo: `demoWinterBan`, 17–107. günler. |
+| `Job` | `plannedDay` | İsteğe bağlı. İleri tarihli iş: ilk planın dışında, bu günde kendi kazısıyla yapılacak. Demo: `demoFutureJobs`. |
 | `Violation` | `rule`, `jobId`, `message` | İhlal edilen kural, ilgili iş ve açıklama. |
 
 `Rule` değerleri `urgent-first` (acil iş önce), `deep-first` (derin hat önce), `asphalt-last` (nihai asfalt son) ve `dependency` (ön koşul işler önce) şeklindedir.
@@ -82,4 +83,4 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 | Gecikme | 10.000 TL | İlk plana göre geciken her ek günde. |
 | Yeniden asfaltlama | 25.000 TL | Geçici kapatmadan sonra aynı sokak yeniden kazıldığında. |
 
-Planın tahmini maliyeti, işlerin kendi bedelleriyle bu ek kalemlerin toplamıdır. Nihai asfalt, iş bedellerine dahildir. Tüm tutarlar sentetiktir. Sabitler için [maliyet parametreleri](../planner/src/cost-parameters.ts) dosyasına, hesap kuralları ve A/B/C sonuçları için [planlama algoritması](planner-algorithm.md#demo-senaryosu) belgesine bakın.
+Planın tahmini maliyeti, işlerin kendi bedelleriyle bu ek kalemlerin toplamıdır. Nihai asfalt, iş bedellerine dahildir. Tüm tutarlar sentetiktir. Sabitler için [maliyet parametreleri](../planner/src/cost-parameters.ts) dosyasına, hesap kuralları ve A/B/C/D sonuçları için [planlama algoritması](planner-algorithm.md#demo-senaryosu) belgesine bakın.

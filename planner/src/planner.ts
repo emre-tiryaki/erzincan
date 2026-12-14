@@ -96,9 +96,9 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
   return v;
 }
 
-export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan): Option[] {
-  const byId = new Map(jobs.map((j) => [j.id, j]));
-  const delayed = byId.get(delay.jobId);
+export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = []): Option[] {
+  const byId = new Map([...jobs, ...future].map((j) => [j.id, j]));
+  const delayed = jobs.find((j) => j.id === delay.jobId);
   if (!delayed) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
   if (!isValidDelayDays(delay.days))
     throw new RangeError(`Gecikme günü pozitif tam sayı olmalı ve ${MAX_DELAY_DAYS} günü aşmamalı`);
@@ -124,7 +124,22 @@ export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan): Opt
       .join(', ');
   };
 
-  const candidates: { id: Option['id']; title: string; plan: Plan; allowed: Rule[]; why: (p: Plan) => string }[] = [
+  const withDelayCost = (p: Plan) => p.cost + Math.max(0, p.finishDay - initial.finishDay) * DELAY_DAY_COST;
+  const cPlan = toPlan(jobs, greedy(jobs, ready, false, ban));
+  // D: aynı sokaktaki ileri tarihli işler gecikme planına alınır, ayrı kazı yerine aynı hendek kullanılır.
+  const near = future.filter((j) => j.streetId === delayed.streetId);
+  const all = [...jobs, ...near];
+  const dPlan = toPlan(all, greedy(all, ready, false, ban));
+  const savedDigs = cPlan.excavationCount + near.length - dPlan.excavationCount;
+
+  const candidates: {
+    id: Option['id'];
+    title: string;
+    plan: Plan;
+    allowed: Rule[];
+    why: (p: Plan) => string;
+    jobs?: Job[];
+  }[] = [
     {
       id: 'A',
       title: 'Bekle, sırayı koru',
@@ -145,20 +160,38 @@ export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan): Opt
     {
       id: 'C',
       title: 'Kurallara uygun yeniden sırala',
-      plan: toPlan(jobs, greedy(jobs, ready, false, ban)),
+      plan: cPlan,
       allowed: [],
       why: (p) => `Bekleme süresi kurallara uyan işlerle doldurulur: ${pulled(p)}. Kurallara uygundur.`,
     },
   ];
+  if (near.length && savedDigs > 0)
+    candidates.push({
+      id: 'D',
+      title: 'İleri tarihli işi öne çek, aynı hendeği kullan',
+      plan: dPlan,
+      jobs: all,
+      allowed: [],
+      why: (p) => {
+        // Karşılaştırma: C seçeneği + ileri tarihli işlerin her biri kendi kazısı ve yeniden asfaltıyla.
+        const separately =
+          withDelayCost(cPlan) + near.reduce((sum, j) => sum + j.cost + EXCAVATION_COST + REASPHALT_COST, 0);
+        const planned = near.map((j) => `${j.type} (${j.plannedDay ?? '?'}. gün planlı)`).join(', ');
+        return (
+          `${planned} öne çekilir, ${delayed.type} gecikmesiyle açılan hendekte yapılır: ` +
+          `${savedDigs} kazı ve ${(separately - p.cost).toLocaleString('tr-TR')} TL tasarruf. Kurallara uygundur.`
+        );
+      },
+    });
 
   const options: Option[] = [];
   for (const c of candidates) {
-    const violations = checkRules(jobs, c.plan);
+    const violations = checkRules(c.jobs ?? jobs, c.plan);
     if (violations.some((x) => !c.allowed.includes(x.rule))) continue; // ihlal eden seçenek elenir
     if (c.id === 'B' && !violations.length) continue; // istisna kullanılmıyorsa B, C ile aynıdır
     if (options.some((o) => JSON.stringify(o.plan.jobs) === JSON.stringify(c.plan.jobs))) continue;
     const delayDays = Math.max(0, c.plan.finishDay - initial.finishDay);
-    const p: Plan = { ...c.plan, cost: c.plan.cost + delayDays * DELAY_DAY_COST };
+    const p: Plan = { ...c.plan, cost: withDelayCost(c.plan) };
     const extraDigs = p.excavationCount - initial.excavationCount;
     // Gecikme planı yasak dönemine taşıdıysa, yasak sonrasına kalan işler kış yasağına girmiştir.
     const banned =

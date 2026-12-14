@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, generateOptions } from './planner.ts';
-import { demoDelay, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 
@@ -131,4 +131,25 @@ test('kış yasağı: acil iş kaymaz, nihai asfalt yine en son', () => {
     assert.equal(o.plan.jobs.at(-1)!.jobId, 'asfalt');
     assert.deepEqual(checkRules(demoJobs, o.plan).filter((v) => v.rule !== 'deep-first'), []);
   }
+});
+
+test('öne çekme: aynı sokaktaki ileri tarihli fiber, gecikmede aynı hendeğe alınır (D)', () => {
+  const options = generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs);
+  const c = options.find((o) => o.id === 'C')!;
+  const d = options.find((o) => o.id === 'D')!;
+  assert.ok(d, 'D seçeneği yok');
+  // D olmadan ileri tarihli fiber ayrı bir kazıdır: C'nin kazıları + 1.
+  assert.equal(d.excavationCount, c.excavationCount + demoFutureJobs.length - 1);
+  assert.ok(d.plan.jobs.some((s) => s.jobId === demoFutureJobs[0].id));
+  assert.deepEqual(d.violations, []);
+  assert.equal(d.plan.jobs[0].jobId, 'dogalgaz-ariza');
+  assert.equal(d.plan.jobs.at(-1)!.jobId, 'asfalt');
+  assert.match(d.rationale, /1 kazı ve [\d.]+ TL tasarruf/);
+  for (const o of options.filter((o) => o.id !== 'D')) assert.ok(!o.plan.jobs.some((s) => s.jobId === demoFutureJobs[0].id));
+});
+
+test('öne çekme: başka sokaktaki ileri tarihli iş öne çekilmez', () => {
+  const future = demoFutureJobs.map((j) => ({ ...j, streetId: 'baska-sokak' }));
+  assert.ok(!generateOptions(demoJobs, demoDelay, demoWinterBan, future).some((o) => o.id === 'D'));
+  assert.ok(!generateOptions(demoJobs, demoDelay).some((o) => o.id === 'D'));
 });
