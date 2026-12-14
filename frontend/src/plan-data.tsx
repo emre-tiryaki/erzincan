@@ -7,6 +7,10 @@ import { Icon } from './components/ui.tsx';
 const PlanDataContext = createContext<PlanData | null>(null);
 export const PlanDataProvider = PlanDataContext.Provider;
 
+// Replaces the loaded plan data, e.g. with the response after saving a job.
+const SetPlanDataContext = createContext<(plan: PlanData) => void>(() => {});
+export const useSetPlanData = () => useContext(SetPlanDataContext);
+
 // Jobs and the initial plan from GET /plan, loaded once by PlanDataLoader.
 export function usePlanData(): PlanData {
   const data = useContext(PlanDataContext);
@@ -34,7 +38,12 @@ export function PlanDataLoader({ children }: { children: (activeDelay: Delay | n
       () => setError(offline),
     );
   }, []);
-  return data ? <PlanDataProvider value={data.plan}>{children(data.delay)}</PlanDataProvider> : <Notice error={error} />;
+  if (!data) return <Notice error={error} />;
+  return (
+    <SetPlanDataContext.Provider value={(plan) => setData((d) => d && { ...d, plan })}>
+      <PlanDataProvider value={data.plan}>{children(data.delay)}</PlanDataProvider>
+    </SetPlanDataContext.Provider>
+  );
 }
 
 export type Replanned = { result?: ReplanResult; error?: string; pending: boolean };

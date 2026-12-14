@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { demoData, demoDelay, demoJobs } from '../../shared/test-data.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { buildApp } from './app.ts';
 import { breakPlan } from './delay.ts';
@@ -55,7 +55,7 @@ describe('breakPlan', () => {
 
 describe('POST /delay', () => {
   it('applies the demo delay and returns the broken plan', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
 
     expect(res.statusCode).toBe(200);
@@ -73,14 +73,14 @@ describe('POST /delay', () => {
   });
 
   it('returns every demo job in the broken plan', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const body = (await app.inject({ method: 'POST', url: '/delay', payload: demoDelay })).json();
 
     expect(body.jobs.map((s: { jobId: string }) => s.jobId).sort()).toEqual(demoJobs.map((j) => j.id).sort());
   });
 
   it('returns 400 for an unknown job', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'POST', url: '/delay', payload: { jobId: 'yok', days: 3 } });
 
     expect(res.statusCode).toBe(400);
@@ -95,7 +95,7 @@ describe('POST /delay', () => {
     ['missing jobId', { days: 3 }],
     ['missing days', { jobId: 'icme-suyu' }],
   ])('returns 400 for %s', async (_, payload) => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'POST', url: '/delay', payload });
 
     expect(res.statusCode).toBe(400);

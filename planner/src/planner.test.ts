@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInitialPlan, checkRules, findBreakpoints, findDepthConflicts, generateOptions } from './planner.ts';
-import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 
@@ -197,7 +197,7 @@ test('findBreakpoints: bilinmeyen iş hata fırlatır', () => {
 
 // Derinlik çakışması (#67): aynı sokakta derinlik farkı 0.3 m'den az olan hatlar.
 const line = (id: string, depthMeters: number | undefined, streetId = 's', extra: Partial<Job> = {}): Job => ({
-  id, streetId, agencyId: 'a', type: id, depth: 'shallow', durationDays: 1, cost: 0, urgent: false, depthMeters, ...extra,
+  id, streetId, agencyId: id, type: id, depth: 'shallow', durationDays: 1, cost: 0, urgent: false, depthMeters, ...extra,
 });
 
 test('findDepthConflicts: 0.2 m fark çakışmadır', () => {
@@ -208,6 +208,17 @@ test('findDepthConflicts: 0.2 m fark çakışmadır', () => {
 
 test('findDepthConflicts: 0.3 m ve üstü fark çakışma değildir', () => {
   assert.deepEqual(findDepthConflicts([line('fiber', 0.5), line('gaz', 0.8), line('su', 1.5)]), []);
+});
+
+test('findDepthConflicts: aynı kurumun hatları birbiriyle çakışma sayılmaz', () => {
+  assert.deepEqual(findDepthConflicts([line('fiber', 0.5, 's', { agencyId: 't' }), line('fiber-2', 0.5, 's', { agencyId: 't' })]), []);
+});
+
+test('demo verisi: ileri tarihli fiber genişletmesi kendi fiberiyle çakışmaz', () => {
+  assert.deepEqual(
+    findDepthConflicts([...demoJobs, ...demoFutureJobs]).map((c) => [c.jobId, c.withJobId]),
+    [['dogalgaz-ariza', 'elektrik']],
+  );
 });
 
 test('findDepthConflicts: farklı sokaklardaki hatlar çakışmaz', () => {

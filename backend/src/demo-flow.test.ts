@@ -1,13 +1,13 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { demoDelay } from '../../shared/demo-data.ts';
+import { demoData, demoDelay } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 import type { Option, Plan } from './domain/types.ts';
 
 // End-to-end demo flow over real HTTP, the way the frontend calls it:
 // initial plan → water job delayed → plan breaks → options → reset → replay.
 const origin = 'http://localhost:5173';
-const app = buildApp({ logger: false });
+const app = buildApp({ logger: false }, ':memory:', demoData);
 let base = '';
 
 async function call(method: 'GET' | 'POST', path: string, body?: unknown) {

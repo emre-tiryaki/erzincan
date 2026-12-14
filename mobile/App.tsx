@@ -21,8 +21,11 @@ function useServerData() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [{ jobs, plan, agencies, streetScenarios }, { delay, options }] = await Promise.all([fetchPlan(), fetchOptions()]);
-      setData({ jobs, plan, agencies, streetScenarios, delay, options });
+      const [{ jobs, plan, agencies, streets, startDate, futureJobs }, { delay, options }] = await Promise.all([
+        fetchPlan(),
+        fetchOptions(),
+      ]);
+      setData({ jobs, plan, agencies, streets, startDate, futureJobs, delay, options });
       setError(false);
     } catch {
       setError(true);
@@ -80,7 +83,7 @@ function Screen() {
               <StreetList streets={streets} onSelect={setSelected} />
             </>
           )}
-          <Text style={styles.note}>Kazı kararı ve izinler AYKOME'dedir. Tüm veriler sentetiktir.</Text>
+          <Text style={styles.note}>Kazı kararı ve izinler AYKOME'dedir.</Text>
         </ScrollView>
       </View>
     </View>

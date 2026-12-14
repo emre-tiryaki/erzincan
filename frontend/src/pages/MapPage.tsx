@@ -1,23 +1,49 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip } from 'react-leaflet';
 import { divIcon, latLngBounds, type LeafletEvent, type Map as LeafletMap, type Path } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { depthLabel, jobIcon, jobTone, toneClass } from '../format.ts';
+import { depthLabel, jobIcon, jobKinds, jobTone, toneClass } from '../format.ts';
 import { dayDate, shortDayDate } from '../demo-date.ts';
 import { go } from '../route.ts';
-import { usePlanData } from '../plan-data.tsx';
-import { MAX_START_DAY, roadById, roads, type Assignment, type Road } from '../data/roads.ts';
+import { usePlanData, useSetPlanData } from '../plan-data.tsx';
+import { ApiError, createJob, loadDemo, type Job, type PlanData, type Street } from '../api.ts';
 import { Button, Icon, IconButton } from '../components/ui.tsx';
-import { ConflictCheck, conflictsFor } from '../components/ConflictCheck.tsx';
+import { ConflictCheck } from '../components/ConflictCheck.tsx';
 
-// deck.gl is large: load the 3D view only when it is opened.
-const DepthView = lazy(() => import('../components/DepthView.tsx').then((m) => ({ default: m.DepthView })));
+// three.js is large: load the 3D street model only when it is opened.
+const StreetModel = lazy(() => import('../components/StreetModel.tsx').then((m) => ({ default: m.StreetModel })));
 
-const bounds = latLngBounds(roads.flatMap((r) => r.lines.flat()));
+// Latest start day the map form offers, counted from the plan's start date.
+const MAX_START_DAY = 90;
+
+// Map view with no streets in the database: Erzincan city centre.
+const CENTER: [number, number] = [39.746, 39.492];
+
+const boundsOf = (streets: Street[]) => {
+  const points = streets.flatMap((s) => s.lines.flat());
+  return points.length ? latLngBounds(points) : undefined;
+};
+
+interface StreetJob {
+  job: Job;
+  startDay: number;
+  endDay: number; // exclusive
+}
+
+// The street's jobs from the database: those in the initial plan and the later dated ones, by start day.
+export const jobsOnStreet = ({ jobs, plan, futureJobs }: PlanData, streetId: string | null): StreetJob[] => [
+  ...plan.jobs.flatMap((s) => {
+    const job = jobs.find((j) => j.id === s.jobId && j.streetId === streetId);
+    return job ? [{ job, startDay: s.startDay, endDay: s.endDay }] : [];
+  }),
+  ...futureJobs
+    .filter((j) => j.streetId === streetId && j.plannedDay !== undefined)
+    .map((job) => ({ job, startDay: job.plannedDay!, endDay: job.plannedDay! + job.durationDays })),
+].sort((a, b) => a.startDay - b.startDay);
 
 // Badge anchor: the middle point of the street's longest line.
-const midpoint = (r: Road) => {
+const midpoint = (r: Street) => {
   const line = r.lines.reduce((a, b) => (b.length > a.length ? b : a));
   return line[Math.floor(line.length / 2)];
 };
@@ -47,7 +73,9 @@ const asButton = (name: string, select: () => void) => (e: LeafletEvent) => {
 };
 
 function ZoomControls({ map, roadId }: { map: LeafletMap | null; roadId: string | null }) {
-  const road = roadById(roadId);
+  const { streets } = usePlanData();
+  const road = streets.find((s) => s.id === roadId);
+  const target = boundsOf(road ? [road] : streets);
   return (
     <>
       <IconButton icon="add" label="Yakınlaştır" onClick={() => map?.zoomIn()} />
@@ -55,53 +83,36 @@ function ZoomControls({ map, roadId }: { map: LeafletMap | null; roadId: string 
       <IconButton
         icon="my_location"
         label="Seçili sokağa ortala"
-        onClick={() => map?.flyToBounds(road ? latLngBounds(road.lines.flat()) : bounds, { padding: [48, 48], duration: 0.5 })}
+        onClick={() => (target ? map?.flyToBounds(target, { padding: [48, 48], duration: 0.5 }) : map?.flyTo(CENTER, 14))}
       />
     </>
   );
 }
 
-export function MapPage({
-  roadId,
-  onSelect,
-  assignments,
-}: {
-  roadId: string | null;
-  onSelect: (id: string) => void;
-  assignments: Assignment[];
-}) {
+export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect: (id: string) => void }) {
   const [hover, setHover] = useState<string | null>(null);
   const [map, setMap] = useState<LeafletMap | null>(null);
-  const planned = new Set(assignments.map((a) => a.roadId));
-  const { jobs } = usePlanData();
-  const iconsOn = (id: string) =>
-    assignments
-      .filter((a) => a.roadId === id)
-      .sort((a, b) => a.startDay - b.startDay)
-      .flatMap((a) => {
-        const j = jobs.find((x) => x.id === a.jobId);
-        return j ? [jobIcon(j)] : [];
-      });
-  const [threeD, setThreeD] = useState(false);
-  const { of } = conflictsFor(jobs, assignments);
-  const depthItems = assignments.flatMap((a) => {
-    const road = roadById(a.roadId);
-    const job = jobs.find((j) => j.id === a.jobId);
-    return road && job ? [{ road, job, conflict: of(a).length > 0 }] : [];
-  });
+  const data = usePlanData();
+  const { streets } = data;
+  const bounds = boundsOf(streets);
+  // Computed once per data change, not on every hover re-render.
+  const icons = useMemo(
+    () => new Map(streets.map((s) => [s.id, jobsOnStreet(data, s.id).map((w) => jobIcon(w.job))])),
+    [data],
+  );
+  const planned = streets.filter((s) => icons.get(s.id)!.length > 0);
+  const setPlanData = useSetPlanData();
+  const [modelOpen, setModelOpen] = useState(false);
+  const [demoError, setDemoError] = useState<string>();
+  const selected = streets.find((s) => s.id === roadId);
+  const empty = data.jobs.length === 0 && data.futureJobs.length === 0;
 
   return (
     <div className="flex min-h-screen flex-1">
       <div className="flex flex-1 p-6">
         <div className="relative isolate flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
-          {threeD ? (
-            <Suspense fallback={null}>
-              <DepthView items={depthItems} />
-            </Suspense>
-          ) : (
           <MapContainer
-            bounds={bounds}
-            boundsOptions={{ padding: [32, 32] }}
+            {...(bounds ? { bounds, boundsOptions: { padding: [32, 32] } } : { center: CENTER, zoom: 14 })}
             zoomControl={false}
             ref={setMap}
             className="absolute inset-0 h-full w-full"
@@ -112,9 +123,9 @@ export function MapPage({
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               maxZoom={19}
             />
-            {roads.map((r) => {
+            {streets.map((r) => {
               const selected = r.id === roadId;
-              const color = selected ? '#007AFF' : planned.has(r.id) ? '#FF9500' : '#8E8E93';
+              const color = selected ? '#007AFF' : icons.get(r.id)!.length > 0 ? '#FF9500' : '#8E8E93';
               const lift = selected || hover === r.id ? 2 : 0;
               return (
                 <Polyline
@@ -134,48 +145,66 @@ export function MapPage({
                 </Polyline>
               );
             })}
-            {[...planned].map((id) => {
-              const r = roadById(id);
-              return r ? (
+            {planned
+              .filter((r) => r.lines.length > 0)
+              .map((r) => (
                 <Marker
-                  key={`${id}:${iconsOn(id).join()}`}
+                  key={`${r.id}:${icons.get(r.id)!.join()}`}
                   position={midpoint(r)}
-                  icon={badge(iconsOn(id))}
+                  icon={badge(icons.get(r.id)!)}
                   keyboard={false}
-                  eventHandlers={{ click: () => onSelect(id) }}
+                  eventHandlers={{ click: () => onSelect(r.id) }}
                 />
-              ) : null;
-            })}
+              ))}
           </MapContainer>
-          )}
 
-          {!threeD && (
-            <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
-              <ZoomControls map={map} roadId={roadId} />
-            </div>
-          )}
+          <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
+            <ZoomControls map={map} roadId={roadId} />
+          </div>
 
           <div className="absolute top-4 right-4 z-[1000]">
-            <ConflictCheck assignments={assignments} />
+            <ConflictCheck />
           </div>
 
           <div className="glass absolute top-4 left-4 z-[1000] flex items-center gap-4 rounded-lg border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <h1 className="text-title-md">Harita</h1>
             <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
-            <span className="text-body-sm text-on-surface-variant tabular-nums">{planned.size} planlı sokak</span>
+            <span className="text-body-sm text-on-surface-variant tabular-nums">{planned.length} planlı sokak</span>
             <span className="h-4 w-px bg-outline-variant" aria-hidden="true" />
             <button
               type="button"
-              aria-pressed={threeD}
-              onClick={() => setThreeD((v) => !v)}
-              className={`flex min-h-[32px] items-center gap-1 rounded px-2 text-label-lg ${threeD ? 'bg-primary text-white' : 'border border-outline-variant'}`}
+              disabled={!selected}
+              title={selected ? undefined : 'Önce haritadan bir sokak seçin'}
+              onClick={() => setModelOpen(true)}
+              className="flex min-h-[32px] items-center gap-1 rounded bg-primary px-2 text-label-lg text-white disabled:opacity-40"
             >
               <Icon name="view_in_ar" className="text-[18px]" />
-              3B görünüm
+              3B model
             </button>
+            {empty && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setDemoError(undefined);
+                  try {
+                    setPlanData(await loadDemo());
+                  } catch (e) {
+                    setDemoError(e instanceof ApiError ? e.message : 'Demo verisi yüklenemedi.');
+                  }
+                }}
+                className="flex min-h-[32px] items-center gap-1 rounded border border-outline-variant px-2 text-label-lg"
+              >
+                <Icon name="science" className="text-[18px]" />
+                Demo verisini yükle
+              </button>
+            )}
+            {demoError && (
+              <span role="alert" className="text-body-sm text-danger-text">
+                {demoError}
+              </span>
+            )}
           </div>
 
-          {!threeD && (
           <div className="glass absolute bottom-8 left-4 z-[1000] flex items-center gap-4 rounded border border-outline-variant bg-surface/80 px-4 py-2 shadow-card backdrop-blur-md">
             <span className="flex items-center gap-1 text-label-sm">
               <span className="inline-block h-1.5 w-3 rounded-full bg-accent" aria-hidden="true" />
@@ -186,41 +215,193 @@ export function MapPage({
               Planlı çalışma
             </span>
           </div>
-          )}
         </div>
       </div>
+      {modelOpen && selected && (
+        <Suspense fallback={null}>
+          <StreetModel road={selected} onClose={() => setModelOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
 
-// Shown in the app's right rail, beside the content sheet: a street picked on the map, then a job and its start date.
-export function MapPanel({
-  roadId,
-  assignments,
-  onAssign,
-}: {
-  roadId: string | null;
-  assignments: Assignment[];
-  onAssign: (a: Assignment) => void;
-}) {
-  const road = roadById(roadId);
-  const { jobs, startDate } = usePlanData();
-  const onRoad = assignments.filter((a) => a.roadId === roadId).sort((a, b) => a.startDay - b.startDay);
-  const [jobId, setJobId] = useState('');
-  const [startDay, setStartDay] = useState(0);
-  const job = jobs.find((j) => j.id === jobId && !onRoad.some((a) => a.jobId === j.id));
-  const canAssign = !!road && !!job;
-  const endDay = startDay + (job?.durationDays ?? 1) - 1;
+const field =
+  'w-full rounded border border-outline-variant bg-surface px-3 py-2 text-body-md tabular-nums disabled:opacity-40';
 
-  const submit = (e: FormEvent) => {
+// Form to define a job on the selected street; saved to the database with POST /jobs.
+function JobForm({ road }: { road: Street | undefined }) {
+  const { agencies, startDate } = usePlanData();
+  const setPlanData = useSetPlanData();
+  const [type, setType] = useState('');
+  const [agencyName, setAgencyName] = useState('');
+  const [duration, setDuration] = useState('');
+  const [cost, setCost] = useState('');
+  const [startDay, setStartDay] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const kind = jobKinds.find((k) => k.type === type);
+  const durationDays = Number(duration);
+  const canSave =
+    !!road && !!kind && agencyName.trim() !== '' && Number.isInteger(durationDays) && durationDays >= 1 && cost !== '' && Number(cost) >= 0;
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!road || !job) return;
-    onAssign({ roadId: road.id, jobId: job.id, startDay });
-    setJobId('');
+    if (!road || !kind || !canSave) return;
+    setSaving(true);
+    setError(undefined);
+    try {
+      const plan = await createJob({
+        streetId: road.id,
+        agencyName: agencyName.trim(),
+        type: kind.type,
+        depth: kind.depth,
+        depthMeters: kind.depthMeters,
+        durationDays,
+        cost: Number(cost),
+        urgent: !!kind.urgent,
+        ...(kind.finalAsphalt && { finalAsphalt: true }),
+        ...(startDay > 0 && { plannedDay: startDay }),
+      });
+      setPlanData(plan);
+      setType('');
+      setDuration('');
+      setCost('');
+      setStartDay(0);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Sunucuya ulaşılamadı. Backend çalışıyor mu?');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <section aria-label="Sokağa iş ata" className="flex flex-1 flex-col justify-between gap-6">
+    <form onSubmit={submit} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <span id="job-type" className="text-label-sm text-on-surface-variant">
+          İş türü
+        </span>
+        <div role="radiogroup" aria-labelledby="job-type" className="grid grid-cols-2 gap-2">
+          {jobKinds.map((k) => {
+            const tone = toneClass[jobTone({ ...k, urgent: !!k.urgent })];
+            return (
+              <label
+                key={k.type}
+                className="pressable relative flex cursor-pointer flex-col gap-2 rounded border border-outline-variant bg-surface p-3 shadow-tile transition-colors has-[:checked]:border-accent has-[:checked]:bg-accent-tint has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+              >
+                <input
+                  type="radio"
+                  name="job"
+                  value={k.type}
+                  checked={type === k.type}
+                  disabled={!road}
+                  onChange={() => setType(k.type)}
+                  className="sr-only"
+                />
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${tone.tint}`}>
+                  <Icon name={k.icon} className="text-[18px]" fill />
+                </span>
+                <span className="text-label-lg leading-tight">{k.type}</span>
+                <span className="text-label-sm text-on-surface-variant">
+                  {k.urgent ? 'Acil · ' : ''}
+                  {depthLabel[k.depth]}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <label className="flex flex-col gap-2">
+        <span className="text-label-sm text-on-surface-variant">Kurum</span>
+        <input
+          className={field}
+          list="agencies"
+          value={agencyName}
+          disabled={!road}
+          onChange={(e) => setAgencyName(e.target.value)}
+        />
+        <datalist id="agencies">
+          {agencies.map((a) => (
+            <option key={a.id} value={a.name} />
+          ))}
+        </datalist>
+      </label>
+
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-2">
+          <span className="text-label-sm text-on-surface-variant">Süre (gün)</span>
+          <input
+            className={field}
+            type="number"
+            min={1}
+            step={1}
+            value={duration}
+            disabled={!road}
+            onChange={(e) => setDuration(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className="text-label-sm text-on-surface-variant">Maliyet (TL)</span>
+          <input
+            className={field}
+            type="number"
+            min={0}
+            value={cost}
+            disabled={!road}
+            onChange={(e) => setCost(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-label-sm text-on-surface-variant">Başlangıç</span>
+        <div role="status" aria-label="Seçilen tarih" className="flex items-baseline justify-between gap-2 tabular-nums">
+          <span className="text-title-md">
+            {startDay === 0 ? 'Planlayıcı yerleştirir' : dayDate(startDate, startDay)}
+          </span>
+          {startDay > 0 && <span className="text-body-sm text-on-surface-variant">İleri tarihli, ayrı kazı</span>}
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={MAX_START_DAY}
+          value={startDay}
+          disabled={!road}
+          aria-label="Başlangıç tarihi"
+          aria-valuetext={startDay === 0 ? 'Planlayıcı yerleştirir' : dayDate(startDate, startDay)}
+          onChange={(e) => setStartDay(Number(e.target.value))}
+          className="w-full touch-pan-y accent-accent disabled:opacity-40"
+        />
+        <div className="flex justify-between text-label-sm text-on-surface-variant tabular-nums">
+          <span>{shortDayDate(startDate, 0)}</span>
+          <span>{startDay === 0 ? 'İlk plan' : `+${startDay} gün`}</span>
+          <span>{shortDayDate(startDate, MAX_START_DAY)}</span>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-body-sm text-danger">
+          {error}
+        </p>
+      )}
+      <Button type="submit" disabled={!canSave || saving} className="w-full disabled:opacity-40">
+        İşi Kaydet
+      </Button>
+    </form>
+  );
+}
+
+// Shown in the app's right rail, beside the content sheet: the street picked on the map, its jobs in the
+// database and a form to define a new one.
+export function MapPanel({ roadId }: { roadId: string | null }) {
+  const data = usePlanData();
+  const { startDate } = data;
+  const road = data.streets.find((s) => s.id === roadId);
+  const onRoad = jobsOnStreet(data, roadId);
+
+  return (
+    <section aria-label="Sokak işleri" className="flex flex-1 flex-col justify-between gap-6">
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-1 border-b border-black/10 pb-4">
           <h2 className="text-headline-md">{road?.name ?? 'Sokak seçilmedi'}</h2>
@@ -230,105 +411,38 @@ export function MapPanel({
           </p>
         </header>
 
-        <form onSubmit={submit} className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <span id="job-type" className="text-label-sm text-on-surface-variant">
-              İş türü
-            </span>
-            <div role="radiogroup" aria-labelledby="job-type" className="grid grid-cols-2 gap-2">
-              {jobs.map((j) => {
-                const taken = onRoad.some((a) => a.jobId === j.id);
-                const tone = toneClass[jobTone(j)];
-                return (
-                  <label
-                    key={j.id}
-                    className="pressable relative flex cursor-pointer flex-col gap-2 rounded border border-outline-variant bg-surface p-3 shadow-tile transition-colors has-[:checked]:border-accent has-[:checked]:bg-accent-tint has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
-                  >
-                    <input
-                      type="radio"
-                      name="job"
-                      value={j.id}
-                      checked={jobId === j.id}
-                      disabled={!road || taken}
-                      onChange={() => setJobId(j.id)}
-                      className="sr-only"
-                    />
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-full ${tone.tint}`}>
-                      <Icon name={jobIcon(j)} className="text-[18px]" fill />
-                    </span>
-                    <span className="text-label-lg leading-tight">{j.type}</span>
-                    <span className="text-label-sm text-on-surface-variant tabular-nums">
-                      {taken ? 'Atandı' : `${j.durationDays} gün · ${depthLabel[j.depth]}`}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+        {road && onRoad.length === 0 && (
+          <p className="text-body-md text-on-surface-variant">Bu sokakta kayıtlı iş yok.</p>
+        )}
 
-          <div className="flex flex-col gap-2">
-            <span className="text-label-sm text-on-surface-variant">Başlangıç</span>
-            <div role="status" aria-label="Seçilen tarih" className="flex items-baseline justify-between gap-2 tabular-nums">
-              <span className="text-title-md">{dayDate(startDate, startDay)}</span>
-              {job && (
-                <span className="text-body-sm text-on-surface-variant">
-                  Bitiş {dayDate(startDate, endDay)}
-                </span>
-              )}
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={MAX_START_DAY}
-              value={startDay}
-              disabled={!road}
-              aria-label="Başlangıç tarihi"
-              aria-valuetext={dayDate(startDate, startDay)}
-              onChange={(e) => setStartDay(Number(e.target.value))}
-              className="w-full touch-pan-y accent-accent disabled:opacity-40"
-            />
-            <div className="flex justify-between text-label-sm text-on-surface-variant tabular-nums">
-              <span>{shortDayDate(startDate, 0)}</span>
-              <span>{startDay === 0 ? 'Plan başlangıcı' : `+${startDay} gün`}</span>
-              <span>{shortDayDate(startDate, MAX_START_DAY)}</span>
-            </div>
-          </div>
-
-          <Button type="submit" disabled={!canAssign} className="w-full disabled:opacity-40">
-            İşi Ata
-          </Button>
-        </form>
+        <JobForm key={road?.id} road={road} />
 
         {onRoad.length > 0 && (
           <div className="flex flex-col gap-2">
-            <h3 className="text-label-sm tracking-wide text-on-surface-variant uppercase">Atanan İşler</h3>
-            <ul aria-label="Atanan işler" className="flex flex-col gap-2">
+            <h3 className="text-label-sm tracking-wide text-on-surface-variant uppercase">Kayıtlı İşler</h3>
+            <ul aria-label="Kayıtlı işler" className="flex flex-col gap-2">
               <AnimatePresence initial={false}>
-                {onRoad.map((a) => {
-                  const j = jobs.find((x) => x.id === a.jobId);
-                  if (!j) return null;
-                  return (
-                    <motion.li
-                      key={j.id}
-                      layout
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
-                      className="flex items-center justify-between gap-2 rounded border border-outline-variant bg-surface p-3 shadow-tile"
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Icon name={jobIcon(j)} className={`text-[18px] ${toneClass[jobTone(j)].text}`} fill />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-title-md">{j.type}</span>
-                          <span className="text-body-sm text-on-surface-variant tabular-nums">
-                            {shortDayDate(startDate, a.startDay)} – {shortDayDate(startDate, a.startDay + j.durationDays - 1)}
-                          </span>
+                {onRoad.map(({ job: j, startDay, endDay }) => (
+                  <motion.li
+                    key={j.id}
+                    layout
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
+                    className="flex items-center justify-between gap-2 rounded border border-outline-variant bg-surface p-3 shadow-tile"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon name={jobIcon(j)} className={`text-[18px] ${toneClass[jobTone(j)].text}`} fill />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-title-md">{j.type}</span>
+                        <span className="text-body-sm text-on-surface-variant tabular-nums">
+                          {shortDayDate(startDate, startDay)} – {shortDayDate(startDate, endDay - 1)}
                         </span>
                       </span>
-                      <span className="shrink-0 text-label-lg tabular-nums">{j.durationDays} gün</span>
-                    </motion.li>
-                  );
-                })}
+                    </span>
+                    <span className="shrink-0 text-label-lg tabular-nums">{j.durationDays} gün</span>
+                  </motion.li>
+                ))}
               </AnimatePresence>
             </ul>
           </div>

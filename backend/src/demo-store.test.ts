@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/demo-data.ts';
+import { demoAgencies, demoData, demoDelay, demoJobs, demoStreets } from '../../shared/test-data.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { createDemoStore } from './demo-store.ts';
 
 describe('demo store', () => {
   const stores: ReturnType<typeof createDemoStore>[] = [];
   const openStore = () => {
-    const store = createDemoStore();
+    const store = createDemoStore(':memory:', demoData);
     stores.push(store);
     return store;
   };

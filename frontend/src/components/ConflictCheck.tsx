@@ -1,76 +1,73 @@
 import { useState } from 'react';
 import { DEPTH_CONFLICT_METERS, findDepthConflicts } from '../../../planner/src/planner.ts';
 import type { Job } from '../api.ts';
-import type { Assignment } from '../data/roads.ts';
+import type { DepthConflict } from '../../../shared/types.ts';
 import { usePlanData } from '../plan-data.tsx';
 
-const meters = (m = 0) => `${m.toLocaleString('tr-TR')} m`;
+export const meters = (m = 0) => `${m.toLocaleString('tr-TR')} m`;
 
-// Jobs placed on map streets: the street a job is assigned to becomes its streetId.
-export function placedJobs(jobs: Job[], assignments: Assignment[]): Job[] {
-  return assignments.flatMap((a) => {
-    const job = jobs.find((j) => j.id === a.jobId);
-    return job ? [{ ...job, streetId: a.roadId }] : [];
-  });
-}
-
-export function conflictsFor(jobs: Job[], assignments: Assignment[]) {
-  const conflicts = findDepthConflicts(placedJobs(jobs, assignments));
-  const of = (a: Assignment) =>
-    conflicts.filter((c) => c.streetId === a.roadId && (c.jobId === a.jobId || c.withJobId === a.jobId));
-  return { conflicts, of };
-}
-
-// Red/green depth check per assigned job; a red one explains itself on click. Advice only, AYKOME decides.
-export function ConflictCheck({ assignments }: { assignments: Assignment[] }) {
-  const { jobs } = usePlanData();
-  const [open, setOpen] = useState<string | null>(null);
-  const { of } = conflictsFor(jobs, assignments);
+// Which two lines are too close and by how much. Advice only, AYKOME decides.
+export function ConflictNote({ conflicts, jobs }: { conflicts: DepthConflict[]; jobs: Job[] }) {
   const byId = (id: string) => jobs.find((j) => j.id === id)!;
+  return (
+    <p role="note" className="rounded border border-outline-variant px-2 py-1 text-body-sm">
+      {conflicts.map((c) => {
+        const [x, y] = [byId(c.jobId), byId(c.withJobId)];
+        return (
+          <span key={c.jobId + c.withJobId} className="block">
+            {x.type} ({meters(x.depthMeters)}) ile {y.type} ({meters(y.depthMeters)}) arasında {meters(c.gapMeters)}{' '}
+            var.
+          </span>
+        );
+      })}
+      Güvenli fark {meters(DEPTH_CONFLICT_METERS)}. Bu bir öneridir; karar AYKOME'nindir.
+    </p>
+  );
+}
+
+// Red/green depth check of every recorded line; a red one explains itself on click. Advice only, AYKOME decides.
+export function ConflictCheck() {
+  const { jobs, futureJobs, streets } = usePlanData();
+  const all = [...jobs, ...futureJobs];
+  const lines = all.filter((j) => !j.finalAsphalt && j.depthMeters !== undefined);
+  const conflicts = findDepthConflicts(lines);
+  const [open, setOpen] = useState<string | null>(null);
+  const streetName = (id: string) => streets.find((s) => s.id === id)?.name ?? id;
 
   return (
-    <div className="glass flex w-80 flex-col gap-2 rounded-lg border border-outline-variant bg-surface/90 p-3 shadow-card backdrop-blur-md">
+    <div className="glass flex max-h-[60vh] w-80 flex-col gap-2 overflow-y-auto rounded-lg border border-outline-variant bg-surface/90 p-3 shadow-card backdrop-blur-md">
       <h2 className="text-label-sm tracking-wide text-on-surface-variant uppercase">Çakışma kontrolü</h2>
-      {assignments.length === 0 ? (
-        <p className="text-body-sm text-on-surface-variant">Henüz atanmış iş yok. Bir sokağa iş atayın.</p>
+      {lines.length === 0 ? (
+        <p className="text-body-sm text-on-surface-variant">Henüz kayıtlı iş yok. Haritadan bir sokağa iş ekleyin.</p>
       ) : (
         <ul aria-label="Çakışma kontrolü" className="flex flex-col gap-1">
-          {assignments.map((a) => {
-            const key = `${a.roadId}:${a.jobId}`;
-            const job = byId(a.jobId);
-            const found = of(a);
+          {lines.map((job) => {
+            const found = conflicts.filter((c) => c.jobId === job.id || c.withJobId === job.id);
+            const label = (
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{job.type}</span>
+                <span className="truncate text-label-sm opacity-80">{streetName(job.streetId)}</span>
+              </span>
+            );
             return (
-              <li key={key} className="flex flex-col gap-1">
+              <li key={job.id} className="flex flex-col gap-1">
                 {found.length ? (
                   <button
                     type="button"
-                    aria-expanded={open === key}
-                    onClick={() => setOpen(open === key ? null : key)}
+                    aria-expanded={open === job.id}
+                    onClick={() => setOpen(open === job.id ? null : job.id)}
                     className="flex items-center justify-between gap-2 rounded bg-danger-tint px-2 py-1 text-left text-body-sm text-danger-text"
                   >
-                    <span className="truncate">{job.type}</span>
+                    {label}
                     <span className="shrink-0 font-medium">Çakışma riski</span>
                   </button>
                 ) : (
                   <div className="flex items-center justify-between gap-2 rounded bg-success-tint px-2 py-1 text-body-sm text-success-text">
-                    <span className="truncate">{job.type}</span>
+                    {label}
                     <span className="shrink-0 font-medium">Uygun</span>
                   </div>
                 )}
-                {open === key && (
-                  <p role="note" className="rounded border border-outline-variant px-2 py-1 text-body-sm">
-                    {found.map((c) => {
-                      const [x, y] = [byId(c.jobId), byId(c.withJobId)];
-                      return (
-                        <span key={c.jobId + c.withJobId} className="block">
-                          {x.type} ({meters(x.depthMeters)}) ile {y.type} ({meters(y.depthMeters)}) arasında{' '}
-                          {meters(c.gapMeters)} var.
-                        </span>
-                      );
-                    })}
-                    Güvenli fark {meters(DEPTH_CONFLICT_METERS)}. Bu bir öneridir; karar AYKOME'nindir.
-                  </p>
-                )}
+                {open === job.id && <ConflictNote conflicts={found} jobs={all} />}
               </li>
             );
           })}

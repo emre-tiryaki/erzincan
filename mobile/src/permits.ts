@@ -1,48 +1,44 @@
 import { streetWorks, type ServerData, type Work } from './neighborhood.ts';
-import type { Road } from './shared.ts';
+import type { LatLng, Street } from './shared.ts';
 
-export type LatLng = [number, number]; // [lat, lng], like the road lines
+export type { LatLng };
 
-// Synthetic permitted excavation areas, one per street scenario: the street's extent plus ~20 m.
-// shortcut: rectangles, not real permit drawings; replace when permits come from an agency feed.
-const rect = (lat1: number, lat2: number, lng1: number, lng2: number): LatLng[] => [
-  [lat1, lng1],
-  [lat1, lng2],
-  [lat2, lng2],
-  [lat2, lng1],
-];
+// A street's permitted excavation area: everything within this distance of its line in the database.
+export const PERMIT_BUFFER_M = 20;
 
-export const permitAreas: { roadId: string; polygon: LatLng[] }[] = [
-  { roadId: 'fevzi-pasa-caddesi', polygon: rect(39.7454, 39.747, 39.491, 39.5042) },
-  { roadId: 'ordu-caddesi', polygon: rect(39.7466, 39.7653, 39.4906, 39.4934) },
-  { roadId: 'halitpasa-caddesi', polygon: rect(39.7464, 39.7474, 39.4838, 39.4914) },
-  { roadId: '13-subat-caddesi', polygon: rect(39.7359, 39.7469, 39.4883, 39.4914) },
-];
+const M_PER_DEG_LAT = 111_320;
 
-// A point on Fevzi Paşa Caddesi, so the stage demo does not depend on GPS.
-export const demoLocation: LatLng = [39.74603, 39.50055];
+// Distance in metres from a point to a segment, on a local flat projection (fine at street scale).
+function segmentDistance([lat, lng]: LatLng, [lat1, lng1]: LatLng, [lat2, lng2]: LatLng): number {
+  const kx = M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
+  const ky = M_PER_DEG_LAT;
+  const [ax, ay, bx, by] = [(lng1 - lng) * kx, (lat1 - lat) * ky, (lng2 - lng) * kx, (lat2 - lat) * ky];
+  const [dx, dy] = [bx - ax, by - ay];
+  const len = dx * dx + dy * dy;
+  const t = len === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len));
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
 
-// Ray casting: count polygon edges crossed by a ray from the point.
-export function pointInPolygon([y, x]: LatLng, polygon: LatLng[]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [yi, xi] = polygon[i];
-    const [yj, xj] = polygon[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+export function distanceToStreet(point: LatLng, street: Street): number {
+  let best = Infinity;
+  for (const line of street.lines) {
+    for (let i = 0; i < line.length; i++) {
+      best = Math.min(best, segmentDistance(point, line[i], line[Math.min(i + 1, line.length - 1)]));
+    }
   }
-  return inside;
+  return best;
 }
 
 export interface Permit {
-  road: Road;
+  road: Street;
   work: Work;
 }
 
 // The registered work at a location: the one being dug now, else the next planned. Null if none.
 export function checkPermit(point: LatLng, data: ServerData, today = new Date()): Permit | null {
-  for (const area of permitAreas) {
-    if (!pointInPolygon(point, area.polygon)) continue;
-    const { road, works } = streetWorks(area.roadId, data, today);
+  for (const street of data.streets) {
+    if (distanceToStreet(point, street) > PERMIT_BUFFER_M) continue;
+    const { road, works } = streetWorks(street.id, data, today);
     const work = works.find((w) => w.status === 'active') ?? works.find((w) => w.status === 'planned');
     if (work) return { road, work };
   }

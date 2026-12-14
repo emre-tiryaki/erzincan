@@ -8,7 +8,7 @@ import { buildInitialPlan, findBreakpoints, generateOptions } from '../../planne
 import type { Job, Delay, Option } from '../../shared/types.ts';
 ```
 
-Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'tan okur. `shared/demo-data.ts` ilk veri yüklemesinde ve testlerde kullanılır.
+Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'tan okur. `shared/test-data.ts` yalnızca testlerde kullanılır; uygulama veritabanına kayıt yüklemez.
 
 ## Varsayımlar
 
@@ -108,9 +108,9 @@ Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–60 gün
 
 ## Derinlik çakışması: `findDepthConflicts(jobs, threshold = 0.3)`
 
-Aynı `streetId` üzerindeki her iş çiftine bakar. Derinlik farkı `DEPTH_CONFLICT_METERS` (0.3 m) değerinin altındaysa `{ jobId, withJobId, streetId, gapMeters }` döner. `depthMeters` alanı olmayan işler ve nihai asfalt atlanır. Tarihe bakmaz: tek ekipli planda işler zaten ardışıktır.
+Aynı `streetId` üzerindeki, farklı kurumlara ait her iş çiftine bakar (bir kurum kendi hatlarını kendisi koordine eder). Derinlik farkı `DEPTH_CONFLICT_METERS` (0.3 m) değerinin altındaysa `{ jobId, withJobId, streetId, gapMeters }` döner. `depthMeters` alanı olmayan işler ve nihai asfalt atlanır. Tarihe bakmaz: tek ekipli planda işler zaten ardışıktır.
 
-Harita ekranı bu fonksiyonu kullanıcının sokaklara atadığı işlerle çağırır (atanan sokak `streetId` olur). Demoda doğalgaz (0.8 m) ile elektrik (1.0 m) aynı sokağa atanınca kırmızı uyarı çıkar. Uyarı yalnızca öneridir.
+Harita ekranı bu fonksiyonu veritabanındaki tüm işlerle (ilk plan ve ileri tarihli) çağırır. Demo verisinde doğalgaz (0.8 m) ile elektrik (1.0 m) aynı sokakta olduğu için kırmızı uyarı çıkar; aynı kurumun fiber hattı ile fiber genişletmesi çakışma sayılmaz. Uyarı yalnızca öneridir.
 
 ## Demo senaryosu
 

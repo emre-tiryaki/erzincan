@@ -16,6 +16,7 @@ export function StreetList({ streets, onSelect }: { streets: StreetWorks[]; onSe
   return (
     <View style={styles.list}>
       <Text style={styles.heading}>Mahallendeki çalışmalar</Text>
+      {streets.length === 0 && <Text style={styles.sub}>Kayıtlı kazı çalışması yok.</Text>}
       {streets.map((s) => (
         <Pressable
           key={s.road.id}

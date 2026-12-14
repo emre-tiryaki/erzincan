@@ -7,12 +7,13 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | Tip | Alan | Anlamı |
 | --- | --- | --- |
 | `Street` | `id`, `name` | Sokak kimliği ve kullanıcıya gösterilen ad. |
+| `Street` | `lines` | Sokağın geometrisi: `[enlem, boylam]` noktalarından çizgiler. Haritalar ve mobil ruhsat kontrolü bunu kullanır. |
 | `Agency` | `id`, `name` | Kurum kimliği ve kullanıcıya gösterilen ad. |
 | `Job` | `id` | İş kimliği. Plan, gecikme ve bağımlılıklar bu kimliği kullanır. |
 | `Job` | `streetId`, `agencyId` | İşin yapıldığı sokağın ve işi üstlenen kurumun kimlikleri. |
 | `Job` | `type` | İşin görünen adı, örneğin İçme suyu hattı. |
 | `Job` | `depth` | `Depth` değeri. `deep` derin hat, `shallow` sığ hat, `surface` yüzey işi. |
-| `Job` | `depthMeters` | İsteğe bağlı, hattın yerden metre cinsinden derinliği. Demo değerleri: kanalizasyon 2.0, içme suyu 1.5, elektrik 1.0, doğalgaz 0.8, fiber 0.5, asfalt 0.1. Harita ekranındaki 3B görünüm ve derinlik çakışması uyarısı bunu kullanır. |
+| `Job` | `depthMeters` | İsteğe bağlı, hattın yerden metre cinsinden derinliği. Haritadan iş eklerken iş türünden gelir (`frontend/src/format.ts`, `jobKinds`): kanalizasyon 2.0, içme suyu 1.5, elektrik 1.0, doğalgaz 0.8, fiber 0.5, asfalt 0.1. Sokağın 3B modeli ve derinlik çakışması uyarısı bunu kullanır. |
 | `Job` | `durationDays`, `cost` | İşin gün cinsinden süresi ve TL cinsinden kendi bedeli. |
 | `Job` | `urgent` | İşin acil olup olmadığını belirtir. |
 | `Job` | `dependsOn` | İsteğe bağlı iş kimlikleri listesi. Bu işler bitince ilgili iş başlayabilir. |
@@ -43,9 +44,9 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 
 Gün indeksleri sıfırdan başlar. `startDay: 1` ve `endDay: 6`, işin 1–5 indeksli günlerde sürdüğünü gösterir. Arayüz, planın başlangıç tarihine göre bu indeksleri takvim tarihine dönüştürür.
 
-## Demo senaryosu ve API örneği
+## Test verisi ve API örneği
 
-[Başlangıç verisi](../shared/demo-data.ts), Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
+Uygulama veritabanına hiçbir kayıt yüklemez. [Test verisi](../shared/test-data.ts) yalnızca testlerde kullanılır: Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
 
 `GET /plan` yanıtında üstteki `jobs` dizisi iş tanımlarını, `plan.jobs` dizisi zamanlanmış kayıtları taşır. Aşağıdaki örnek yalnızca plan alanlarını ve içme suyu işini gösterir. Plan toplamları altı işin tamamına aittir. Sokaklar, kurumlar, ileri tarihli işler ve diğer alanlar için [API sözleşmesine](api.md#get-plan) bakın.
 
@@ -84,13 +85,23 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 
 | Tablo | İçerik |
 | --- | --- |
-| `streets`, `agencies` | İşlerin referans verdiği sokak ve kurum kimlikleri ile adları. |
+| `streets`, `agencies` | Sokak ve kurum kimlikleri ile adları; sokakta ayrıca çizgileri (`lines`, JSON). |
 | `jobs`, `job_dependencies` | Temel ve ileri tarihli işler, sıralama ve iş bağımlılıkları. |
-| `plan_settings` | Başlangıç tarihi, kış yasağı aralığı ve önerilen demo gecikmesi. |
-| `street_scenarios` | Mobil demo için harita sokaklarının göreli başlangıç günleri. |
+| `plan_settings` | İsteğe bağlı. Başlangıç tarihi, kış yasağı aralığı ve önerilen gecikme. Kayıt yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir, plan o tarihte sabit kalır; kış yasağı ve önerilen gecikme yoktur. |
 | `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
 
-[Şema ve seed](../backend/src/database.ts) ilk açılışta tek işlemde oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Şema sürümü `PRAGMA user_version` ile tutulur. Sürüm 2 `jobs.depth_meters` sütununu ekler; sürüm 1 dosyası açılınca sütun eklenir ve demo derinlikleri iş kimliğine göre doldurulur. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
+[Şema](../backend/src/database.ts) ilk açılışta oluşturulur ve yalnızca Erzincan merkezinin gerçek sokakları ([OpenStreetMap anlık görüntüsü](../backend/src/erzincan-streets.json), © OpenStreetMap katkıcıları, ODbL) yazılır; iş, kurum veya sentetik kayıt yoktur. Testler kayıtlarını `buildApp`'e verir ve bunlar yalnızca yeni veritabanına yazılır. Jüri demosu için `POST /demo`, [demo işlerini](../shared/test-data.ts) boş bir veritabanında gerçek bir sokağa (Fevzi Paşa Caddesi) yazar; haritadaki "Demo verisini yükle" düğmesi bunu çağırır.
+
+Şema sürümü `PRAGMA user_version` ile tutulur; güncel sürüm 4'tür (`jobs.depth_meters`: hattın metre cinsinden derinliği). Eski dosyalar açılışta şöyle işlenir:
+
+| Sürüm | İçerik | Açılışta |
+| --- | --- | --- |
+| 1 | Eski sentetik seed | Silinir, boş olarak yeniden kurulur. |
+| 2 (`depth_meters` sütunu var) | main'deki #67 sürümü: sentetik seed ve derinlikler | Silinir, boş olarak yeniden kurulur. |
+| 2 (`depth_meters` sütunu yok) | Sokaksız oluşturulmuş gerçek kayıtlar | Sütun ve gerçek sokaklar eklenir, kayıtlar korunur. |
+| 3 | Gerçek kayıtlar, derinlik yok | Sütun eklenir, kayıtlar korunur. |
+
+Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
 
 ## Sentetik maliyet parametreleri
 

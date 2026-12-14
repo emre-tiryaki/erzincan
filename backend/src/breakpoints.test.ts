@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { findBreakpoints } from '../../planner/src/planner.ts';
-import { demoJobs, demoWinterBan } from '../../shared/demo-data.ts';
+import { demoData, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 
-const get = (url: string) => buildApp({ logger: false }).inject({ method: 'GET', url });
+const get = (url: string) => buildApp({ logger: false }, ':memory:', demoData).inject({ method: 'GET', url });
 
 describe('GET /breakpoints', () => {
   it('returns the 0–60 day bands for the water job', async () => {
@@ -36,7 +36,7 @@ describe('GET /breakpoints', () => {
   });
 
   it('returns 404 in the common format for POST /breakpoints', async () => {
-    const res = await buildApp({ logger: false }).inject({ method: 'POST', url: '/breakpoints' });
+    const res = await buildApp({ logger: false }, ':memory:', demoData).inject({ method: 'POST', url: '/breakpoints' });
 
     expect(res.statusCode).toBe(404);
     expect(res.json().error.code).toBe('NOT_FOUND');

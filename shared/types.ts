@@ -8,9 +8,12 @@ export function isValidDelayDays(days: number): boolean {
   return Number.isInteger(days) && days >= 1 && days <= MAX_DELAY_DAYS;
 }
 
+export type LatLng = [number, number]; // [lat, lng]
+
 export interface Street {
   id: string;
   name: string;
+  lines: LatLng[][]; // the street's geometry: one or more polylines
 }
 
 export interface Agency {
@@ -65,10 +68,12 @@ export interface Delay {
   days: number;
 }
 
-export interface StreetScenario {
-  roadId: string;
-  startedDaysAgo: number;
-  delayed: boolean;
+// A job defined from the web map: POST /jobs. The agency is found or created by name; a plannedDay makes it a
+// later dated job outside the initial plan.
+export interface NewJob extends Pick<Job, 'streetId' | 'type' | 'depth' | 'depthMeters' | 'durationDays' | 'cost' | 'urgent'> {
+  agencyName: string;
+  finalAsphalt?: boolean;
+  plannedDay?: number;
 }
 
 export interface PlanData {
@@ -79,7 +84,6 @@ export interface PlanData {
   futureJobs: Job[];
   startDate: string;
   suggestedDelay: Delay | null;
-  streetScenarios: StreetScenario[];
 }
 
 export type Rule = 'urgent-first' | 'deep-first' | 'asphalt-last' | 'dependency';

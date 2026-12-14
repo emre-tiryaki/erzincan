@@ -1,20 +1,19 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  demoAgencies,
-  demoDelay,
-  demoFutureJobs,
-  demoJobs,
-  demoStartDate,
-  demoStreets,
-  demoStreetScenarios,
-  demoWinterBan,
-} from '../../shared/demo-data.ts';
-import { MAX_DELAY_DAYS } from '../../shared/types.ts';
+import { MAX_DELAY_DAYS, type Agency, type Delay, type Job, type Street, type WinterBan } from '../../shared/types.ts';
+// Erzincan city-centre main streets, a static snapshot of OpenStreetMap data (© OpenStreetMap contributors,
+// ODbL). Real geometry, not synthetic: the only records the app writes into a new database.
+import erzincanStreets from './erzincan-streets.json' with { type: 'json' };
+
+const VERSION = 4;
 
 const schema = `
-  CREATE TABLE streets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL) STRICT;
+  CREATE TABLE streets (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    lines TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(lines))
+  ) STRICT;
   CREATE TABLE agencies (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL) STRICT;
   CREATE TABLE jobs (
     id TEXT PRIMARY KEY NOT NULL,
@@ -45,25 +44,42 @@ const schema = `
   CREATE TABLE plan_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     start_date TEXT NOT NULL,
-    winter_start_day INTEGER NOT NULL CHECK (winter_start_day >= 0),
-    winter_end_day INTEGER NOT NULL CHECK (winter_end_day > winter_start_day),
+    winter_start_day INTEGER CHECK (winter_start_day >= 0),
+    winter_end_day INTEGER CHECK (winter_end_day > winter_start_day),
     suggested_job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL,
-    suggested_days INTEGER NOT NULL CHECK (suggested_days BETWEEN 1 AND ${MAX_DELAY_DAYS})
-  ) STRICT;
-  CREATE TABLE street_scenarios (
-    road_id TEXT PRIMARY KEY NOT NULL,
-    started_days_ago INTEGER NOT NULL,
-    delayed INTEGER NOT NULL CHECK (delayed IN (0, 1))
+    suggested_days INTEGER CHECK (suggested_days BETWEEN 1 AND ${MAX_DELAY_DAYS})
   ) STRICT;
 `;
 
-function seed(db: DatabaseSync) {
-  const street = db.prepare('INSERT INTO streets (id, name) VALUES (?, ?)');
-  const agency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
-  for (const { id, name } of demoStreets) street.run(id, name);
-  for (const { id, name } of demoAgencies) agency.run(id, name);
+// Version 1 files, and main's version 2 files (synthetic seed plus depth_meters), hold only the old synthetic
+// seed; they are dropped and recreated empty.
+const dropVersion1 = `
+  DROP TABLE IF EXISTS delays;
+  DROP TABLE IF EXISTS job_dependencies;
+  DROP TABLE IF EXISTS street_scenarios;
+  DROP TABLE IF EXISTS plan_settings;
+  DROP TABLE IF EXISTS jobs;
+  DROP TABLE IF EXISTS agencies;
+  DROP TABLE IF EXISTS streets;
+`;
 
-  const jobs = [...demoJobs, ...demoFutureJobs];
+// Records to put into a new database. The app passes none, so it starts with the real streets only;
+// tests pass their fixtures.
+export interface DatabaseContent {
+  streets: Street[];
+  agencies: Agency[];
+  jobs: Job[];
+  settings?: { startDate: string; winterBan?: WinterBan; suggestedDelay: Delay | null };
+}
+
+const realStreets: DatabaseContent = { streets: erzincanStreets as Street[], agencies: [], jobs: [] };
+
+export function insert(db: DatabaseSync, { streets, agencies, jobs, settings }: DatabaseContent) {
+  const street = db.prepare('INSERT OR IGNORE INTO streets (id, name, lines) VALUES (?, ?, ?)');
+  const agency = db.prepare('INSERT OR IGNORE INTO agencies (id, name) VALUES (?, ?)');
+  for (const { id, name, lines } of streets) street.run(id, name, JSON.stringify(lines));
+  for (const { id, name } of agencies) agency.run(id, name);
+
   const insertJob = db.prepare(`
     INSERT INTO jobs
       (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, planned_day, position)
@@ -90,46 +106,57 @@ function seed(db: DatabaseSync) {
     for (const [position, dependencyId] of (dependsOn ?? []).entries()) dependency.run(id, dependencyId, position);
   }
 
-  db.prepare(
-    `
-    INSERT INTO plan_settings (id, start_date, winter_start_day, winter_end_day, suggested_job_id, suggested_days)
-    VALUES (1, ?, ?, ?, ?, ?)
-  `,
-  ).run(demoStartDate, demoWinterBan.startDay, demoWinterBan.endDay, demoDelay.jobId, demoDelay.days);
-
-  const scenario = db.prepare('INSERT INTO street_scenarios (road_id, started_days_ago, delayed) VALUES (?, ?, ?)');
-  for (const { roadId, startedDaysAgo, delayed } of demoStreetScenarios) {
-    scenario.run(roadId, startedDaysAgo, Number(delayed));
+  if (settings) {
+    const { startDate, winterBan, suggestedDelay } = settings;
+    db.prepare(
+      `
+      INSERT INTO plan_settings (id, start_date, winter_start_day, winter_end_day, suggested_job_id, suggested_days)
+      VALUES (1, ?, ?, ?, ?, ?)
+    `,
+    ).run(
+      startDate,
+      winterBan?.startDay ?? null,
+      winterBan?.endDay ?? null,
+      suggestedDelay?.jobId ?? null,
+      suggestedDelay?.days ?? null,
+    );
   }
 }
 
-// Version 2 adds line depths in meters (#67); older files get the demo depths by job id.
-function addDepthMeters(db: DatabaseSync) {
-  db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
-  const update = db.prepare('UPDATE jobs SET depth_meters = ? WHERE id = ?');
-  for (const job of [...demoJobs, ...demoFutureJobs]) update.run(job.depthMeters ?? null, job.id);
-}
+const hasColumn = (db: DatabaseSync, table: string, column: string) =>
+  db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`).get(column) !== undefined;
 
-export function openDatabase(path: string): DatabaseSync {
+export function openDatabase(path: string, content?: DatabaseContent): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
     const version = db.prepare('PRAGMA user_version').get()?.user_version;
-    if (version === 0) {
+    // Two different version 2 files exist: main's (#67) added jobs.depth_meters to the synthetic seed, this
+    // branch's had real records but no streets. The depth column tells them apart.
+    const syntheticV2 = version === 2 && hasColumn(db, 'jobs', 'depth_meters');
+    if (version === 0 || version === 1 || syntheticV2) {
+      if (version !== 0) db.exec(dropVersion1);
       db.exec(schema);
-      seed(db);
-      db.exec('PRAGMA user_version = 2');
-    } else if (version === 1) {
-      addDepthMeters(db);
-      db.exec('PRAGMA user_version = 2');
-    } else if (version !== 2) {
+      insert(db, content ?? realStreets);
+      db.exec(`PRAGMA user_version = ${VERSION}`);
+    } else if (version === 2 || version === 3) {
+      // Keep every existing record. Version 2 files were created without streets; add the real ones.
+      // Both lack line depths (#67).
+      db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
+      if (version === 2) insert(db, realStreets);
+      db.exec(`PRAGMA user_version = ${VERSION}`);
+    } else if (version !== VERSION) {
       throw new Error(`Unsupported database schema version: ${version}`);
     }
+    // Pin the plan start so day offsets do not drift as the calendar moves on (also repairs version 3 files without the row).
+    db.prepare('INSERT OR IGNORE INTO plan_settings (id, start_date) VALUES (1, ?)').run(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date()),
+    );
     db.exec('COMMIT');
     return db;
   } catch (error) {
-    // Closing rolls back an unfinished schema or seed transaction.
+    // Closing rolls back an unfinished schema or insert transaction.
     db.close();
     throw error;
   }

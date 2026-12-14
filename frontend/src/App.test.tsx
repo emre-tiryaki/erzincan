@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
-import { fetchOptions, replan } from './api.ts';
+import { fetchOptions, fetchPlan, replan } from './api.ts';
+import { demoAgencies, demoFutureJobs, demoStreets } from '../../shared/test-data.ts';
+import { useBackendFetch } from './backend-fetch.ts';
 
 const open = (hash: string) => {
   window.location.hash = hash;
@@ -18,15 +20,93 @@ describe('App demo flow', () => {
     expect(screen.getByText('17. gün')).toBeInTheDocument();
   });
 
-  it('assigns a job to a real street on the map', async () => {
+  it('draws the streets from the database and lists the jobs recorded on them', async () => {
+    open('');
+    expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    expect(await screen.findByRole('heading', { name: 'Renkli Çakıl Sokağı' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Elektrik kablosu');
+  });
+
+  it('defines a job on a street from the map and saves it to the database', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
+    open('');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
+    await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
+    await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
+    await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '60000');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+
+    expect(await screen.findByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Fiber hat');
+    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+    const { jobs, agencies } = await fetchPlan();
+    expect(jobs).toMatchObject([{ type: 'Fiber hat', depth: 'shallow', depthMeters: 0.5, durationDays: 2, cost: 60000 }]);
+    expect(agencies).toMatchObject([{ name: 'Bulut Örgü Telekom' }]);
+  });
+
+  it('offers a job saved on the map for a delay without a reload', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
+    open('');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
+    await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
+    await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
+    await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '60000');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+    await screen.findByRole('list', { name: 'Kayıtlı işler' });
+    window.location.hash = 'gecikme';
+    expect(await screen.findByRole('button', { name: 'Yeniden Planla' })).toBeInTheDocument();
+    expect(screen.queryByText('İlk planda geciktirilebilecek iş yok.')).toBeNull();
+  });
+
+  it('shows the server error when a job cannot be saved', async () => {
+    open('');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Nihai asfalt/ }));
+    await userEvent.type(screen.getByLabelText('Kurum'), 'Belediye');
+    await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
+    await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '1000');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Plan kurulamadı');
+  });
+
+  it('lists later dated jobs on the plan page when the initial plan has none', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: demoAgencies, jobs: demoFutureJobs });
+    open('plan');
+    expect(await screen.findByText('İlk planda iş yok.')).toBeInTheDocument();
+    expect(screen.queryByText('Veritabanında kayıtlı iş yok.')).toBeNull();
+    const list = screen.getByRole('list', { name: 'İleri tarihli işler' });
+    expect(list).toHaveTextContent('Fiber hat genişletme');
+    expect(list).toHaveTextContent('Renkli Çakıl Sokağı');
+  });
+
+  it('shows nothing made up when the database is empty', async () => {
+    useBackendFetch({ streets: [], agencies: [], jobs: [] });
     open('');
     expect(await screen.findByText('0 planlı sokak')).toBeInTheDocument();
-    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Ordu Caddesi' }));
-    expect(await screen.findByRole('heading', { name: 'Ordu Caddesi' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: /Elektrik kablosu/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
-    expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
-    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /Sokağı|Caddesi/ })).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Planı Gör' }));
+    expect(await screen.findByText('Veritabanında kayıtlı iş yok.')).toBeInTheDocument();
+  });
+
+  it('loads the demo jobs onto a real street of an empty database in one click', async () => {
+    const fevzi = { id: 'fevzi-pasa-caddesi', name: 'Fevzi Paşa Caddesi', lines: demoStreets[0].lines };
+    useBackendFetch({ streets: [fevzi], agencies: [], jobs: [] });
+    open('');
+    await userEvent.click(await screen.findByRole('button', { name: 'Demo verisini yükle' }));
+    expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Demo verisini yükle' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Çakışma riski/ })).toHaveLength(2);
+    window.location.hash = 'gecikme';
+    expect(await screen.findByRole('button', { name: 'Yeniden Planla' })).toBeInTheDocument();
+  });
+
+  it('hides the demo button when the database already has jobs', async () => {
+    open('');
+    await screen.findByText('1 planlı sokak');
+    expect(screen.queryByRole('button', { name: 'Demo verisini yükle' })).toBeNull();
   });
 
   it('shows the broken plan after a delay', async () => {
@@ -62,7 +142,7 @@ describe('App demo flow', () => {
     expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
     expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();
     expect(screen.getByText(/karar ve izin AYKOME/)).toBeInTheDocument();
-    expect(screen.getByText(/sentetiktir/)).toBeInTheDocument();
+    expect(screen.getByText(/birim tutarlar/)).toBeInTheDocument();
   });
 
   it('asks for a delay before showing options', async () => {

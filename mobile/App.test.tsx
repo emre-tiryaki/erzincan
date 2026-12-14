@@ -9,19 +9,19 @@ const respond = (body: unknown, status = 200) => Promise.resolve(new Response(JS
 function serve(data: ServerData) {
   globalThis.fetch = jest.fn((url: string) =>
     String(url).endsWith('/plan')
-      ? respond({ jobs: data.jobs, plan: data.plan, agencies: data.agencies, streetScenarios: data.streetScenarios })
+      ? respond({ jobs: data.jobs, plan: data.plan, agencies: data.agencies, streets: data.streets, startDate: data.startDate })
       : respond({ delay: data.delay, options: data.options }),
   ) as jest.Mock;
 }
 
-beforeAll(() => jest.useFakeTimers({ now: new Date(2026, 11, 14), doNotFake: ['nextTick', 'setImmediate'] }));
+beforeAll(() => jest.useFakeTimers({ now: new Date(2026, 10, 21), doNotFake: ['nextTick', 'setImmediate'] }));
 afterAll(() => jest.useRealTimers());
 beforeEach(() => serve(delayed));
 
 describe('App', () => {
   it('loads the plan and the active delay from the API', async () => {
     await render(<App />);
-    expect(await screen.findByText('Fevzi Paşa Caddesi')).toBeTruthy();
+    expect(await screen.findByText('Renkli Çakıl Sokağı')).toBeTruthy();
     const urls = (globalThis.fetch as jest.Mock).mock.calls.map(([u]) => String(u));
     expect(urls.some((u) => u.endsWith('/plan'))).toBe(true);
     expect(urls.some((u) => u.endsWith('/options'))).toBe(true);
@@ -29,14 +29,13 @@ describe('App', () => {
 
   it('lists streets with works in the neighborhood', async () => {
     await render(<App />);
-    expect(await screen.findByText('Fevzi Paşa Caddesi')).toBeTruthy();
-    expect(screen.getByText('Ordu Caddesi')).toBeTruthy();
-    expect(screen.queryByText('Ali Kemali Caddesi')).toBeNull();
+    expect(await screen.findByText('Renkli Çakıl Sokağı')).toBeTruthy();
+    expect(screen.queryByText('Sessiz Sokak')).toBeNull(); // in the database, but no works
   });
 
   it('opens a street with its works, delay and asphalt date', async () => {
     await render(<App />);
-    await fireEvent.press(await screen.findByText('Fevzi Paşa Caddesi'));
+    await fireEvent.press(await screen.findByText('Renkli Çakıl Sokağı'));
     expect(screen.getByText(/6 gün gecikti/)).toBeTruthy();
     expect(screen.getByText('İçme suyu hattı')).toBeTruthy();
     expect(screen.getByText('Nihai asfalt')).toBeTruthy();
@@ -47,22 +46,22 @@ describe('App', () => {
   it('shows no delay while the server has none', async () => {
     serve(onTime);
     await render(<App />);
-    await fireEvent.press(await screen.findByText('Fevzi Paşa Caddesi'));
+    await fireEvent.press(await screen.findByText('Renkli Çakıl Sokağı'));
     expect(screen.queryByText(/gecikti/)).toBeNull();
   });
 
   it('uses the agency name returned by the API', async () => {
     serve({ ...onTime, agencies: [{ id: 'su-kanalizasyon', name: 'Yeni Su Kurumu' }] });
     await render(<App />);
-    await fireEvent.press(await screen.findByText('Ordu Caddesi'));
+    await fireEvent.press(await screen.findByText('Renkli Çakıl Sokağı'));
     expect(screen.getByText(/Yeni Su Kurumu/)).toBeTruthy();
   });
 
   it('goes back to the street list', async () => {
     await render(<App />);
-    await fireEvent.press(await screen.findByText('Ordu Caddesi'));
+    await fireEvent.press(await screen.findByText('Renkli Çakıl Sokağı'));
     await fireEvent.press(screen.getByLabelText('Tüm sokaklar'));
-    expect(screen.getByText('Fevzi Paşa Caddesi')).toBeTruthy();
+    expect(screen.getByText('Renkli Çakıl Sokağı')).toBeTruthy();
   });
 
   it('says when the server cannot be reached and retries', async () => {
@@ -71,7 +70,14 @@ describe('App', () => {
     expect(await screen.findByText(/Sunucuya ulaşılamadı/)).toBeTruthy();
     serve(delayed);
     await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
-    expect(await screen.findByText('Fevzi Paşa Caddesi')).toBeTruthy();
+    expect(await screen.findByText('Renkli Çakıl Sokağı')).toBeTruthy();
+  });
+
+  it('shows only what the database has: nothing when it is empty', async () => {
+    serve({ ...onTime, streets: [], jobs: [], agencies: [], plan: { ...onTime.plan, jobs: [] } });
+    await render(<App />);
+    expect(await screen.findByText('Kayıtlı kazı çalışması yok.')).toBeTruthy();
+    expect(screen.queryByText(/sentetik/)).toBeNull();
   });
 
   it('says AYKOME decides', async () => {

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { resetDelay, type Delay } from './api.ts';
 import { Notice, PlanDataLoader, useOptions, usePlanData, useReplan } from './plan-data.tsx';
-import type { Assignment } from './data/roads.ts';
 import { go, useRoute } from './route.ts';
 import { Sidebar } from './components/Sidebar.tsx';
 import { MapPage, MapPanel } from './pages/MapPage.tsx';
@@ -22,18 +21,18 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
   const { suggestedDelay, jobs } = usePlanData();
   const defaultDelay = suggestedDelay ?? (jobs[0] ? { jobId: jobs[0].id, days: 1 } : null);
   const route = useRoute();
-  const [delay, setDelay] = useState<Delay | null>(activeDelay ?? defaultDelay);
+  const [delay, setDelay] = useState<Delay | null>(activeDelay);
+  const current = delay ?? defaultDelay;
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
   const [roadId, setRoadId] = useState<string | null>(null);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const replanned = useReplan(route === 'gecikme' ? delay : null);
+  const replanned = useReplan(route === 'gecikme' ? current : null);
   const options = useOptions(route === 'secenekler');
 
   const page = {
-    harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
+    harita: <MapPage roadId={roadId} onSelect={setRoadId} />,
     plan: <PlanPage />,
-    gecikme: delay ? <DelayPage replanned={replanned} /> : <Notice error="İlk planda geciktirilebilecek iş yok." />,
+    gecikme: current ? <DelayPage replanned={replanned} /> : <Notice error="İlk planda geciktirilebilecek iş yok." />,
     secenekler: (
       <OptionsPage
         data={options.data}
@@ -45,7 +44,7 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
           setResetError(undefined);
           try {
             await resetDelay();
-            setDelay(defaultDelay);
+            setDelay(null);
             go('plan');
           } catch {
             setResetError('Demo sıfırlanamadı. Tekrar deneyin.');
@@ -59,16 +58,10 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
 
   // Right rail: same flat material as the left sidebar, beside the sheet instead of a card inside it.
   const panel = {
-    harita: (
-      <MapPanel
-        roadId={roadId}
-        assignments={assignments}
-        onAssign={(a) => setAssignments((list) => [...list, a])}
-      />
-    ),
-    gecikme: delay ? (
+    harita: <MapPanel roadId={roadId} />,
+    gecikme: current ? (
       <DelayPanel
-        delay={delay}
+        delay={current}
         replanned={replanned}
         onChange={setDelay}
         onReplan={() => go('secenekler')}

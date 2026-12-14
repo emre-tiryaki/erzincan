@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { demoDelay as defaultDelay } from '../../shared/demo-data.ts';
+import { demoDelay as defaultDelay } from '../../shared/test-data.ts';
 import { ApiError, brokenPlan, fetchOptions, fetchPlan, recommend, replan, resetDelay } from './api.ts';
 import { useBackendFetch } from './backend-fetch.ts';
 

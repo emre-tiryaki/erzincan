@@ -1,14 +1,14 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildInitialPlan } from '../../planner/src/planner.ts';
-import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { demoData, demoDelay, demoJobs } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 import { createDemoStore } from './demo-store.ts';
 import { resetRoutes } from './reset.ts';
 
 describe('POST /reset', () => {
   it('clears the active delay in the store', async () => {
-    const store = createDemoStore();
+    const store = createDemoStore(':memory:', demoData);
     const app = Fastify();
     app.register(resetRoutes, { store });
     store.applyDelay(demoDelay);
@@ -22,7 +22,7 @@ describe('POST /reset', () => {
   });
 
   it('returns the initial plan, the same as GET /plan', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
 
     const res = await app.inject({ method: 'POST', url: '/reset' });
@@ -33,7 +33,7 @@ describe('POST /reset', () => {
   });
 
   it('lets the demo be replayed without a restart', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const first = await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
     await app.inject({ method: 'POST', url: '/reset' });
     const second = await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
@@ -43,7 +43,7 @@ describe('POST /reset', () => {
   });
 
   it('returns 404 in the common format for GET /reset', async () => {
-    const app = buildApp({ logger: false });
+    const app = buildApp({ logger: false }, ':memory:', demoData);
     const res = await app.inject({ method: 'GET', url: '/reset' });
 
     expect(res.statusCode).toBe(404);

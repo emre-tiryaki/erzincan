@@ -4,18 +4,27 @@ export const tl = (n: number) => `${n.toLocaleString('tr-TR')} TL`;
 
 type Tone = 'accent' | 'warning' | 'danger' | 'success';
 
-const icons: Record<string, string> = {
-  'dogalgaz-ariza': 'local_fire_department',
-  'icme-suyu': 'water_drop',
-  kanalizasyon: 'plumbing',
-  elektrik: 'bolt',
-  fiber: 'lan',
-  asfalt: 'road',
-};
+// Job types the map form offers. Only the kind of work; agency, duration and cost come from the user.
+// depthMeters: the usual depth of the line in meters (#67), used by the 3D street model and the depth conflict check.
+export const jobKinds: {
+  type: string;
+  depth: Job['depth'];
+  depthMeters: number;
+  icon: string;
+  urgent?: true;
+  finalAsphalt?: true;
+}[] = [
+  { type: 'Doğalgaz arıza onarımı', depth: 'shallow', depthMeters: 0.8, icon: 'local_fire_department', urgent: true },
+  { type: 'İçme suyu hattı', depth: 'deep', depthMeters: 1.5, icon: 'water_drop' },
+  { type: 'Kanalizasyon hattı', depth: 'deep', depthMeters: 2, icon: 'plumbing' },
+  { type: 'Elektrik kablosu', depth: 'shallow', depthMeters: 1, icon: 'bolt' },
+  { type: 'Fiber hat', depth: 'shallow', depthMeters: 0.5, icon: 'lan' },
+  { type: 'Nihai asfalt', depth: 'surface', depthMeters: 0.1, icon: 'road', finalAsphalt: true },
+];
 
-export const jobIcon = (j: Job) => icons[j.id] ?? 'construction';
+export const jobIcon = (j: Job) => jobKinds.find((k) => k.type === j.type)?.icon ?? 'construction';
 
-export const jobTone = (j: Job): Tone =>
+export const jobTone = (j: Pick<Job, 'urgent' | 'finalAsphalt' | 'depth'>): Tone =>
   j.urgent ? 'danger' : j.finalAsphalt || j.depth === 'surface' ? 'success' : j.depth === 'deep' ? 'accent' : 'warning';
 
 export const depthLabel = { deep: 'Derin hat', shallow: 'Sığ hat', surface: 'Yüzey' } as const;

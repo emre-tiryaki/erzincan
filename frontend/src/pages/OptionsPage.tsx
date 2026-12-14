@@ -30,7 +30,7 @@ export function OptionsPage({ data, error, onReset, resetting, resetError }: Pro
       </div>
       <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
         <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
-        <p>Tüm veriler ve maliyetler sentetiktir.</p>
+        <p>Maliyetler sentetik birim tutarlarla tahmin edilir.</p>
       </footer>
     </main>
   );

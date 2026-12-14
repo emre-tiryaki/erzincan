@@ -2,6 +2,9 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { breakpointsRoutes } from './breakpoints.ts';
 import { delayRoutes } from './delay.ts';
+import { demoRoutes } from './demo.ts';
+import { jobsRoutes } from './jobs.ts';
+import type { DatabaseContent } from './database.ts';
 import { createDemoStore } from './demo-store.ts';
 import { optionsRoutes } from './options.ts';
 import { planRoutes } from './plan.ts';
@@ -12,7 +15,12 @@ function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }
 
-export function buildApp(opts: FastifyServerOptions = { logger: true }, dbPath = ':memory:') {
+// content: records for a new database (tests only); the app itself starts empty.
+export function buildApp(
+  opts: FastifyServerOptions = { logger: true },
+  dbPath = ':memory:',
+  content?: DatabaseContent,
+) {
   const app = Fastify(opts);
 
   app.register(cors, { origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173' });
@@ -34,13 +42,15 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }, dbPath =
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-  const store = createDemoStore(dbPath);
+  const store = createDemoStore(dbPath, content);
   app.addHook('onClose', async () => store.close());
   app.register(planRoutes, { store });
   app.register(delayRoutes, { store });
   app.register(resetRoutes, { store });
   app.register(optionsRoutes, { store });
   app.register(breakpointsRoutes, { store });
+  app.register(jobsRoutes, { store });
+  app.register(demoRoutes, { store });
 
   return app;
 }

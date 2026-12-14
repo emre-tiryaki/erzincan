@@ -5,7 +5,8 @@ Fastify sunucusu ([backend/](../backend/)) varsayılan olarak `http://localhost:
 Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) belgesine ve [shared/types.ts](../shared/types.ts) dosyasına bakın. Önemli notlar:
 
 - Günler, planın başlangıcından itibaren sıfırdan sayılan gün indeksleridir. `endDay` hariçtir: `startDay: 1, endDay: 6` işin 1–5. günlerde sürdüğünü gösterir. Takvim tarihine çevirmek arayüzün işidir.
-- Tutarlar TL cinsindendir ve sentetiktir.
+- Tutarlar TL cinsindendir. Maliyet birim tutarları sentetiktir.
+- API yalnızca veritabanındaki kayıtları döndürür. Yeni veritabanında yalnızca gerçek Erzincan sokakları vardır; iş ve kurum listeleri boş, `suggestedDelay` `null`'dır.
 - Plan kayıtları ve tek aktif gecikme SQLite'ta saklanır. Aynı `DB_PATH` ile yeniden başlatıldığında gecikme korunur. Varsayılan dosya `backend/data/demo.sqlite` konumundadır.
 - Sonuçlar yalnızca öneridir; karar ve izin AYKOME'dedir.
 
@@ -15,6 +16,7 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 | --- | --- | --- |
 | `GET` | `/health` | Sunucu ayakta mı? |
 | `GET` | `/plan` | Demo işleri ve ilk plan. |
+| `POST` | `/jobs` | Haritada tanımlanan işi veritabanına yazar, plan verisini döndürür. |
 | `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. |
 | `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri. |
 | `POST` | `/reset` | Gecikmeyi temizler, ilk planı döndürür. |
@@ -51,7 +53,7 @@ curl localhost:3000/health
 
 ## GET /plan
 
-İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca işlerin referans verdiği `streets` ve `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` ve mobil demo projeksiyonları `streetScenarios` vardır. Aktif gecikme bu yanıtı değiştirmez.
+İlk planı (`plan`) ve bu plandaki iş tanımlarını (`jobs`) döndürür. `plan.jobs` içindeki her kayıt `jobId` ile üstteki bir işe bağlanır. Yanıtta ayrıca çizgileriyle (`lines`, `[enlem, boylam]` noktaları) sokaklar `streets`, kurumlar `agencies`, seçeneklere katılabilen `futureJobs`, gün sıfırın ISO tarihi `startDate`, önerilen gecikme veya `null` değeri `suggestedDelay` vardır. `plan_settings` kaydı yoksa veritabanı açılırken bugünün tarihiyle (Türkiye saati) eklenir ve sonra sabit kalır; kış yasağı ve önerilen gecikme yoktur. Aktif gecikme bu yanıtı değiştirmez.
 
 ```bash
 curl localhost:3000/plan
@@ -61,14 +63,13 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 
 ```json
 {
-  "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı" }],
+  "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı", "lines": [[[39.746, 39.5], [39.746, 39.502]]] }],
   "agencies": [{ "id": "su-kanalizasyon", "name": "Duru Pınar Su ve Kanalizasyon İdaresi" }],
   "futureJobs": [
     { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
   ],
   "startDate": "2026-11-14",
   "suggestedDelay": { "jobId": "icme-suyu", "days": 6 },
-  "streetScenarios": [{ "roadId": "fevzi-pasa-caddesi", "startedDaysAgo": 4, "delayed": true }],
   "jobs": [
     { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "depthMeters": 0.8, "durationDays": 1, "cost": 20000, "urgent": true },
     { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "depthMeters": 1.5, "durationDays": 5, "cost": 300000, "urgent": false },
@@ -94,6 +95,35 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 ```
 
 İsteğe bağlı iş alanları (`dependsOn`, `finalAsphalt`, `plannedDay`) değer taşıdıklarında gelir. D seçeneğindeki iş kimlikleri için `futureJobs` listesini de kullanın.
+
+## POST /jobs
+
+Web haritasında bir sokağa tanımlanan işi veritabanına yazar ve `GET /plan` ile aynı biçimde güncel plan verisini `201` ile döndürür. Kurum `agencyName` ile aranır; yoksa oluşturulur. İş kimliği türden üretilir (`icme-suyu-hatti`, `icme-suyu-hatti-2`). `plannedDay` verilirse iş ilk plana girmez, o günde ayrı kazıyla yapılacak ileri tarihli iş olur (`futureJobs`).
+
+```bash
+curl -X POST localhost:3000/jobs -H 'content-type: application/json' \
+  -d '{"streetId":"fevzi-pasa-caddesi","agencyName":"Erzincan Belediyesi","type":"İçme suyu hattı","depth":"deep","depthMeters":1.5,"durationDays":5,"cost":300000,"urgent":false}'
+```
+
+Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `surface`), `durationDays` (1 veya üstü tam sayı), `cost` (0 veya üstü), `urgent`. İsteğe bağlı: `depthMeters` (hattın metre cinsinden derinliği, 0 veya üstü; harita bunu iş türünden gönderir), `finalAsphalt`, `plannedDay` (0 veya üstü tam sayı).
+
+| İstek | Durum | Yanıt |
+| --- | --- | --- |
+| Bilinmeyen `streetId` | 400 | `{"error":{"code":"BAD_REQUEST","message":"Unknown street: yok-sokak"}}` |
+| Planlayıcının yerleştiremediği iş (ör. aynı sokağa ikinci nihai asfalt) | 400 | `BAD_REQUEST`, kayıt yazılmaz |
+| `durationDays: 0` veya eksik alan | 400 | `VALIDATION_ERROR` |
+
+## POST /demo
+
+Jüri demosu için: [demo işlerini](../shared/test-data.ts) (doğalgaz arıza, içme suyu, kanalizasyon, elektrik, fiber, nihai asfalt ve ileri tarihli fiber genişletme) gerçek bir sokağa, Fevzi Paşa Caddesi'ne yazar. Önerilen gecikmeyi su işi için 6 gün olarak ayarlar ve `GET /plan` ile aynı biçimde plan verisini `200` ile döndürür. Haritadaki "Demo verisini yükle" düğmesi bunu çağırır; düğme yalnızca veritabanında iş yokken görünür.
+
+```bash
+curl -X POST localhost:3000/demo
+```
+
+| İstek | Durum | Yanıt |
+| --- | --- | --- |
+| Veritabanında zaten iş var | 409 | `{"error":{"code":"NOT_EMPTY","message":"..."}}`, hiçbir şey yazılmaz |
 
 ## POST /delay
 
