@@ -1,13 +1,18 @@
 import { render as rtlRender, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
-import { buildInitialPlan } from '../../../planner/src/planner.ts';
-import { demoJobs } from '../../../shared/demo-data.ts';
 import { PlanDataProvider } from '../plan-data.tsx';
+import { demoPlanFixture } from '../plan-fixture.ts';
 import { Gantt } from './Gantt.tsx';
 
-const plan = buildInitialPlan(demoJobs);
-const render = (ui: ReactNode) => rtlRender(<PlanDataProvider value={{ jobs: demoJobs, plan }}>{ui}</PlanDataProvider>);
+const { plan } = demoPlanFixture;
+const render = (ui: ReactNode) => rtlRender(<PlanDataProvider value={demoPlanFixture}>{ui}</PlanDataProvider>);
+
+it('shows the agency name from the current API data', () => {
+  const data = { ...demoPlanFixture, agencies: [{ id: 'su-kanalizasyon', name: 'Yeni Su Kurumu' }] };
+  rtlRender(<PlanDataProvider value={data}><Gantt plan={plan} span={plan.finishDay} /></PlanDataProvider>);
+  expect(screen.getByRole('row', { name: /İçme suyu hattı/ })).toHaveTextContent('Yeni Su Kurumu');
+});
 
 describe('Gantt', () => {
   it('shows one row per job with its day range', () => {

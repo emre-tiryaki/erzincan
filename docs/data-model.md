@@ -40,9 +40,9 @@ Gün indeksleri sıfırdan başlar. `startDay: 1` ve `endDay: 6`, işin 1–5 in
 
 ## Demo senaryosu ve API örneği
 
-[Demo verisi](../shared/demo-data.ts), Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
+[Başlangıç verisi](../shared/demo-data.ts), Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
 
-`GET /plan` yanıtında üstteki `jobs` dizisi iş tanımlarını, `plan.jobs` dizisi zamanlanmış kayıtları taşır. Aşağıdaki örnekte iki dizi de içme suyu işiyle sınırlandırılmıştır. Plan toplamları altı işin tamamına aittir.
+`GET /plan` yanıtında üstteki `jobs` dizisi iş tanımlarını, `plan.jobs` dizisi zamanlanmış kayıtları taşır. Aşağıdaki örnek yalnızca plan alanlarını ve içme suyu işini gösterir. Plan toplamları altı işin tamamına aittir. Sokaklar, kurumlar, ileri tarihli işler ve diğer alanlar için [API sözleşmesine](api.md#get-plan) bakın.
 
 ```json
 {
@@ -73,7 +73,19 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 { "jobId": "icme-suyu", "days": 6 }
 ```
 
-[Bellek içi depo](../backend/src/demo-store.ts) ilk planı ve aktif gecikmeyi ayrı tutar. Yeni bir geçerli gecikme öncekinin yerini alır. Sıfırlama aktif gecikmeyi temizler. `GET /plan` ilk planı döndürür. Demo verisi ve aktif durum uygulama belleğinde tutulur.
+## SQLite deposu
+
+[SQLite deposu](../backend/src/demo-store.ts) ilk planı veritabanındaki işlerden hesaplar ve aktif gecikmeyi ayrı saklar. Bir işte `plannedDay` varsa o iş ilk plana girmez ve D seçeneğinde değerlendirilebilir.
+
+| Tablo | İçerik |
+| --- | --- |
+| `streets`, `agencies` | İşlerin referans verdiği sokak ve kurum kimlikleri ile adları. |
+| `jobs`, `job_dependencies` | Temel ve ileri tarihli işler, sıralama ve iş bağımlılıkları. |
+| `plan_settings` | Başlangıç tarihi, kış yasağı aralığı ve önerilen demo gecikmesi. |
+| `street_scenarios` | Mobil demo için harita sokaklarının göreli başlangıç günleri. |
+| `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
+
+[Şema ve seed](../backend/src/database.ts) ilk açılışta tek işlemde oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
 
 ## Sentetik maliyet parametreleri
 

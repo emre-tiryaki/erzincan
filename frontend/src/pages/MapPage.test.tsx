@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
 import { render as rtlRender, screen } from '@testing-library/react';
-import { buildInitialPlan } from '../../../planner/src/planner.ts';
-import { demoJobs } from '../../../shared/demo-data.ts';
 import { PlanDataProvider } from '../plan-data.tsx';
+import { demoPlanFixture } from '../plan-fixture.ts';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { roads } from '../data/roads.ts';
 import { MapPanel } from './MapPage.tsx';
 
 const render = (ui: ReactNode) =>
-  rtlRender(<PlanDataProvider value={{ jobs: demoJobs, plan: buildInitialPlan(demoJobs) }}>{ui}</PlanDataProvider>);
+  rtlRender(<PlanDataProvider value={demoPlanFixture}>{ui}</PlanDataProvider>);
 
 describe('roads data', () => {
   it('has named real streets with line geometry', () => {

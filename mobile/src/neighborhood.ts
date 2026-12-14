@@ -1,9 +1,7 @@
-import { brokenPlan, roadById, roads, type Delay, type Job, type Option, type Plan, type Road } from './shared.ts';
+import { brokenPlan, roadById, roads, type Delay, type Job, type Option, type Plan, type PlanData, type Road } from './shared.ts';
 
 // What the app loads from the API: GET /plan plus GET /options (the active delay and its options).
-export interface ServerData {
-  jobs: Job[];
-  plan: Plan;
+export interface ServerData extends Pick<PlanData, 'jobs' | 'plan' | 'agencies' | 'streetScenarios'> {
   delay: Delay | null;
   options: Option[];
 }
@@ -26,20 +24,11 @@ export interface StreetWorks {
   delayedJob?: Job;
 }
 
-// Synthetic: these streets run the demo plan, each started a different number of days before today.
-// The delayed street shows the server's active delay as the plan stands before AYKOME decides (keep order, wait).
-const scenarios: Record<string, { startedDaysAgo: number; delayed?: boolean }> = {
-  'fevzi-pasa-caddesi': { startedDaysAgo: 4, delayed: true },
-  'ordu-caddesi': { startedDaysAgo: 9 },
-  'halitpasa-caddesi': { startedDaysAgo: -5 },
-  '13-subat-caddesi': { startedDaysAgo: 30 },
-};
-
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 export function streetWorks(roadId: string, data: ServerData, today = new Date()): StreetWorks {
   const road = roadById(roadId)!;
-  const scenario = scenarios[roadId];
+  const scenario = data.streetScenarios.find((entry) => entry.roadId === roadId);
   const base = addDays(today, 0);
   if (!scenario) return { road, works: [], finish: base, delayDays: 0 };
 

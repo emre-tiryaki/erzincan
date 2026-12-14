@@ -1,12 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { demoAgencies, demoDelay, demoJobs, demoStreets } from '../../shared/demo-data.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { createDemoStore } from './demo-store.ts';
 
 describe('demo store', () => {
-  it('loads the initial plan, records the demo delay, and resets to the initial state', () => {
+  const stores: ReturnType<typeof createDemoStore>[] = [];
+  const openStore = () => {
     const store = createDemoStore();
+    stores.push(store);
+    return store;
+  };
+  afterEach(() => {
+    for (const store of stores.splice(0)) store.close();
+  });
+
+  it('loads the initial plan, records the demo delay, and resets to the initial state', () => {
+    const store = openStore();
     const initial = store.getState();
+    const initialResponse = store.getPlan();
 
     expect(initial).toMatchObject({
       streets: demoStreets,
@@ -15,18 +26,18 @@ describe('demo store', () => {
       activeDelay: null,
     });
     expect(initial.plan.jobs.map((job) => job.jobId).sort()).toEqual(demoJobs.map((job) => job.id).sort());
-    expect(store.getPlan()).toEqual({ jobs: demoJobs, plan: initial.plan });
+    expect(initialResponse).toMatchObject({ jobs: demoJobs, plan: initial.plan });
 
     store.applyDelay(demoDelay);
     expect(store.getState()).toEqual({ ...initial, activeDelay: demoDelay });
-    expect(store.getPlan()).toEqual({ jobs: demoJobs, plan: initial.plan });
+    expect(store.getPlan()).toEqual(initialResponse);
 
     store.reset();
     expect(store.getState()).toEqual(initial);
   });
 
   it('replaces the active delay on a second valid update', () => {
-    const store = createDemoStore();
+    const store = openStore();
     const nextDelay = { jobId: 'fiber', days: 3 };
 
     store.applyDelay(demoDelay);
@@ -43,7 +54,7 @@ describe('demo store', () => {
     { jobId: demoDelay.jobId, days: MAX_DELAY_DAYS + 1 },
     { jobId: demoDelay.jobId, days: Number.MAX_SAFE_INTEGER + 1 },
   ])('rejects $jobId with $days days and preserves the current state', (invalidDelay) => {
-    const store = createDemoStore();
+    const store = openStore();
     store.applyDelay(demoDelay);
     const before = store.getState();
 
@@ -52,8 +63,8 @@ describe('demo store', () => {
   });
 
   it('keeps separate store instances and their snapshots isolated', () => {
-    const store = createDemoStore();
-    const otherStore = createDemoStore();
+    const store = openStore();
+    const otherStore = openStore();
     const delay = { ...demoDelay };
     const initial = otherStore.getState();
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { defaultDelay, resetDelay, type Delay } from './api.ts';
-import { PlanDataLoader, useReplan } from './plan-data.tsx';
+import { resetDelay, type Delay } from './api.ts';
+import { Notice, PlanDataLoader, useOptions, usePlanData, useReplan } from './plan-data.tsx';
 import type { Assignment } from './data/roads.ts';
 import { go, useRoute } from './route.ts';
 import { Sidebar } from './components/Sidebar.tsx';
@@ -11,25 +11,33 @@ import { DelayPage, DelayPanel } from './pages/DelayPage.tsx';
 import { OptionsPage } from './pages/OptionsPage.tsx';
 
 export function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <PlanDataLoader>{(activeDelay) => <DemoWorkspace activeDelay={activeDelay} />}</PlanDataLoader>
+    </MotionConfig>
+  );
+}
+
+function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
+  const { suggestedDelay, jobs } = usePlanData();
+  const defaultDelay = suggestedDelay ?? (jobs[0] ? { jobId: jobs[0].id, days: 1 } : null);
   const route = useRoute();
-  const [delay, setDelay] = useState<Delay>(defaultDelay);
-  const [reported, setReported] = useState(false);
+  const [delay, setDelay] = useState<Delay | null>(activeDelay ?? defaultDelay);
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
   const [roadId, setRoadId] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  // The server keeps the active delay: the delay page sends every change, options show the reported one.
-  const replanned = useReplan(!resetting && (route === 'gecikme' || (route === 'secenekler' && reported)) ? delay : null);
+  const replanned = useReplan(route === 'gecikme' ? delay : null);
+  const options = useOptions(route === 'secenekler');
 
   const page = {
     harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
     plan: <PlanPage />,
-    gecikme: <DelayPage replanned={replanned} />,
+    gecikme: delay ? <DelayPage replanned={replanned} /> : <Notice error="İlk planda geciktirilebilecek iş yok." />,
     secenekler: (
       <OptionsPage
-        delay={delay}
-        reported={reported}
-        replanned={replanned}
+        data={options.data}
+        error={options.error}
         resetting={resetting}
         resetError={resetError}
         onReset={async () => {
@@ -38,7 +46,6 @@ export function App() {
           try {
             await resetDelay();
             setDelay(defaultDelay);
-            setReported(false);
             go('plan');
           } catch {
             setResetError('Demo sıfırlanamadı. Tekrar deneyin.');
@@ -60,22 +67,17 @@ export function App() {
         onAssign={(a) => setAssignments((list) => [...list, a])}
       />
     ),
-    gecikme: (
+    gecikme: delay ? (
       <DelayPanel
         delay={delay}
         replanned={replanned}
         onChange={setDelay}
-        onReplan={() => {
-          setReported(true);
-          go('secenekler');
-        }}
+        onReplan={() => go('secenekler')}
       />
-    ),
+    ) : null,
   }[route as string];
 
   return (
-    <MotionConfig reducedMotion="user">
-      <PlanDataLoader>
       <div className="flex h-screen w-full overflow-hidden bg-bg">
         <Sidebar route={route} />
         {/* Content sits on a white sheet with rounded corners; the sidebar color shows around them. */}
@@ -135,7 +137,5 @@ export function App() {
           )}
         </AnimatePresence>
       </div>
-      </PlanDataLoader>
-    </MotionConfig>
   );
 }

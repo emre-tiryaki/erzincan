@@ -20,8 +20,8 @@ function useServerData() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [{ jobs, plan }, { delay, options }] = await Promise.all([fetchPlan(), fetchOptions()]);
-      setData({ jobs, plan, delay, options });
+      const [{ jobs, plan, agencies, streetScenarios }, { delay, options }] = await Promise.all([fetchPlan(), fetchOptions()]);
+      setData({ jobs, plan, agencies, streetScenarios, delay, options });
       setError(false);
     } catch {
       setError(true);
@@ -72,7 +72,7 @@ function Screen() {
           {!data ? (
             error ? <Offline onRetry={load} /> : <Text style={styles.loading}>Yükleniyor…</Text>
           ) : selected ? (
-            <StreetDetail street={streetWorks(selected, data)} onBack={() => setSelected(null)} />
+            <StreetDetail street={streetWorks(selected, data)} agencies={data.agencies} onBack={() => setSelected(null)} />
           ) : (
             <StreetList streets={streets} onSelect={setSelected} />
           )}

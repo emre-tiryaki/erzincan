@@ -1,14 +1,8 @@
 // HTTP client for the backend API (docs/api.md). Used by the web app and, through mobile/src/shared.ts,
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
-import { demoAgencies, demoDelay } from '../../shared/demo-data.ts';
-import type { Breakpoint, Delay, Job, Option, Plan, ScheduledJob } from '../../shared/types.ts';
+import type { Agency, Breakpoint, Delay, Job, Option, Plan, PlanData, ScheduledJob } from '../../shared/types.ts';
 
-export type { Breakpoint, Delay, Job, Option, Plan };
-
-export interface PlanData {
-  jobs: Job[];
-  plan: Plan;
-}
+export type { Agency, Breakpoint, Delay, Job, Option, Plan, PlanData };
 
 export interface OptionsData {
   delay: Delay | null;
@@ -88,10 +82,8 @@ export function replan(delay: Delay): Promise<ReplanResult> {
   });
 }
 
-export const defaultDelay: Delay = demoDelay;
-
-// The API has no agencies endpoint yet, so names come from the shared demo data.
-export const agencyName = (j: Job) => demoAgencies.find((a) => a.id === j.agencyId)?.name ?? j.agencyId;
+export const agencyName = (j: Job, agencies: Agency[]) =>
+  agencies.find((agency) => agency.id === j.agencyId)?.name ?? j.agencyId;
 
 // The plan as it breaks when nothing is re-planned: keep the order and wait (option A).
 export const brokenPlan = (options: Option[]): Plan => (options.find((o) => o.id === 'A') ?? options[0]).plan;

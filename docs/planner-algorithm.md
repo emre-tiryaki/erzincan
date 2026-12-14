@@ -8,7 +8,7 @@ import { buildInitialPlan, findBreakpoints, generateOptions } from '../../planne
 import type { Job, Delay, Option } from '../../shared/types.ts';
 ```
 
-Tipler `shared/types.ts` içinde. Sentetik demo verisi `shared/demo-data.ts` içinde (`demoJobs`, `demoDelay`).
+Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'tan okur. `shared/demo-data.ts` ilk veri yüklemesinde ve testlerde kullanılır.
 
 ## Varsayımlar
 
@@ -45,7 +45,7 @@ Büyükşehirler kışın yeni kazıya izin vermez. Yasak dönemi `WinterBan { s
 - Acil işler muaftır, yasakta da yapılır.
 - Diğer kurallar (derin önce, nihai asfalt en son) aynen geçerlidir.
 
-`buildInitialPlan(jobs, ban?)` ve `generateOptions(jobs, delay, ban?)` yasağı isteğe bağlı parametre olarak alır. Backend `/options` için `demoWinterBan` verir.
+`buildInitialPlan(jobs, ban?)` ve `generateOptions(jobs, delay, ban?)` yasağı isteğe bağlı parametre olarak alır. Backend yasak aralığını SQLite'taki plan ayarlarından alır.
 
 Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winterBan` alanı `true` olur. Gerekçe bahara kayan işleri ve gerçek gecikmeyi yazar ("… kış yasağına girdi ve 107. güne kaydı; gerçek gecikme 97 gün").
 

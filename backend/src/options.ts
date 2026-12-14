@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { generateOptions } from '../../planner/src/planner.ts';
-import { demoFutureJobs, demoWinterBan } from '../../shared/demo-data.ts';
 import { delaySchema } from './delay.ts';
 import type { DemoStore } from './demo-store.ts';
 import { planSchema } from './plan.ts';
@@ -59,10 +58,10 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
       },
     },
     async () => {
-      const { jobs, activeDelay } = store.getState();
+      const { jobs, activeDelay, winterBan, futureJobs } = store.getState();
       return {
         delay: activeDelay,
-        options: activeDelay ? generateOptions(jobs, activeDelay, demoWinterBan, demoFutureJobs) : [],
+        options: activeDelay ? generateOptions(jobs, activeDelay, winterBan, futureJobs) : [],
       };
     },
   );

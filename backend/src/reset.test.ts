@@ -17,6 +17,8 @@ describe('POST /reset', () => {
 
     expect(res.statusCode).toBe(200);
     expect(store.getState().activeDelay).toBeNull();
+    await app.close();
+    store.close();
   });
 
   it('returns the initial plan, the same as GET /plan', async () => {
@@ -26,7 +28,7 @@ describe('POST /reset', () => {
     const res = await app.inject({ method: 'POST', url: '/reset' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ jobs: demoJobs, plan: buildInitialPlan(demoJobs) });
+    expect(res.json()).toMatchObject({ jobs: demoJobs, plan: buildInitialPlan(demoJobs) });
     expect(res.json()).toEqual((await app.inject({ method: 'GET', url: '/plan' })).json());
   });
 

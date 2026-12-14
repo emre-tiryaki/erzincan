@@ -27,6 +27,8 @@ npm run dev --prefix frontend -- --strictPort
 
 Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3000/health` adresinden açın. Varsayılanları değiştirirseniz backend'de `PORT` ve `CORS_ORIGIN`, frontend'de `VITE_API_URL` değerlerini eşleştirin. Harita altlığı internet bağlantısı kullanır.
 
+Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturup demo kayıtlarını yükler. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
+
 ## Demo provası
 
 1. **Planı Gör** ile ilk planı açın. Demo takvimi 14 Kasım 2026'da başlar.

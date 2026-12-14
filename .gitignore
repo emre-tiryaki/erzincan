@@ -6,6 +6,13 @@ dist/
 build/
 *.tsbuildinfo
 
+# Local SQLite data
+/backend/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
 # Environment
 .env
 .env.*

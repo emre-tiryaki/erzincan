@@ -61,6 +61,7 @@ Backend (`backend/`, Fastify; run `npm install` first):
 - Dev server (watch mode, port 3000 or `PORT`; CORS allows `CORS_ORIGIN`, default `http://localhost:5173`): `cd backend && npm run dev`
 - Build to `dist/` (compiled from the repo root, so it includes `planner/` and `shared/`): `cd backend && npm run build`
 - Start the built server: `cd backend && npm start`
+- SQLite storage: `DB_PATH` defaults to `backend/data/demo.sqlite`. Custom relative paths resolve from the process working directory. The first start initializes and seeds the file. Tests use `:memory:` or a temporary file to verify persistence.
 - Health check: `curl localhost:3000/health`
 - Test (Vitest; API tests use Fastify `inject` on `buildApp({ logger: false })`): `cd backend && npm test`
   `src/build.test.ts` also builds and starts the compiled server on port 3999.
@@ -91,7 +92,7 @@ Mobile (`mobile/`, Expo + React Native, end-user app):
 
 Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
 
-- `shared/`: Common data types and synthetic demo data. See [docs/data-model.md](docs/data-model.md).
+- `shared/`: Common data types and synthetic seed data. The backend serves plan data from SQLite. See [docs/data-model.md](docs/data-model.md).
 - `backend/`: Fastify API. Endpoints, example requests and responses, and the error shape: [docs/api.md](docs/api.md). `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema). `src/delay.ts`: `POST /delay` (records the delay in the store and returns the broken plan: the delayed job shifted, plus the jobs it now overlaps). `src/reset.ts`: `POST /reset` (clears the delay and returns the initial plan, so the demo replays without a restart). `src/options.ts`: `GET /options` (planner `generateOptions` for the active delay; `{ delay: null, options: [] }` before any delay). `src/breakpoints.ts`: `GET /breakpoints?jobId=` (planner `findBreakpoints`: 0–60 day delay bands, shown by the slider in the delay panel).
 - `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).
 - `mobile/`: Expo app for residents to see works on their street; reads `/plan` and `/options` through the frontend API client (base URL `EXPO_PUBLIC_API_URL`, default the Expo dev machine on port 3000). See [docs/mobile-app.md](docs/mobile-app.md).
