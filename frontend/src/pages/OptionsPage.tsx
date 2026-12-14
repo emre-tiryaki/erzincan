@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { recommend, streetName, type Option, type OptionsData } from '../api.ts';
 import { Notice, usePlanData } from '../plan-data.tsx';
@@ -97,6 +98,7 @@ function Excluded({ data }: { data: OptionsData }) {
 
 function Compare({ options, streetId }: { options: Option[]; streetId: string }) {
   const best = recommend(options);
+  const [picked, setPicked] = useState<Option['id']>();
   const { plan: initial } = usePlanData();
   const span = Math.max(initial.finishDay, ...options.map((o) => o.finishDay));
 
@@ -112,14 +114,35 @@ function Compare({ options, streetId }: { options: Option[]; streetId: string })
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: 'spring', bounce: 0, duration: 0.45, delay: i * 0.06 }}
         >
-          <OptionCard option={o} recommended={o.id === best} span={span} streetId={streetId} />
+          <OptionCard
+            option={o}
+            recommended={o.id === best}
+            picked={o.id === picked}
+            onPick={() => setPicked(o.id)}
+            span={span}
+            streetId={streetId}
+          />
         </motion.div>
       ))}
     </section>
   );
 }
 
-function OptionCard({ option: o, recommended, span, streetId }: { option: Option; recommended: boolean; span: number; streetId: string }) {
+function OptionCard({
+  option: o,
+  recommended,
+  picked,
+  onPick,
+  span,
+  streetId,
+}: {
+  option: Option;
+  recommended: boolean;
+  picked: boolean;
+  onPick: () => void;
+  span: number;
+  streetId: string;
+}) {
   const { startDate } = usePlanData();
   const metrics = [
     { label: 'Bitiş', value: finishDate(startDate, o.finishDay), cls: 'text-on-surface' },
@@ -133,7 +156,7 @@ function OptionCard({ option: o, recommended, span, streetId }: { option: Option
       aria-label={`Seçenek ${o.id}`}
       className={`flex h-full flex-col justify-between gap-6 rounded-lg bg-surface p-6 shadow-card transition-shadow duration-200 hover:shadow-card-hover ${
         recommended ? 'border-2 border-accent' : 'border border-outline-variant'
-      }`}
+      } ${picked ? 'ring-4 ring-primary' : ''}`}
     >
       <div className="flex flex-col gap-6">
         <header className="flex items-start justify-between gap-2 border-b border-outline-variant pb-4">
@@ -147,8 +170,15 @@ function OptionCard({ option: o, recommended, span, streetId }: { option: Option
             </span>
             <h2 className="text-headline-md">{o.title}</h2>
           </div>
-          {recommended && <Badge tone="accent">Önerilen</Badge>}
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {recommended && <Badge tone="accent">Önerilen</Badge>}
+            {picked && <Badge tone="success">Seçilen</Badge>}
+          </div>
         </header>
+        {/* Seçim yalnızca ekranda tutulur; karar ve izin AYKOME'dedir. */}
+        <Button variant={picked ? 'primary' : 'secondary'} aria-pressed={picked} onClick={onPick}>
+          Bu seçeneği seç
+        </Button>
 
         <div className="flex flex-col gap-2 rounded border border-outline-variant bg-bg p-4 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
           <span className="text-label-sm text-on-surface-variant">Mini Zaman Çizelgesi</span>
