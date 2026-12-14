@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { agencyName, type Plan } from '../api.ts';
 import { usePlanData } from '../plan-data.tsx';
+import { shortDayDate } from '../demo-date.ts';
 import { depthLabel, jobIcon, jobTone, toneClass, type Tone } from '../format.ts';
 import { Badge, Icon } from './ui.tsx';
 
@@ -8,7 +9,7 @@ const spring = { type: 'spring', bounce: 0, duration: 0.5 } as const;
 // Dashed edge and striped fill: a separate dig outside the coordinated plan.
 export const futureBar =
   'border-2 border-dashed border-on-surface/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.35)_6px_12px)]';
-const pct = (day: number, span: number) => `${(day / span) * 100}%`;
+export const DAY_PX = 30; // full chart: fixed width per day, scrolls sideways on long plans
 
 type Props = {
   plan: Pick<Plan, 'jobs'>;
@@ -22,23 +23,27 @@ type Props = {
 
 // Gantt-style timeline. Rows follow the job list order so bars slide sideways when the plan changes.
 export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFuture = false }: Props) {
-  const { jobs, futureJobs, agencies } = usePlanData();
-  const step = compact ? 5 : span > 24 ? 2 : 1;
+  const { jobs, futureJobs, agencies, startDate } = usePlanData();
+  const step = compact ? 5 : 7;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
-  const cols = compact ? 'grid-cols-[124px_1fr]' : 'grid-cols-[240px_1fr]';
+  // compact cards keep percentages so they fit; the full chart uses pixels
+  const x = (day: number) => (compact ? `${(day / span) * 100}%` : day * DAY_PX);
+  const cols = compact ? 'grid-cols-[124px_1fr]' : '';
+  const colWidths = compact ? undefined : { gridTemplateColumns: `240px ${span * DAY_PX}px` };
+  const sticky = compact ? '' : 'sticky left-0 z-20 self-stretch bg-surface';
 
-  return (
-    <div className="flex flex-col" role="table" aria-label="Zaman çizelgesi">
-      <div className={`grid ${cols} items-end border-b border-outline-variant pb-2`} role="row">
-        <span className="pr-4 text-label-sm tracking-wide text-on-surface-variant uppercase" role="columnheader">
+  const table = (
+    <div className={`flex flex-col ${compact ? '' : 'w-max min-w-full'}`} role="table" aria-label="Zaman çizelgesi">
+      <div className={`grid ${cols} items-end border-b border-outline-variant pb-2`} style={colWidths} role="row">
+        <span className={`pr-4 text-label-sm tracking-wide text-on-surface-variant uppercase ${sticky}`} role="columnheader">
           {compact ? '' : 'İş Kalemi'}
         </span>
-        <div className={`relative ${marker && !compact ? 'h-12' : 'h-5'}`} role="columnheader" aria-label="Günler">
+        <div className={`relative ${compact ? 'h-5' : marker ? 'h-16' : 'h-9'}`} role="columnheader" aria-label="Günler">
           {marker && !compact && (
             <motion.span
               className="absolute top-0 -translate-x-1/2 rounded-full border border-outline-variant bg-danger-tint px-2 py-0.5 text-label-sm whitespace-nowrap text-danger-text"
               initial={false}
-              animate={{ left: pct(marker.day, span) }}
+              animate={{ left: x(marker.day) }}
               transition={spring}
             >
               {marker.label}
@@ -47,29 +52,30 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
           {ticks.map((d) => (
             <span
               key={d}
-              className={`absolute bottom-0 -translate-x-1/2 text-label-sm tabular-nums ${
+              className={`absolute bottom-0 flex flex-col text-label-sm whitespace-nowrap tabular-nums ${d === 0 && !compact ? 'items-start' : '-translate-x-1/2 items-center'} ${
                 marker?.day === d ? 'text-danger' : 'text-on-surface-variant'
               }`}
-              style={{ left: pct(d, span) }}
+              style={{ left: x(d) }}
             >
-              {d}
+              {!compact && <span>{shortDayDate(startDate, d)}</span>}
+              <span>{d}</span>
             </span>
           ))}
         </div>
       </div>
 
       <div className="relative flex flex-col divide-y divide-outline-variant">
-        <div className={`pointer-events-none absolute inset-0 grid ${cols}`} aria-hidden="true">
+        <div className={`pointer-events-none absolute inset-0 grid ${cols}`} style={colWidths} aria-hidden="true">
           <div />
           <div className="relative h-full">
             {ticks.map((d) => (
-              <div key={d} className="absolute inset-y-0 border-l border-outline-variant/60" style={{ left: pct(d, span) }} />
+              <div key={d} className="absolute inset-y-0 border-l border-outline-variant/60" style={{ left: x(d) }} />
             ))}
             {marker && (
               <motion.div
                 className="absolute inset-y-0 z-10 border-l-2 border-dashed border-danger"
                 initial={false}
-                animate={{ left: pct(marker.day, span) }}
+                animate={{ left: x(marker.day) }}
                 transition={spring}
               />
             )}
@@ -84,9 +90,9 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
           const g = ghost?.jobs.find((x) => x.jobId === job.id);
           if (!s) return null;
           const t = tone?.(job.id) ?? jobTone(job);
-          const frac = (s.endDay - s.startDay) / span;
-          const wide = !compact && frac > 0.1; // room for the day range inside the bar
-          const named = !compact && frac > 0.18; // room for the name too
+          const days = s.endDay - s.startDay;
+          const wide = !compact && days * DAY_PX >= 72; // room for the day range inside the bar
+          const named = !compact && days * DAY_PX >= 120; // room for the name too
           const nearEnd = s.endDay / span > (compact ? 0.75 : 0.85); // put an outside label on the left so it stays in the card
           const range = `${s.startDay}–${s.endDay}`;
           return (
@@ -94,9 +100,10 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
               key={job.id}
               role="row"
               aria-label={`${job.type}: gün ${range}`}
+              style={colWidths}
               className={`relative grid ${cols} items-center ${compact ? 'min-h-[44px] py-1.5' : 'min-h-[76px] py-4'}`}
             >
-              <div className="flex min-w-0 items-center gap-2 pr-4" role="rowheader">
+              <div className={`flex min-w-0 items-center gap-2 pr-4 ${sticky}`} role="rowheader">
                 {!compact && (
                   <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-sm ${toneClass[jobTone(job)].tint}`}>
                     <Icon name={jobIcon(job)} className="text-[18px]" />
@@ -121,7 +128,7 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
                 {g && (
                   <div
                     className="absolute h-9 rounded border border-dashed border-outline bg-surface-variant/60 opacity-60"
-                    style={{ left: pct(g.startDay, span), width: pct(g.endDay - g.startDay, span) }}
+                    style={{ left: x(g.startDay), width: x(g.endDay - g.startDay) }}
                     aria-hidden="true"
                   />
                 )}
@@ -129,8 +136,8 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
                   className={`absolute z-10 flex items-center justify-between gap-1 overflow-visible rounded px-2 text-white shadow-control ${
                     compact ? 'h-5 rounded-sm' : 'h-9'
                   } ${toneClass[t].bar} ${later ? futureBar : ''}`}
-                  initial={g ? { left: pct(g.startDay, span), width: pct(g.endDay - g.startDay, span) } : false}
-                  animate={{ left: pct(s.startDay, span), width: pct(s.endDay - s.startDay, span) }}
+                  initial={g ? { left: x(g.startDay), width: x(g.endDay - g.startDay) } : false}
+                  animate={{ left: x(s.startDay), width: x(days) }}
                   transition={spring}
                 >
                   {named && <span className="truncate text-label-sm">{job.type.split(' ')[0]}</span>}
@@ -150,6 +157,13 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFu
           );
         })}
       </div>
+    </div>
+  );
+
+  if (compact) return table;
+  return (
+    <div className="overflow-x-auto" role="region" aria-label="Zaman çizelgesi kaydırma alanı" tabIndex={0}>
+      {table}
     </div>
   );
 }
