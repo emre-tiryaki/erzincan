@@ -34,6 +34,14 @@ export function StreetDetail({ street, agencies, onBack }: { street: StreetWorks
               </Text>
             </View>
           )}
+          {street.daysToWinterBan !== undefined && (
+            <View style={styles.alert}>
+              <MaterialIcons name="ac-unit" size={16} color={tone.danger.fg} />
+              <Text style={styles.alertText}>
+                {street.daysToWinterBan} gün daha gecikirse kazı yasağına girer, bitiş bahara kalır.
+              </Text>
+            </View>
+          )}
           <Text style={styles.body}>
             {active ? `Şu an: ${active.job.type} (${agencyName(active.job, agencies)}). ` : ''}
             {street.works.length > 0 && (

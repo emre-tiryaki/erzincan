@@ -37,6 +37,13 @@ describe('streetWorks', () => {
     expect(s.finish).toEqual(new Date(2027, 2, 2));
   });
 
+  it('warns how many more days of delay push the street into the winter ban', () => {
+    expect(streetWorks(street, onTime, during).daysToWinterBan).toBe(6); // asphalt ends day 17, ban starts day 22
+    expect(streetWorks(street, { ...onTime, winterBan: undefined }, during).daysToWinterBan).toBeUndefined();
+    expect(streetWorks(street, delayed, during).daysToWinterBan).toBeUndefined(); // already past the ban
+    expect(streetWorks(street, onTime, after).daysToWinterBan).toBeUndefined(); // all works done
+  });
+
   it('shows no delay while the server has none', () => {
     const s = streetWorks(street, onTime, during);
     expect(s.delayDays).toBe(0);

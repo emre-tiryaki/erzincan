@@ -128,6 +128,10 @@ export function explainOptions(
   return optionsFor(jobs, delay, ban, future);
 }
 
+// Extra delay days after which work ending on finishDay (exclusive) runs into the winter ban; null when past it or no ban.
+export const daysToWinterBan = (finishDay: number, ban?: WinterBan): number | null =>
+  ban && finishDay <= ban.startDay ? ban.startDay - finishDay + 1 : null;
+
 function recommendedOption(options: Option[]): Option | undefined {
   return options.filter((option) => option.violations.length === 0).sort((a, b) => a.cost - b.cost)[0];
 }

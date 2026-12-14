@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInitialPlan, checkRules, explainOptions, findBreakpoints, findDepthConflicts, generateOptions, recommend } from './planner.ts';
+import { buildInitialPlan, checkRules, daysToWinterBan, explainOptions, findBreakpoints, findDepthConflicts, generateOptions, recommend } from './planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
@@ -434,4 +434,11 @@ test('decideBy: the day before the first job that starts differently from A; A h
 test('decideBy: never before the first day of the plan', () => {
   const options = generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs);
   for (const o of options.filter((o) => o.id !== 'A')) assert.equal(o.decideBy, 0, o.id); // kanalizasyon 1. güne alınır
+});
+
+test('daysToWinterBan: the extra delay that pushes the street into the ban; none once past it', () => {
+  assert.equal(daysToWinterBan(17, demoWinterBan), 6); // asphalt ends on day 17, the ban starts on day 22
+  assert.equal(daysToWinterBan(22, demoWinterBan), 1);
+  assert.equal(daysToWinterBan(23, demoWinterBan), null);
+  assert.equal(daysToWinterBan(17, undefined), null);
 });

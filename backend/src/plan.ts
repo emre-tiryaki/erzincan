@@ -76,6 +76,11 @@ export const planResponseSchema = {
       required: ['jobId', 'days'],
       properties: { jobId: { type: 'string' }, days: { type: 'integer' } },
     },
+    winterBan: {
+      type: 'object',
+      required: ['startDay', 'endDay'],
+      properties: { startDay: { type: 'integer' }, endDay: { type: 'integer' } },
+    },
   },
 } as const;
 

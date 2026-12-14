@@ -8,7 +8,7 @@ Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar 
 
 - **Harita** (`react-native-maps`): veritabanındaki sokaklar ve çizgileri (`GET /plan` yanıtındaki `streets`). Veritabanında sokak yoksa harita Erzincan merkezinde boş açılır. Renk sokak durumunu gösterir: kırmızı kazı sürüyor, turuncu planlandı, yeşil tamamlandı, gri çalışma yok. Seçili sokak mavidir. Sokağa dokununca seçilir. Harita sokaklara ilk yüklemede ve seçim değişince sığdırılır; yenileme kullanıcının kaydırdığı görünümü korur.
 - **Liste**: veritabanında işi olan sokaklar, kazısı sürenler önce. Kayıt yoksa "Kayıtlı kazı çalışması yok." yazar.
-- **Sokak detayı**: gecikme uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
+- **Sokak detayı**: gecikme uyarısı, kış yasağı uyarısı, asfalt tarihi ve işlerin Gantt şeması (`mobile/src/Gantt.tsx`). Biten işler soluk, süren iş kalın çizilir; kesikli kırmızı çizgi bugündür.
 
 ## "Bu kazı kayıtlı mı?" (vatandaş denetçi)
 
@@ -39,4 +39,6 @@ API adresi `mobile/src/api-base.ts` içinde belirlenir: `EXPO_PUBLIC_API_URL` ve
 
 ## Tarihler
 
-`mobile/src/neighborhood.ts`, her sokağın işlerini veritabanındaki planla takvime yerleştirir: gün 0, `GET /plan` yanıtındaki `startDate` tarihidir. İşin durumu (bitti, sürüyor, planlı) bugünün tarihiyle karşılaştırılarak bulunur. Sunucuda aktif gecikme varsa A seçeneğinin planı kullanılır; sokağın gecikmesi yalnızca plan işlerinden hesaplanır: sokaktaki son plan işinin bitişinin ilk plana göre kayması kadardır. "Asfalt ve sokağın açılması" tarihi nihai asfalt işinin (`finalAsphalt`) bitişidir. İleri tarihli işler (`futureJobs`, `plannedDay`) plan dışında ayrı kazıdır: gecikmeyi, asfalt tarihini ve Gantt'ı etkilemez; sokak detayında ayrı satırda gösterilir ("Ayrıca: Fiber hat genişletme, 8 Nisan"). Yalnızca ileri tarihli işi olan sokak listede planlı görünür. Kurum adları da `GET /plan` yanıtından gelir. Sentetik veya uydurma senaryo yoktur.
+`mobile/src/neighborhood.ts`, her sokağın işlerini veritabanındaki planla takvime yerleştirir: gün 0, `GET /plan` yanıtındaki `startDate` tarihidir. İşin durumu (bitti, sürüyor, planlı) bugünün tarihiyle karşılaştırılarak bulunur. Sunucuda aktif gecikme varsa A seçeneğinin planı kullanılır; sokağın gecikmesi yalnızca plan işlerinden hesaplanır: sokaktaki son plan işinin bitişinin ilk plana göre kayması kadardır. "Asfalt ve sokağın açılması" tarihi nihai asfalt işinin (`finalAsphalt`) bitişidir. İleri tarihli işler (`futureJobs`, `plannedDay`) plan dışında ayrı kazıdır: gecikmeyi, asfalt tarihini ve Gantt'ı etkilemez; sokak detayında ayrı satırda gösterilir ("Ayrıca: Fiber hat genişletme, 8 Nisan"). Yalnızca ileri tarihli işi olan sokak listede planlı görünür. Kurum adları da `GET /plan` yanıtından gelir.
+
+Kış yasağı uyarısı: `GET /plan` yanıtında `winterBan` varsa, sokağın bitmemiş acil olmayan işlerinin son bitiş gününden yasağın başlangıcına kalan gün planner'ın `daysToWinterBan` fonksiyonuyla hesaplanır. Bu sayı 14 günü (`WINTER_WARN_DAYS`) geçmiyorsa sokak detayında "6 gün daha gecikirse kazı yasağına girer, bitiş bahara kalır." uyarısı çıkar. Acil işler yasaktan muaf olduğu için sayılmaz. İşler zaten yasak sonrasına kaymışsa uyarı çıkmaz; gecikme uyarısı bahar tarihini gösterir. Sentetik veya uydurma senaryo yoktur.
