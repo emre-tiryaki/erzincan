@@ -14,11 +14,17 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 | Yöntem | Yol | Açıklama |
 | --- | --- | --- |
 | `GET` | `/health` | Sunucu ayakta mı? |
-| `GET` | `/plan` | Demo işleri ve ilk plan. |
+| `GET` | `/streets` | SQLite yol kataloğu. `bbox` için güney, batı, kuzey, doğu sırasıyla bir koordinat kutusu; `search` ve `id` için isteğe bağlı filtreler. |
+| `GET` | `/street-plans` | İşi bulunan sokaklar, iş sayısı ve geçerli plan durumu. |
+| `GET` / `POST` | `/jobs` | Kayıtlı işler ve seçilen sokakta yeni sentetik iş oluşturma. |
+| `POST` | `/jobs/:jobId/assignment` | `{ "streetId": "...", "startDay": 3 }` ile işin sokağını ve en erken başlangıcını kaydeder. |
+| `GET` | `/plan?streetId=…` | Seçili sokağın işleri, ilk planı ve varsa `publishedPlan` alanı. |
 | `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. |
-| `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri. |
-| `POST` | `/reset` | Gecikmeyi temizler, ilk planı döndürür. |
-| `GET` | `/breakpoints?jobId=…` | İş 0–60 gün gecikirse planın nasıl değiştiğini aralıklar hâlinde döndürür. |
+| `GET` | `/options?streetId=…&jobId=…` | Seçili işin gecikmesine göre bağımsız sokak seçenekleri. |
+| `POST` | `/streets/:streetId/plan` | `jobId`, `days` ve `optionId` ile kurallara uygun seçeneği geçerli plan olarak kaydeder. |
+| `POST` | `/reset?streetId=…&jobId=…` | Seçilen işin gecikmesini ve sokağın geçerli planını temizler. `jobId` yoksa sokağın tüm gecikmelerini temizler. |
+| `GET` | `/breakpoints?jobId=…&optionId=…` | 0–365 gün için seçilen A/B/C/D seçeneğinin etkilerini gösterir. Seçenek verilmezse kurallara uygun en düşük maliyet izlenir. |
+| `GET` | `/permit-areas` | Mobilde kullanılan sentetik kazı alanları. |
 
 Demo akışı: `GET /plan` → `POST /delay` → `GET /options` → `POST /reset`.
 
@@ -32,7 +38,7 @@ Tüm hatalar aynı biçimdedir:
 
 | HTTP | `code` | Ne zaman? |
 | ---: | --- | --- |
-| 400 | `VALIDATION_ERROR` | İstek gövdesi ya da sorgu şemaya uymuyor. Örneğin alan eksik, tip yanlış veya `days` 1–14 aralığının dışında. |
+| 400 | `VALIDATION_ERROR` | İstek gövdesi ya da sorgu şemaya uymuyor. Örneğin alan eksik, tip yanlış veya `days` 1–365 aralığının dışında. |
 | 400 | `BAD_REQUEST` | Gövde geçerli ama anlamsız, örneğin bilinmeyen `jobId`. |
 | 404 | `NOT_FOUND` | Böyle bir yol yok. |
 | 500 | `INTERNAL_ERROR` | Sunucu hatası. Mesaj her zaman `Internal Server Error`. |
@@ -61,21 +67,21 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 
 ```json
 {
-  "streets": [{ "id": "demo-sokak", "name": "Renkli Çakıl Sokağı" }],
+  "streets": [{ "id": "demo-sokak", "name": "Fevzi Paşa Caddesi" }],
   "agencies": [{ "id": "su-kanalizasyon", "name": "Duru Pınar Su ve Kanalizasyon İdaresi" }],
   "futureJobs": [
-    { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
+    { "id": "fiber-genisleme", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat genişletme", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false, "plannedDay": 150 }
   ],
   "startDate": "2026-11-14",
   "suggestedDelay": { "jobId": "icme-suyu", "days": 6 },
   "streetScenarios": [{ "roadId": "fevzi-pasa-caddesi", "startedDaysAgo": 4, "delayed": true }],
   "jobs": [
-    { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "durationDays": 1, "cost": 20000, "urgent": true },
-    { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "durationDays": 5, "cost": 300000, "urgent": false },
-    { "id": "kanalizasyon", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "Kanalizasyon hattı", "depth": "deep", "durationDays": 4, "cost": 250000, "urgent": false },
-    { "id": "elektrik", "streetId": "demo-sokak", "agencyId": "elektrik", "type": "Elektrik kablosu", "depth": "shallow", "durationDays": 3, "cost": 120000, "urgent": false },
-    { "id": "fiber", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat", "depth": "shallow", "durationDays": 2, "cost": 60000, "urgent": false },
-    { "id": "asfalt", "streetId": "demo-sokak", "agencyId": "belediye", "type": "Nihai asfalt", "depth": "surface", "durationDays": 2, "cost": 150000, "urgent": false, "finalAsphalt": true }
+    { "id": "dogalgaz-ariza", "streetId": "demo-sokak", "agencyId": "dogalgaz", "type": "Doğalgaz arıza onarımı", "depth": "shallow", "depthMeters": 0.8, "durationDays": 1, "cost": 20000, "urgent": true },
+    { "id": "icme-suyu", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "İçme suyu hattı", "depth": "deep", "depthMeters": 1.5, "durationDays": 5, "cost": 300000, "urgent": false },
+    { "id": "kanalizasyon", "streetId": "demo-sokak", "agencyId": "su-kanalizasyon", "type": "Kanalizasyon hattı", "depth": "deep", "depthMeters": 2, "durationDays": 4, "cost": 250000, "urgent": false },
+    { "id": "elektrik", "streetId": "demo-sokak", "agencyId": "elektrik", "type": "Elektrik kablosu", "depth": "shallow", "depthMeters": 1, "durationDays": 3, "cost": 120000, "urgent": false },
+    { "id": "fiber", "streetId": "demo-sokak", "agencyId": "telekom", "type": "Fiber hat", "depth": "shallow", "depthMeters": 0.5, "durationDays": 2, "cost": 60000, "urgent": false },
+    { "id": "asfalt", "streetId": "demo-sokak", "agencyId": "belediye", "type": "Nihai asfalt", "depth": "surface", "depthMeters": 0.1, "durationDays": 2, "cost": 150000, "urgent": false, "finalAsphalt": true }
   ],
   "plan": {
     "jobs": [
@@ -97,7 +103,7 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 
 ## POST /delay
 
-Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 14 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır.
+Bir işin ilk plandaki başlangıcını `days` gün erteler. `Delay` gövdesinde `jobId` boş olmayan bir iş kimliği, `days` ise 1 ile 365 arasında bir tam sayıdır. Yeni bir gecikme öncekinin yerini alır.
 
 Yanıt, yeniden planlamadan önceki **bozulan planı** gösterir: `jobs` ilk planın yalnızca geciken iş kaydırılmış hâlidir (`ScheduledJob[]`, toplamlar yoktur). `conflicts`, kaydırılan işin aynı sokakta artık çakıştığı işleri listeler.
 
@@ -135,7 +141,7 @@ Hatalar (durum değişmez):
 
 ## GET /options
 
-Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`demoFutureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Bu yüzden dizi bir ile dört eleman arasında olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
+Aktif gecikme için yeniden hesaplanmış seçenekleri döndürür (`Option[]`). Her seçenek kendi planını, bitiş gününü, ilk plana göre gecikme gününü (`delayDays`), kazı sayısını, tahmini maliyetini, kural ihlallerini (`violations`), kullanıcıya gösterilecek gerekçeyi (`rationale`) ve kış kazı yasağı yüzünden bahara kayan iş olup olmadığını (`winterBan`) taşır. `winterBan` doğruysa `delayDays` yasak sonrasına kadar süren gerçek gecikmedir ve gerekçe "kış yasağına girdi" der. Seçenekler `id` sırasıyla gelir. B seçeneği yalnızca derin hat önce kuralının istisnasını gerçekten kullanıyorsa (yani `violations` boş değilse) gelir; aksi hâlde C ile aynı olacağı için atlanır. D seçeneği, gecikmeli işin sokağında ileri tarihli bir iş (`futureJobs`) varsa ve onu öne çekmek bir kazıyı ortadan kaldırıyorsa gelir; plana o işi de katar ve gerekçede kazı ile TL tasarrufunu yazar. Bu yüzden dizi bir ile dört eleman arasında olabilir. Nasıl hesaplandıkları için [planlama algoritması](planner-algorithm.md) belgesine bakın.
 
 Gecikme yokken karşılaştırılacak bir şey yoktur:
 
@@ -274,7 +280,7 @@ Yanıt için [GET /plan](#get-plan) örneğine bakın.
 
 ## GET /breakpoints
 
-Erken uyarı: verilen iş 0–60 gün gecikirse plan ne olur? Sonucun değiştiği yerler aralık (`bands`) olarak döner. Her aralıkta `fromDays`, `toDays` (dahil), `kind` (`absorbed`, `extra-digs`, `winter-ban`), `extraDigs` (yalnızca `extra-digs` için ek kazı sayısı, diğerlerinde 0) ve kullanıcıya gösterilecek `label` vardır. Aktif gecikmeden bağımsızdır. Nasıl hesaplandığı için [planlama algoritması](planner-algorithm.md#kırılma-noktaları-findbreakpointsjobs-jobid-ban-maxdays--60) belgesine bakın.
+Erken uyarı: verilen iş 0–365 gün gecikirse plan ne olur? Sonucun değiştiği yerler aralık (`bands`) olarak döner. Her aralıkta `fromDays`, `toDays` (dahil), `kind` (`absorbed`, `extra-digs`, `winter-ban`), `extraDigs` (yalnızca `extra-digs` için ek kazı sayısı, diğerlerinde 0) ve kullanıcıya gösterilecek `label` vardır. Aktif gecikmeden bağımsızdır. Nasıl hesaplandığı için [planlama algoritması](planner-algorithm.md#kırılma-noktaları-findbreakpointsjobs-jobid-ban-maxdays--60) belgesine bakın.
 
 ```bash
 curl 'localhost:3000/breakpoints?jobId=icme-suyu'

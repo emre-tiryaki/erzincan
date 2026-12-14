@@ -12,10 +12,15 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `Job` | `streetId`, `agencyId` | İşin yapıldığı sokağın ve işi üstlenen kurumun kimlikleri. |
 | `Job` | `type` | İşin görünen adı, örneğin İçme suyu hattı. |
 | `Job` | `depth` | `Depth` değeri. `deep` derin hat, `shallow` sığ hat, `surface` yüzey işi. |
+| `Job` | `depthMeters` | İsteğe bağlı, hattın yerden metre cinsinden derinliği. Demo değerleri: kanalizasyon 2.0, içme suyu 1.5, elektrik 1.0, doğalgaz 0.8, fiber 0.5, asfalt 0.1. Harita ekranındaki 3B görünüm ve derinlik çakışması uyarısı bunu kullanır. |
 | `Job` | `durationDays`, `cost` | İşin gün cinsinden süresi ve TL cinsinden kendi bedeli. |
 | `Job` | `urgent` | İşin acil olup olmadığını belirtir. |
 | `Job` | `dependsOn` | İsteğe bağlı iş kimlikleri listesi. Bu işler bitince ilgili iş başlayabilir. |
 | `Job` | `finalAsphalt` | İsteğe bağlı işaret. `true` ise iş, aynı sokakta diğer işlerden sonra yapılacak nihai asfaltı temsil eder. |
+
+## Derinlik çakışması
+
+`DepthConflict` (`jobId`, `withJobId`, `streetId`, `gapMeters`): aynı sokakta derinlik farkı 0.3 m'den az olan iki hat. Yalnızca uyarıdır, karar AYKOME'nindir. Hesap: [planner-algorithm.md](planner-algorithm.md#derinlik-çakışması-finddepthconflictsjobs-threshold--03).
 
 ## Plan ve gecikme
 
@@ -24,14 +29,14 @@ Ortak TypeScript tipleri [shared/types.ts](../shared/types.ts) dosyasında tanı
 | `ScheduledJob` | `jobId`, `startDay`, `endDay` | İş kimliği, başlangıç günü ve çalışma aralığına dahil olmayan bitiş günü. |
 | `Plan` | `jobs`, `finishDay` | Zamanlanmış iş kayıtları ve son işin bitiş günü. |
 | `Plan` | `excavationCount`, `cost` | Sokak bazında hesaplanan toplam kazı sayısı ve planın tahmini TL maliyeti. |
-| `Delay` | `jobId`, `days` | Geciken iş ve ilk plandaki başlangıcının kaç gün ertelendiği. `days`, 1 ile 14 arasında bir tam sayıdır. |
+| `Delay` | `jobId`, `days` | Geciken iş ve ilk plandaki başlangıcının kaç gün ertelendiği. `days`, 1 ile 365 arasında bir tam sayıdır. |
 | `Option` | `id`, `title`, `plan` | A, B, C veya D kimliği, görünen başlık ve yeniden hesaplanan plan. |
 | `Option` | `finishDay`, `excavationCount`, `cost` | Seçenek planının bitişi, kazı sayısı ve tahmini TL maliyeti. |
 | `Option` | `delayDays` | Seçenek planının ilk plandan kaç gün geç bittiği. Gecikme telafi edilirse sıfır olabilir. |
 | `Option` | `violations`, `rationale` | Kural ihlalleri ve kullanıcıya gösterilen gerekçe. |
 | `Option` | `winterBan` | Gecikme planı kış kazı yasağına taşıdı ve en az bir iş yasak sonrasına kaydı. |
 | `WinterBan` | `startDay`, `endDay` | Acil olmayan işlerin yapılamadığı kış yasağı aralığı (`endDay` hariç). Demo: `demoWinterBan`, 17–107. günler. |
-| `Job` | `plannedDay` | İsteğe bağlı. İleri tarihli iş: ilk planın dışında, bu günde kendi kazısıyla yapılacak. Demo: `demoFutureJobs`. |
+| `Job` | `plannedDay` | İsteğe bağlı. İleri tarihli iş: ilk planın dışında, bu günde kendi kazısıyla yapılacak. Demo: `futureJobs`. |
 | `Violation` | `rule`, `jobId`, `message` | İhlal edilen kural, ilgili iş ve açıklama. |
 
 `Rule` değerleri `urgent-first` (acil iş önce), `deep-first` (derin hat önce), `asphalt-last` (nihai asfalt son) ve `dependency` (ön koşul işler önce) şeklindedir.
@@ -40,7 +45,7 @@ Gün indeksleri sıfırdan başlar. `startDay: 1` ve `endDay: 6`, işin 1–5 in
 
 ## Demo senaryosu ve API örneği
 
-[Başlangıç verisi](../shared/demo-data.ts), Renkli Çakıl Sokağı'nda beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar, ardından içme suyu, kanalizasyon, elektrik ve fiber işleri gelir. Nihai asfalt en son yapılır. İlk plan 17. günde sona erer.
+[SQL başlangıç kayıtları](../backend/src/initial-data.ts), Fevzi Paşa Caddesi'nde beş kurgusal kurumun altı işi ile ileri tarihli bir fiber işini içerir. İlk plan acil doğalgaz onarımıyla başlar ve nihai asfaltla biter. Uygulama veriyi yüklemeden sonra SQLite üzerinden okur.
 
 `GET /plan` yanıtında üstteki `jobs` dizisi iş tanımlarını, `plan.jobs` dizisi zamanlanmış kayıtları taşır. Aşağıdaki örnek yalnızca plan alanlarını ve içme suyu işini gösterir. Plan toplamları altı işin tamamına aittir. Sokaklar, kurumlar, ileri tarihli işler ve diğer alanlar için [API sözleşmesine](api.md#get-plan) bakın.
 
@@ -85,7 +90,7 @@ Demo gecikmesinde içme suyu işi ilk plandaki başlangıcından altı gün sonr
 | `street_scenarios` | Mobil demo için harita sokaklarının göreli başlangıç günleri. |
 | `delays` | Sunucu yeniden başlatıldığında korunan tek aktif gecikme. |
 
-[Şema ve seed](../backend/src/database.ts) ilk açılışta tek işlemde oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
+[Şema ve seed](../backend/src/database.ts) ilk açılışta tek işlemde oluşturulur. Sonraki açılışlarda mevcut kayıtlar kullanılır. Şema sürümü `PRAGMA user_version` ile tutulur. Sürüm 2 `jobs.depth_meters` sütununu ekler; sürüm 1 dosyası açılınca sütun eklenir ve demo derinlikleri iş kimliğine göre doldurulur. Yeni bir geçerli gecikme öncekinin yerini alır. `POST /reset` yalnızca aktif gecikmeyi siler. Varsayılan dosya `backend/data/demo.sqlite` konumundadır. `DB_PATH` ile ayrı bir dosya seçilebilir.
 
 ## Sentetik maliyet parametreleri
 

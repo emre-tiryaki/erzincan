@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import roadsFixture from '../../../tests/roads-fixture.json';
 import type { Road } from '../api.ts';
-import { MapPanel } from './MapPage.tsx';
+import { MapPage, MapPanel } from './MapPage.tsx';
+
+vi.mock('react-leaflet', () => ({
+  MapContainer: () => <div aria-label="Erzincan sokak haritası" />,
+  Marker: () => null, TileLayer: () => null, Polyline: () => null, Tooltip: () => null,
+}));
+vi.mock('@deck.gl/react', () => ({ default: () => <div data-testid="deck" /> }));
 
 const render = (ui: ReactNode) =>
   rtlRender(<PlanDataProvider value={demoPlanFixture}>{ui}</PlanDataProvider>);
@@ -25,10 +31,10 @@ describe('roads data', () => {
 
 describe('MapPanel', () => {
   const road = roads[0];
-
   it('asks for a street when none is selected', () => {
     render(<MapPanel {...props} roadId={null} />);
     expect(screen.getByText(/Haritadan bir sokak seçin/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Sokak')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'İşi Ata' })).toBeDisabled();
   });
 
@@ -39,13 +45,15 @@ describe('MapPanel', () => {
     expect(onRoadChange).toHaveBeenCalledWith(road.id);
   });
 
-  it('assigns the chosen job to the selected street', async () => {
+  it('assigns the chosen job on the chosen start date', async () => {
     const onAssign = vi.fn();
     render(<MapPanel {...props} roadId={road.id} onAssign={onAssign} />);
     expect(screen.getByRole('heading', { name: road.name })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('İş'), 'Fiber hat');
+    await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
+    fireEvent.change(screen.getByRole('slider', { name: 'Başlangıç tarihi' }), { target: { value: '10' } });
+    expect(screen.getByRole('status', { name: 'Seçilen tarih' })).toHaveTextContent('24 Kasım 2026Bitiş 25 Kasım 2026');
     await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
-    expect(onAssign).toHaveBeenCalledWith(road.id, 'fiber');
+    expect(onAssign).toHaveBeenCalledWith(road.id, 'fiber', 10);
   });
 
   it('lists jobs already assigned to the street and hides them from the choices', () => {
@@ -57,6 +65,12 @@ describe('MapPanel', () => {
       />,
     );
     expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Fiber hat');
-    expect(screen.queryByRole('option', { name: 'Fiber hat' })).toBeNull();
+    expect(screen.getByRole('radio', { name: /Fiber hat/ })).toBeDisabled();
   });
+});
+
+it('switches between the API-backed map and the 3D view', async () => {
+  render(<MapPage roads={roads} plans={[]} jobs={[]} roadId={null} onSelect={() => {}} />);
+  await userEvent.click(screen.getByRole('button', { name: '3B görünüm' }));
+  expect(await screen.findByTestId('deck')).toBeInTheDocument();
 });

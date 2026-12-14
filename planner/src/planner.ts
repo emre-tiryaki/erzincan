@@ -1,44 +1,52 @@
-import type { Breakpoint, Delay, Job, Option, Plan, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
+import type { Breakpoint, Delay, DepthConflict, Job, Option, Plan, PlanningCosts, Rule, ScheduledJob, Violation, WinterBan } from '../../shared/types.ts';
 import { isValidDelayDays, MAX_DELAY_DAYS } from '../../shared/types.ts';
 import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-parameters.ts';
+
+const defaultCosts: PlanningCosts = { excavation: EXCAVATION_COST, delayDay: DELAY_DAY_COST, reasphalt: REASPHALT_COST };
 
 type Ready = Record<string, number>; // işin başlayabileceği en erken gün
 
 const rank = (j: Job) => (j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth]);
 
 // Acil olmayan iş yasak dönemine taşarsa dönem sonuna kayar. Acil işler muaf.
-const fit = (start: number, j: Job, ban?: WinterBan) =>
-  ban && !j.urgent && start < ban.endDay && start + j.durationDays > ban.startDay ? ban.endDay : start;
+function fit(start: number, job: Job, ban?: WinterBan, winterShifts?: Set<string>) {
+  if (ban && !job.urgent && start < ban.endDay && start + job.durationDays > ban.startDay) {
+    winterShifts?.add(job.id);
+    return ban.endDay;
+  }
+  return start;
+}
 
 // shortcut: tek ekip; işler ardışık yürür. Paralel ekip gerekirse burası değişir.
-function inOrder(order: Job[], ready: Ready, ban?: WinterBan): ScheduledJob[] {
+function inOrder(order: Job[], ready: Ready, ban?: WinterBan, winterShifts?: Set<string>): ScheduledJob[] {
   let t = 0;
   return order.map((j) => {
-    const startDay = fit(Math.max(t, ready[j.id] ?? 0), j, ban);
+    const startDay = fit(Math.max(t, ready[j.id] ?? 0, j.readyDay ?? 0), j, ban, winterShifts);
     t = startDay + j.durationDays;
     return { jobId: j.id, startDay, endDay: t };
   });
 }
 
 // Her adımda kurallara uyan, hazır ve en öncelikli işi seçer. relaxDeepFirst: doğrulanmamış B istisnası.
-function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean, ban?: WinterBan): ScheduledJob[] {
+function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean, ban?: WinterBan, winterShifts?: Set<string>): ScheduledJob[] {
   const done = new Set<string>();
   const out: ScheduledJob[] = [];
   let t = 0;
   while (out.length < jobs.length) {
     const left = jobs.filter((j) => !done.has(j.id));
     const eligible = left
+      .filter((j) => j.urgent || !left.some((o) => o.urgent))
       .filter((j) => (j.dependsOn ?? []).every((d) => done.has(d)))
       .filter((j) => !j.finalAsphalt || !left.some((o) => o !== j && o.streetId === j.streetId))
       .filter((j) => relaxDeepFirst || j.urgent || j.depth !== 'shallow' || !left.some((o) => o.streetId === j.streetId && o.depth === 'deep'))
       .sort((a, b) => rank(a) - rank(b));
     if (!eligible.length) throw new Error('Plan kurulamadı: döngüsel ya da eksik bağımlılık');
-    const job = eligible.find((j) => (ready[j.id] ?? 0) <= t);
+    const job = eligible.find((j) => Math.max(ready[j.id] ?? 0, j.readyDay ?? 0) <= t);
     if (!job) {
-      t = Math.min(...eligible.map((j) => ready[j.id] ?? 0));
+      t = Math.min(...eligible.map((j) => Math.max(ready[j.id] ?? 0, j.readyDay ?? 0)));
       continue;
     }
-    t = fit(t, job, ban);
+    t = fit(t, job, ban, winterShifts);
     out.push({ jobId: job.id, startDay: t, endDay: t + job.durationDays });
     done.add(job.id);
     t += job.durationDays;
@@ -47,7 +55,7 @@ function greedy(jobs: Job[], ready: Ready, relaxDeepFirst: boolean, ban?: Winter
 }
 
 // shortcut: arada boş gün kalırsa sokağın geçici kapatıldığı ve yeniden kazıldığı varsayılır.
-function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
+function toPlan(jobs: Job[], scheduled: ScheduledJob[], costs: PlanningCosts): Plan {
   const sorted = [...scheduled].sort((a, b) => a.startDay - b.startDay);
   const streetByJob = new Map(jobs.map((job) => [job.id, job.streetId]));
   const lastEndByStreet = new Map<string, number>();
@@ -65,12 +73,12 @@ function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
     jobs: sorted,
     finishDay,
     excavationCount,
-    cost: jobCost + excavationCount * EXCAVATION_COST + reopeningCount * REASPHALT_COST,
+    cost: jobCost + excavationCount * costs.excavation + reopeningCount * costs.reasphalt,
   };
 }
 
-export function buildInitialPlan(jobs: Job[], ban?: WinterBan): Plan {
-  return toPlan(jobs, greedy(jobs, {}, false, ban));
+export function buildInitialPlan(jobs: Job[], ban?: WinterBan, costs = defaultCosts): Plan {
+  return toPlan(jobs, greedy(jobs, {}, false, ban), costs);
 }
 
 export function checkRules(jobs: Job[], plan: Plan): Violation[] {
@@ -96,11 +104,11 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
   return v;
 }
 
-export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = [], otherDelays: Delay[] = []): Option[] {
+export function generateOptions(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = [], otherDelays: Delay[] = [], costs = defaultCosts): Option[] {
   if (!jobs.some((j) => j.id === delay.jobId)) throw new Error(`Bilinmeyen iş: ${delay.jobId}`);
   if (!isValidDelayDays(delay.days))
     throw new RangeError(`Gecikme günü pozitif tam sayı olmalı ve ${MAX_DELAY_DAYS} günü aşmamalı`);
-  return optionsFor(jobs, delay, ban, future, otherDelays);
+  return optionsFor(jobs, delay, ban, future, otherDelays, costs);
 }
 
 const BREAKPOINT_LABELS = { absorbed: 'Plan esner', 'winter-ban': 'Kış yasağına girer, iş bahara kalır' };
@@ -108,13 +116,13 @@ const BREAKPOINT_LABELS = { absorbed: 'Plan esner', 'winter-ban': 'Kış yasağ�
 // Kırılma noktaları: 0..maxDays gün gecikmede kurallara uyan en ucuz seçeneğin sonucu, ardışık aynı sonuçlar tek aralık.
 export function findBreakpoints(
   jobs: Job[], jobId: string, ban?: WinterBan, maxDays = 60,
-  future: Job[] = [], optionId?: Option['id'], otherDelays: Delay[] = [],
+  future: Job[] = [], optionId?: Option['id'], otherDelays: Delay[] = [], costs = defaultCosts,
 ): Breakpoint[] {
   if (!jobs.some((j) => j.id === jobId)) throw new Error(`Bilinmeyen iş: ${jobId}`);
-  const initial = buildInitialPlan(jobs, ban);
+  const initial = buildInitialPlan(jobs, ban, costs);
   const bands: Breakpoint[] = [];
   for (let days = 0; days <= maxDays; days++) {
-    const candidates = days || otherDelays.length ? optionsFor(jobs, { jobId, days }, ban, future, otherDelays) : [];
+    const candidates = days || otherDelays.length ? optionsFor(jobs, { jobId, days }, ban, future, otherDelays, costs) : [];
     const best = optionId
       ? candidates.find((o) => o.id === optionId)
       : candidates.filter((o) => !o.violations.length).sort((a, b) => a.cost - b.cost)[0];
@@ -139,11 +147,11 @@ export function findBreakpoints(
 }
 
 // Gün sınırı denetlenmez: kırılma noktası taraması bildirilebilir gecikmenin ötesine bakar.
-function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = [], otherDelays: Delay[] = []): Option[] {
+function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = [], otherDelays: Delay[] = [], costs = defaultCosts): Option[] {
   const byId = new Map([...jobs, ...future].map((j) => [j.id, j]));
   const delayed = jobs.find((j) => j.id === delay.jobId)!;
 
-  const initial = buildInitialPlan(jobs, ban);
+  const initial = buildInitialPlan(jobs, ban, costs);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
   const ready: Ready = { [delay.jobId]: readyDay };
   for (const other of otherDelays) {
@@ -168,12 +176,13 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
       .join(', ');
   };
 
-  const withDelayCost = (p: Plan) => p.cost + Math.max(0, p.finishDay - initial.finishDay) * DELAY_DAY_COST;
-  const cPlan = toPlan(jobs, greedy(jobs, ready, false, ban));
+  const withDelayCost = (p: Plan) => p.cost + Math.max(0, p.finishDay - initial.finishDay) * costs.delayDay;
+  const shifts = { A: new Set<string>(), B: new Set<string>(), C: new Set<string>(), D: new Set<string>() };
+  const cPlan = toPlan(jobs, greedy(jobs, ready, false, ban, shifts.C), costs);
   // D: aynı sokaktaki ileri tarihli işler gecikme planına alınır, ayrı kazı yerine aynı hendek kullanılır.
   const near = future.filter((j) => j.streetId === delayed.streetId);
   const all = [...jobs, ...near];
-  const dPlan = toPlan(all, greedy(all, ready, false, ban));
+  const dPlan = toPlan(all, greedy(all, ready, false, ban, shifts.D), costs);
   const savedDigs = cPlan.excavationCount + near.length - dPlan.excavationCount;
 
   const candidates: {
@@ -187,7 +196,7 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
     {
       id: 'A',
       title: 'Bekle, sırayı koru',
-      plan: toPlan(jobs, inOrder(initialOrder, ready, ban)),
+      plan: toPlan(jobs, inOrder(initialOrder, ready, ban, shifts.A), costs),
       allowed: [],
       why: () =>
         `${delayed.type} hazır olana kadar (${readyDay}. gün) beklenir, iş sırası korunur. Kurallara uygundur.`,
@@ -195,7 +204,7 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
     {
       id: 'B',
       title: 'Doğrulanmamış B: sığ hatları öne al',
-      plan: toPlan(jobs, greedy(jobs, ready, true, ban)),
+      plan: toPlan(jobs, greedy(jobs, ready, true, ban, shifts.B), costs),
       allowed: ['deep-first'],
       why: (p) =>
         `Bekleme süresinde şu işler ${delayed.type} işinden önce yapılır: ${pulled(p)}. ` +
@@ -219,7 +228,7 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
       why: (p) => {
         // Karşılaştırma: C seçeneği + ileri tarihli işlerin her biri kendi kazısı ve yeniden asfaltıyla.
         const separately =
-          withDelayCost(cPlan) + near.reduce((sum, j) => sum + j.cost + EXCAVATION_COST + REASPHALT_COST, 0);
+          withDelayCost(cPlan) + near.reduce((sum, j) => sum + j.cost + costs.excavation + costs.reasphalt, 0);
         const planned = near.map((j) => `${j.type} (${j.plannedDay ?? '?'}. gün planlı)`).join(', ');
         return (
           `${planned} öne çekilir, ${delayed.type} gecikmesiyle açılan hendekte yapılır: ` +
@@ -237,11 +246,7 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
     const delayDays = Math.max(0, c.plan.finishDay - initial.finishDay);
     const p: Plan = { ...c.plan, cost: withDelayCost(c.plan) };
     const extraDigs = p.excavationCount - initial.excavationCount;
-    // Gecikme planı yasak dönemine taşıdıysa, yasak sonrasına kalan işler kış yasağına girmiştir.
-    const banned =
-      ban && initial.finishDay <= ban.startDay && p.finishDay > ban.startDay
-        ? p.jobs.filter((s) => s.startDay >= ban.endDay)
-        : [];
+    const banned = p.jobs.filter((job) => shifts[c.id].has(job.jobId));
     options.push({
       id: c.id,
       title: c.title,
@@ -265,4 +270,20 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
     });
   }
   return options;
+}
+
+export const DEPTH_CONFLICT_METERS = 0.3;
+
+// Aynı sokakta derinlik farkı eşiğin altında kalan hat çiftleri. Asfalt ve derinliği bilinmeyen işler atlanır.
+export function findDepthConflicts(jobs: Job[], threshold = DEPTH_CONFLICT_METERS): DepthConflict[] {
+  const lines = jobs.filter((j) => j.depthMeters !== undefined && !j.finalAsphalt);
+  const out: DepthConflict[] = [];
+  lines.forEach((a, i) => {
+    for (const b of lines.slice(i + 1)) {
+      const gapMeters = Math.round(Math.abs(a.depthMeters! - b.depthMeters!) * 100) / 100;
+      if (a.streetId === b.streetId && gapMeters < threshold)
+        out.push({ jobId: a.id, withJobId: b.id, streetId: a.streetId, gapMeters });
+    }
+  });
+  return out;
 }

@@ -39,12 +39,22 @@ export interface Job {
   agencyId: Agency['id'];
   type: string;
   depth: Depth;
+  depthMeters?: number; // hattın yerden derinliği (m); 3B görünüm ve derinlik çakışması için
+  readyDay?: number;
   durationDays: number;
   cost: number;
   urgent: boolean;
   dependsOn?: string[];
   finalAsphalt?: boolean;
   plannedDay?: number; // ileri tarihli iş: planın dışında, bu günde kendi kazısıyla yapılacak
+}
+
+// Aynı sokakta derinlikleri birbirine çok yakın iki hat. Yalnızca uyarıdır, karar AYKOME'nindir.
+export interface DepthConflict {
+  jobId: string;
+  withJobId: string;
+  streetId: string;
+  gapMeters: number;
 }
 
 export interface ScheduledJob {
@@ -69,6 +79,12 @@ export interface WinterBan {
 export interface Delay {
   jobId: string;
   days: number;
+}
+
+export interface PlanningCosts {
+  excavation: number;
+  delayDay: number;
+  reasphalt: number;
 }
 
 export interface StreetScenario {

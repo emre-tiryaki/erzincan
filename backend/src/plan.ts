@@ -11,6 +11,8 @@ const jobSchema = {
     agencyId: { type: 'string' },
     type: { type: 'string' },
     depth: { type: 'string', enum: ['deep', 'shallow', 'surface'] },
+    depthMeters: { type: 'number' },
+    readyDay: { type: 'integer' },
     durationDays: { type: 'integer' },
     cost: { type: 'number' },
     urgent: { type: 'boolean' },
@@ -83,7 +85,8 @@ export async function planRoutes(app: FastifyInstance, { store }: { store: DemoS
       schema: { response: { 200: planResponseSchema } },
     },
     async ({ query }) => {
-      if (query.streetId && !store.hasStreet(query.streetId)) throw Object.assign(new Error('Unknown street'), { statusCode: 404 });
+      if (query.streetId && !store.hasStreet(query.streetId))
+        throw Object.assign(new Error('Unknown street'), { statusCode: 404 });
       return store.getPlan(query.streetId);
     },
   );

@@ -17,7 +17,8 @@ describe('GET /breakpoints', () => {
     });
     expect(res.json().bands).toMatchObject([
       { fromDays: 0, toDays: 4, kind: 'absorbed', label: 'Plan esner' },
-      { fromDays: 5, toDays: 365, kind: 'winter-ban', label: 'Kış yasağına girer, iş bahara kalır' },
+      { fromDays: 5, toDays: 105, kind: 'winter-ban', label: 'Kış yasağına girer, iş bahara kalır' },
+      { fromDays: 106, toDays: 365, kind: 'extra-digs' },
     ]);
   });
 

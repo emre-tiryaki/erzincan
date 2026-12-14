@@ -1,11 +1,14 @@
 import { tl } from '../format.ts';
 import { finishDate } from '../demo-date.ts';
+import type { StreetPlanSummary } from '../api.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
-export function PlanPage() {
+export function PlanPage({ streetsWithWork, onSelectStreet }: {
+  streetsWithWork: StreetPlanSummary[]; onSelectStreet: (id: string) => void;
+}) {
   const { plan: initial, publishedPlan, startDate, streets } = usePlanData();
   const plan = publishedPlan ?? initial;
   return (
@@ -17,6 +20,21 @@ export function PlanPage() {
           Gecikme Bildir
         </Button>
       </PageHeader>
+
+      <details open className="rounded border border-outline-variant p-4">
+        <summary className="text-label-lg">Sokak planları ({streetsWithWork.length})</summary>
+        <ul className="mt-3 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+          {streetsWithWork.map((street) => (
+            <li key={street.id}>
+              <button type="button" aria-current={streets[0]?.id === street.id ? 'true' : undefined}
+                className="flex w-full justify-between rounded border border-outline-variant px-3 py-2 text-left aria-current:border-accent"
+                onClick={() => onSelectStreet(street.id)}>
+                <span>{street.name}</span><span>{street.jobCount} iş{street.published ? ' · Geçerli plan' : ''}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <section aria-label="Plan özeti" className="grid grid-cols-3 gap-4">
         <StatCard

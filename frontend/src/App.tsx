@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  assignJob, fetchJobs, fetchRoads, fetchStreetPlans, publishPlan, resetDelay,
+  assignJob, createJob, fetchJobs, fetchRoads, fetchStreetPlans, publishPlan, resetDelay,
   type Delay, type Job, type Road, type StreetPlanSummary,
 } from './api.ts';
 import { Notice, PlanDataLoader, useOptions, usePlanData, useReplan } from './plan-data.tsx';
@@ -71,8 +71,8 @@ function Workspace({ activeDelay, roads, plans, allJobs, roadId, setRoadId, setS
   const options = useOptions(route === 'secenekler', streetId, selectedDelay?.jobId);
 
   const page = {
-    harita: <MapPage roadId={roadId} onSelect={setRoadId} roads={roads} plans={plans} />,
-    plan: <PlanPage />,
+    harita: <MapPage roadId={roadId} onSelect={setRoadId} roads={roads} plans={plans} jobs={allJobs} />,
+    plan: <PlanPage streetsWithWork={plans} onSelectStreet={setStreetId} />,
     gecikme: selectedDelay ? <DelayPage replanned={replanned} /> : <Notice error="Bu sokakta geciktirilebilecek iş yok." />,
     secenekler: (
       <OptionsPage
@@ -112,8 +112,12 @@ function Workspace({ activeDelay, roads, plans, allJobs, roadId, setRoadId, setS
         onRoadChange={setRoadId}
         roads={roads}
         jobs={allJobs}
-        onAssign={async (id, jobId) => {
-          await assignJob(id, jobId);
+        onAssign={async (id, jobId, startDay) => {
+          await assignJob(id, jobId, startDay);
+          reload();
+        }}
+        onCreate={async (input) => {
+          await createJob(input);
           reload();
         }}
         onViewPlan={() => {

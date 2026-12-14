@@ -7,6 +7,7 @@ import { fetchOptions, replan } from './api.ts';
 vi.mock('react-leaflet', () => ({
   MapContainer: () => <div aria-label="Erzincan sokak haritası" />,
   TileLayer: () => null,
+  Marker: () => null,
   Polyline: () => null,
   Tooltip: () => null,
 }));
@@ -29,8 +30,8 @@ describe('App demo flow', () => {
     open('');
     expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Sokak ara'), 'Ordu Caddesi');
-    await userEvent.selectOptions(screen.getByLabelText('Sokak'), 'Ordu Caddesi');
-    await userEvent.selectOptions(screen.getByLabelText('İş'), 'Elektrik kablosu');
+    await userEvent.selectOptions(screen.getByLabelText('Sokak'), screen.getAllByRole('option', { name: 'Ordu Caddesi' })[0]);
+    await userEvent.click(screen.getByRole('radio', { name: /Elektrik kablosu/ }));
     await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
     expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
     expect(await screen.findByText('2 planlı sokak')).toBeInTheDocument();

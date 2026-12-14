@@ -12,7 +12,7 @@ describe('PermitResult', () => {
     const permit = checkPermit(demoLocation, onTime, today)!;
     await render(<PermitResult permit={permit} agencies={onTime.agencies} />);
     const agency = onTime.agencies.find((a) => a.id === permit.work.job.agencyId)!.name;
-    expect(screen.getByText(/^Kayıtlı/)).toBeTruthy();
+    expect(screen.getByText(/^Kayıtlı:/)).toBeTruthy();
     expect(screen.getByText(new RegExp(agency))).toBeTruthy();
     expect(screen.getByText(new RegExp(permit.work.job.type))).toBeTruthy();
     expect(screen.getByText(/bitiş/)).toBeTruthy();
@@ -32,6 +32,6 @@ describe('PermitCheck', () => {
     await render(<PermitCheck data={onTime} today={today} />);
     await fireEvent(screen.getByRole('switch'), 'valueChange', true);
     await fireEvent.press(screen.getByRole('button', { name: 'Bu kazı kayıtlı mı?' }));
-    expect(await screen.findByText(/^Kayıtlı/)).toBeTruthy();
+    expect(await screen.findByText(/^Kayıtlı:/)).toBeTruthy();
   });
 });

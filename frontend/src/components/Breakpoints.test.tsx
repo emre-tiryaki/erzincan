@@ -9,7 +9,7 @@ describe('Breakpoints', () => {
 
     expect(within(list).getByText('0–4 gün')).toBeInTheDocument();
     expect(within(list).getByText('Plan esner')).toBeInTheDocument();
-    expect(within(list).getByText('5–365 gün')).toBeInTheDocument();
+    expect(within(list).getByText('5–105 gün')).toBeInTheDocument();
     expect(within(list).getByText('Kış yasağına girer, iş bahara kalır')).toBeInTheDocument();
   });
 
@@ -25,6 +25,6 @@ describe('Breakpoints', () => {
 
     fireEvent.change(slider, { target: { value: '30' } });
     expect(screen.getByText('30 gün gecikirse: Kış yasağına girer, iş bahara kalır')).toBeInTheDocument();
-    expect(screen.getByText('5–365 gün').closest('li')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByText('5–105 gün').closest('li')).toHaveAttribute('aria-current', 'true');
   });
 });

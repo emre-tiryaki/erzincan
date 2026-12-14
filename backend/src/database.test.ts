@@ -83,4 +83,73 @@ describe('file-backed demo database', () => {
       expect(saved).toMatchObject({ startDate: '2027-11-14', suggestedDelay: { ...demoDelay, days: 5 } });
     });
   });
+
+  it('upgrades a version 1 database by adding the demo depths', async () => {
+    await withApp(async (app) => {
+      expect((await app.inject('/plan')).statusCode).toBe(200);
+    });
+    const db = new DatabaseSync(path);
+    try {
+      db.exec('ALTER TABLE jobs DROP COLUMN depth_meters; PRAGMA user_version = 1;');
+    } finally {
+      db.close();
+    }
+    await withApp(async (app) => {
+      const saved = (await app.inject('/plan')).json();
+      expect(saved.jobs).toEqual(demoJobs);
+      expect(saved.futureJobs).toEqual(demoFutureJobs);
+    });
+    const reopened = new DatabaseSync(path);
+    try {
+      expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 });
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it('persists independent street assignments, long delays, and the selected plan across restarts', async () => {
+    const targetStreet = await withApp(async (app) => {
+      const roads = (await app.inject('/streets?bbox=-90,-180,90,180')).json();
+      expect(roads.length).toBeGreaterThan(5000);
+      expect(roads.some((road: { highway: string }) => road.highway === 'service')).toBe(true);
+      const road = roads.find(
+        (entry: { highway: string; name: string }) => entry.highway === 'track' && entry.name.startsWith('İsimsiz'),
+      );
+      expect(road).toBeDefined();
+      const assigned = await app.inject({
+        method: 'POST',
+        url: '/jobs/elektrik/assignment',
+        payload: { streetId: road.id, startDay: 3 },
+      });
+      expect(assigned.statusCode).toBe(200);
+      expect((await app.inject('/street-plans')).json()).toHaveLength(2);
+      for (const delay of [
+        { jobId: 'elektrik', days: 30 },
+        { jobId: 'icme-suyu', days: 15 },
+      ]) {
+        expect((await app.inject({ method: 'POST', url: '/delay', payload: delay })).statusCode).toBe(200);
+      }
+      const options = (await app.inject(`/options?streetId=${road.id}`)).json();
+      expect(options.delay).toEqual({ jobId: 'elektrik', days: 30 });
+      expect(options.options[0].plan.jobs).toHaveLength(1);
+      const bands = (await app.inject('/breakpoints?jobId=elektrik&optionId=A')).json();
+      expect(bands.maxDays).toBe(365);
+      expect(bands.bands.at(-1).toDays).toBe(365);
+      const saved = await app.inject({
+        method: 'POST',
+        url: `/streets/${road.id}/plan`,
+        payload: { ...options.delay, optionId: options.options[0].id },
+      });
+      expect(saved.statusCode).toBe(200);
+      return { id: road.id, plan: saved.json().plan };
+    });
+    await withApp(async (app) => {
+      const street = (await app.inject(`/plan?streetId=${targetStreet.id}`)).json();
+      expect(street.publishedPlan).toEqual(targetStreet.plan);
+      expect(street.jobs).toMatchObject([{ id: 'elektrik', readyDay: 3, streetId: targetStreet.id }]);
+      await app.inject({ method: 'POST', url: `/reset?streetId=${targetStreet.id}&jobId=elektrik` });
+      expect((await app.inject('/options?streetId=demo-sokak')).json().delay).toEqual({ jobId: 'icme-suyu', days: 15 });
+      expect((await app.inject(`/options?streetId=${targetStreet.id}`)).json().delay).toBeNull();
+    });
+  });
 });

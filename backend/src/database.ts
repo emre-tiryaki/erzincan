@@ -14,6 +14,7 @@ const schema = `
     agency_id TEXT NOT NULL REFERENCES agencies(id),
     type TEXT NOT NULL,
     depth TEXT NOT NULL CHECK (depth IN ('deep', 'shallow', 'surface')),
+    depth_meters REAL CHECK (depth_meters >= 0),
     duration_days INTEGER NOT NULL CHECK (duration_days > 0),
     cost REAL NOT NULL CHECK (cost >= 0),
     urgent INTEGER NOT NULL CHECK (urgent IN (0, 1)),
@@ -70,37 +71,61 @@ const streetPlanningMigration = `
   CREATE INDEX jobs_street_idx ON jobs(street_id, position);
 `;
 
+const depthSeed = `
+  UPDATE jobs SET depth_meters = CASE id
+    WHEN 'dogalgaz-ariza' THEN 0.8 WHEN 'icme-suyu' THEN 1.5 WHEN 'kanalizasyon' THEN 2.0
+    WHEN 'elektrik' THEN 1.0 WHEN 'fiber' THEN 0.5 WHEN 'asfalt' THEN 0.1
+    WHEN 'fiber-genisleme' THEN 0.5 ELSE depth_meters END;
+`;
+
+function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
+  return db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table, column) !== undefined;
+}
+
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
-    const version = db.prepare('PRAGMA user_version').get()?.user_version;
+    const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
     if (version === 0) {
       db.exec(schema);
       db.exec(initialData);
-      db.exec('PRAGMA user_version = 1');
-    } else if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
+      db.exec(depthSeed);
+    } else if (![1, 2, 3, 4, 5].includes(Number(version))) {
       throw new Error(`Unsupported database schema version: ${version}`);
     }
-    if (version === 0 || version === 1) {
-      db.exec(streetPlanningMigration);
-    }
-    if (version !== 3 && version !== 4) {
-      db.exec("ALTER TABLE road_geometry ADD COLUMN source_ids TEXT NOT NULL DEFAULT '[]'");
-      importRoadCatalog(db);
-      db.exec('PRAGMA user_version = 3');
-    }
-    if (version !== 4) {
+    if (version !== 5) {
+      if (!hasColumn(db, 'jobs', 'depth_meters')) {
+        db.exec('ALTER TABLE jobs ADD COLUMN depth_meters REAL CHECK (depth_meters >= 0)');
+        db.exec(depthSeed);
+      }
+      if (!hasColumn(db, 'road_geometry', 'street_id')) db.exec(streetPlanningMigration);
+      if (!hasColumn(db, 'road_geometry', 'source_ids')) {
+        db.exec("ALTER TABLE road_geometry ADD COLUMN source_ids TEXT NOT NULL DEFAULT '[]'");
+        importRoadCatalog(db);
+      }
       db.exec(`
-        CREATE TABLE permit_areas (
+        CREATE TABLE IF NOT EXISTS permit_areas (
           road_id TEXT PRIMARY KEY REFERENCES streets(id) ON DELETE CASCADE,
           polygon TEXT NOT NULL CHECK (json_valid(polygon))
         ) STRICT;
-        INSERT INTO permit_areas VALUES
-          ('demo-sokak', '[[39.7454,39.491],[39.7454,39.5042],[39.747,39.5042],[39.747,39.491]]');
-        PRAGMA user_version = 4;
       `);
+      if (version < 4)
+        db.exec(`INSERT INTO permit_areas VALUES
+        ('demo-sokak', '[[39.7454,39.491],[39.7454,39.5042],[39.747,39.5042],[39.747,39.491]]')
+        ON CONFLICT (road_id) DO NOTHING`);
+      if (!hasColumn(db, 'jobs', 'ready_day')) {
+        db.exec('ALTER TABLE jobs ADD COLUMN ready_day INTEGER NOT NULL DEFAULT 0 CHECK (ready_day BETWEEN 0 AND 365)');
+      }
+      if (!hasColumn(db, 'plan_settings', 'excavation_cost')) {
+        db.exec(`
+          ALTER TABLE plan_settings ADD COLUMN excavation_cost REAL NOT NULL DEFAULT 50000 CHECK (excavation_cost >= 0);
+          ALTER TABLE plan_settings ADD COLUMN delay_day_cost REAL NOT NULL DEFAULT 10000 CHECK (delay_day_cost >= 0);
+          ALTER TABLE plan_settings ADD COLUMN reasphalt_cost REAL NOT NULL DEFAULT 25000 CHECK (reasphalt_cost >= 0);
+        `);
+      }
+      db.exec('PRAGMA user_version = 5');
     }
     db.exec('COMMIT');
     return db;

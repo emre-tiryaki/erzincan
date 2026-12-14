@@ -8,7 +8,7 @@ import { buildInitialPlan, findBreakpoints, generateOptions } from '../../planne
 import type { Job, Delay, Option } from '../../shared/types.ts';
 ```
 
-Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'tan okur. `shared/demo-data.ts` ilk veri yüklemesinde ve testlerde kullanılır.
+Tipler `shared/types.ts` içinde. Backend işleri, en erken başlangıçları, maliyetleri ve plan ayarlarını SQLite'tan okur. Her sokak kendi iş sırası, gecikmeleri ve planıyla hesaplanır.
 
 ## Varsayımlar
 
@@ -16,7 +16,7 @@ Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'ta
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
 - Demo planı 14 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
-- Gecikme `{ jobId, days }` şeklinde verilir. `days`, 1 ile 14 arasında bir tam sayıdır. İş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
+- Gecikme `{ jobId, days }` şeklinde verilir. `days`, 1 ile 365 arasında bir tam sayıdır. İş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 
 ## Tahmini maliyet
 
@@ -77,7 +77,7 @@ Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: a
 
 ### D: Gecikmeyi fırsata çevir
 
-İleri tarihli işler (`Job.plannedDay`), ilk planın dışında, kendi kazısıyla o günde yapılacak işlerdir. Demo: `demoFutureJobs` içinde 150. günde (≈5 ay sonra) planlı "Fiber hat genişletme". Backend `/options` için bunları verir.
+İleri tarihli işler (`Job.plannedDay`), ilk planın dışında, kendi kazısıyla o günde yapılacak işlerdir. Demo: `futureJobs` içinde 150. günde (≈5 ay sonra) planlı "Fiber hat genişletme". Backend `/options` için bunları verir.
 
 D, C ile karşılaştırılır. D yoksa ileri tarihli her iş ayrıca bir kazı ve yeniden asfaltlama demektir:
 
@@ -94,7 +94,7 @@ Bu genel ortak hendek optimizasyonu değildir. Yalnızca gecikme anında, aynı 
 
 Gecikme olmadan önce uyarır: "Bu iş kaç gün gecikirse plan çöker?"
 
-- İş 0'dan `maxDays` güne kadar her gün gecikmeyle planlanır. 1–14 gün sınırı burada uygulanmaz.
+- İş 0'dan `maxDays` güne kadar her gün gecikmeyle planlanır. 1–365 gün sınırı burada uygulanmaz.
 - 0. gün ilk plandır. Diğer günlerde kurallara uyan (`violations` boş) en ucuz seçeneğe bakılır. İleri tarihli işler verilmez, D seçeneği dahil edilmez.
 - Sonuç üç türden biridir:
   - `winter-ban` ("Kış yasağına girer, iş bahara kalır"): seçenek kış yasağına giriyor.
@@ -102,9 +102,15 @@ Gecikme olmadan önce uyarır: "Bu iş kaç gün gecikirse plan çöker?"
   - `absorbed` ("Plan esner"): ek kazı ya da yasak yok.
 - Aynı sonucu veren ardışık günler `{ fromDays, toDays, kind, extraDigs, label }` aralığında birleşir. `extraDigs` yalnızca `extra-digs` için doludur, diğer türlerde 0'dır.
 
-Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–60 gün kış yasağı.** Kanalizasyon 4 günlük beklemeyi doldurur. 5 günden fazla gecikmede asfalt ilk planın bitişini (17. gün = yasağın başı) aşar ve bahara kalır. Bu yüzden demoda "+1 kazı" aralığı oluşmaz. Yasak verilmezse sonuç 0–4 esner, 5–60 +1 kazı olur.
+Demo sonucu (su işi, `demoWinterBan` ile): **0–4 gün plan esner, 5–365 gün kış yasağı.** Kanalizasyon 4 günlük beklemeyi doldurur. 5 günden fazla gecikmede asfalt ilk planın bitişini (17. gün = yasağın başı) aşar ve bahara kalır. Bu yüzden demoda "+1 kazı" aralığı oluşmaz. Yasak verilmezse sonuç 0–4 esner, 5–365 +1 kazı olur.
 
 **Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
+
+## Derinlik çakışması: `findDepthConflicts(jobs, threshold = 0.3)`
+
+Aynı `streetId` üzerindeki her iş çiftine bakar. Derinlik farkı `DEPTH_CONFLICT_METERS` (0.3 m) değerinin altındaysa `{ jobId, withJobId, streetId, gapMeters }` döner. `depthMeters` alanı olmayan işler ve nihai asfalt atlanır. Tarihe bakmaz: tek ekipli planda işler zaten ardışıktır.
+
+Harita ekranı bu fonksiyonu kullanıcının sokaklara atadığı işlerle çağırır (atanan sokak `streetId` olur). Demoda doğalgaz (0.8 m) ile elektrik (1.0 m) aynı sokağa atanınca kırmızı uyarı çıkar. Uyarı yalnızca öneridir.
 
 ## Demo senaryosu
 

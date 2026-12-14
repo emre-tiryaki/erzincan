@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInitialPlan, checkRules, findBreakpoints, generateOptions } from './planner.ts';
+import { buildInitialPlan, checkRules, findBreakpoints, findDepthConflicts, generateOptions } from './planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../tests/planning-fixtures.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
@@ -193,4 +193,35 @@ test('findBreakpoints: kış yasağı aralığının etiketi işin bahara kaldı
 
 test('findBreakpoints: bilinmeyen iş hata fırlatır', () => {
   assert.throws(() => findBreakpoints(demoJobs, 'yok', demoWinterBan), /Bilinmeyen iş: yok/);
+});
+
+// Derinlik çakışması (#67): aynı sokakta derinlik farkı 0.3 m'den az olan hatlar.
+const line = (id: string, depthMeters: number | undefined, streetId = 's', extra: Partial<Job> = {}): Job => ({
+  id, streetId, agencyId: 'a', type: id, depth: 'shallow', durationDays: 1, cost: 0, urgent: false, depthMeters, ...extra,
+});
+
+test('findDepthConflicts: 0.2 m fark çakışmadır', () => {
+  assert.deepEqual(findDepthConflicts([line('gaz', 0.8), line('elektrik', 1.0)]), [
+    { jobId: 'gaz', withJobId: 'elektrik', streetId: 's', gapMeters: 0.2 },
+  ]);
+});
+
+test('findDepthConflicts: 0.3 m ve üstü fark çakışma değildir', () => {
+  assert.deepEqual(findDepthConflicts([line('fiber', 0.5), line('gaz', 0.8), line('su', 1.5)]), []);
+});
+
+test('findDepthConflicts: farklı sokaklardaki hatlar çakışmaz', () => {
+  assert.deepEqual(findDepthConflicts([line('gaz', 0.8, 'x'), line('elektrik', 1.0, 'y')]), []);
+});
+
+test('findDepthConflicts: nihai asfalt ve derinliği olmayan işler atlanır', () => {
+  const jobs = [line('asfalt', 0.1, 's', { finalAsphalt: true }), line('fiber', 0.2), line('bilinmeyen', undefined)];
+  assert.deepEqual(findDepthConflicts(jobs), []);
+});
+
+test('demo verisi: doğalgaz ve elektrik çakışır, diğer hatlar çakışmaz', () => {
+  assert.deepEqual(
+    findDepthConflicts(demoJobs).map((c) => [c.jobId, c.withJobId]),
+    [['dogalgaz-ariza', 'elektrik']],
+  );
 });

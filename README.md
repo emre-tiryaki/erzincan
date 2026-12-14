@@ -27,7 +27,7 @@ npm run dev --prefix frontend -- --strictPort
 
 Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3000/health` adresinden açın. Varsayılanları değiştirirseniz backend'de `PORT` ve `CORS_ORIGIN`, frontend'de `VITE_API_URL` değerlerini eşleştirin. Harita altlığı internet bağlantısı kullanır.
 
-Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturup demo kayıtlarını yükler. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
+Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturur, gerçek yol kataloğunu ve sentetik iş kayıtlarını SQLite'a yükler. Var olan SQLite dosyaları açılışta şema geçişinden geçirilir. Özel bir konum için `DB_PATH` ayarlayın. Atamalar, iş bazındaki gecikmeler ve kaydedilmiş planlar sunucu yeniden başlatıldığında korunur. [Yol verisi, kapsamı ve lisansı](data-assets/README.md).
 
 Mobil uygulamayı (vatandaş görünümü) denemek için API çalışırken üçüncü bir terminalde başlatın ve QR kodu Expo Go ile okutun. Telefon ile bilgisayar aynı ağda olmalıdır.
 

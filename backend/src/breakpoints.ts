@@ -43,12 +43,23 @@ export async function breakpointsRoutes(app: FastifyInstance, { store }: { store
     },
     async (req) => {
       const { jobId, optionId } = req.query;
-      const { jobs, winterBan, futureJobs, delays } = store.getState(store.jobStreet(jobId));
+      const { jobs, winterBan, futureJobs, delays, costs } = store.getState(store.jobStreet(jobId));
       if (!jobs.some((j) => j.id === jobId))
         throw Object.assign(new Error(`Unknown job: ${jobId}`), { statusCode: 400 });
-      return { jobId, maxDays: MAX_DAYS, bands: findBreakpoints(
-        jobs, jobId, winterBan, MAX_DAYS, futureJobs, optionId, delays.filter((delay) => delay.jobId !== jobId),
-      ) };
+      return {
+        jobId,
+        maxDays: MAX_DAYS,
+        bands: findBreakpoints(
+          jobs,
+          jobId,
+          winterBan,
+          MAX_DAYS,
+          futureJobs,
+          optionId,
+          delays.filter((delay) => delay.jobId !== jobId),
+          costs,
+        ),
+      };
     },
   );
 }

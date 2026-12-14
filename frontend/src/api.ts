@@ -62,11 +62,15 @@ const postJson = <T>(path: string, data: unknown) => request<T>(path, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
 });
 
-export const assignJob = (streetId: string, jobId: string) =>
-  queueWrite(() => postJson<{ streetId: string; jobId: string }>(`/jobs/${encodeURIComponent(jobId)}/assignment`, { streetId }));
+export const assignJob = (streetId: string, jobId: string, startDay: number) =>
+  queueWrite(() => postJson<{ streetId: string; jobId: string }>(`/jobs/${encodeURIComponent(jobId)}/assignment`, { streetId, startDay }));
 
 export const publishPlan = (streetId: string, delay: Delay, optionId: Option['id']) =>
   queueWrite(() => postJson<{ plan: Plan }>(`/streets/${encodeURIComponent(streetId)}/plan`, { ...delay, optionId }));
+
+export type NewJob = Pick<Job, 'streetId' | 'agencyId' | 'type' | 'depth' | 'durationDays' | 'cost'> & { startDay: number };
+export const createJob = (job: NewJob) =>
+  queueWrite(() => postJson<{ id: string; streetId: string }>('/jobs', job));
 
 export interface BreakpointsData {
   jobId: string;
