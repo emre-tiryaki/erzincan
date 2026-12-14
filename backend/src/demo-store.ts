@@ -144,10 +144,11 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
         job.earliestDay ?? null,
         job.plannedDay ?? null,
       );
-      // Never keep a job the planner cannot schedule (e.g. a second final asphalt on the street): /plan would break.
       let after: State;
       try {
         after = load();
+        // Option D can bring future jobs into the plan, so check them before committing.
+        buildInitialPlan([...after.jobs, ...after.futureJobs], after.winterBan);
       } catch (error) {
         throw new RangeError(error instanceof Error ? error.message : 'Plan kurulamadı', { cause: error });
       }

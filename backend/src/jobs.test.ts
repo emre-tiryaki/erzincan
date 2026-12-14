@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoData } from '../../shared/test-data.ts';
+import { demoData, demoDelay } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 
 const job = {
@@ -14,6 +14,31 @@ const job = {
 
 const post = (app: ReturnType<typeof buildApp>, payload: object) =>
   app.inject({ method: 'POST', url: '/jobs', payload });
+
+it.each(['/jobs', '/jobs/preview'])(
+  '%s rejects an unschedulable future job and leaves options available',
+  async (url) => {
+    const app = buildApp({ logger: false });
+    try {
+      const demo = await app.inject({ method: 'POST', url: '/demo' });
+      expect(demo.statusCode).toBe(200);
+      const before = demo.json();
+      const asphalt = { ...job, type: 'Nihai asfalt', depth: 'surface', finalAsphalt: true, plannedDay: 150 };
+
+      const res = await app.inject({ method: 'POST', url, payload: asphalt });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe('BAD_REQUEST');
+      expect((await app.inject('/plan')).json()).toEqual(before);
+      expect((await app.inject({ method: 'POST', url: '/delay', payload: demoDelay })).statusCode).toBe(200);
+      const options = await app.inject('/options');
+      expect(options.statusCode).toBe(200);
+      expect(options.json().options).toContainEqual(expect.objectContaining({ id: 'D' }));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 describe('POST /jobs', () => {
   it('keeps the line depth in meters', async () => {
