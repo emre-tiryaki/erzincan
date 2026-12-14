@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
@@ -41,4 +41,23 @@ it('shows the Gantt of the street picked in the header', () => {
   expect(screen.queryByRole('row', { name: /Doğalgaz arıza/ })).toBeNull();
   fireEvent.change(select, { target: { value: '' } });
   expect(screen.getByRole('row', { name: /Doğalgaz arıza/ })).toBeInTheDocument();
+});
+
+it('opens the cost breakdown per job when the estimated cost is clicked', () => {
+  render(<PlanDataProvider value={demoPlanFixture}><PlanPage /></PlanDataProvider>);
+  expect(screen.queryByRole('list', { name: 'Maliyet dökümü' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /950\.000 TL/ }));
+
+  const items = within(screen.getByRole('list', { name: 'Maliyet dökümü' })).getAllByRole('listitem').map((li) => li.textContent);
+  expect(items).toEqual([
+    'Doğalgaz arıza onarımı20.000 TL',
+    'İçme suyu hattı300.000 TL',
+    'Kanalizasyon hattı250.000 TL',
+    'Elektrik kablosu120.000 TL',
+    'Fiber hat60.000 TL',
+    'Nihai asfalt150.000 TL',
+    'Kazı ve geçici kapatma (1 × 50.000 TL)50.000 TL',
+    'Toplam950.000 TL',
+  ]);
 });
