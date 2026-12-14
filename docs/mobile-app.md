@@ -14,8 +14,10 @@ Tek ekran, gezinme yok. Harita tüm ekranı kaplar; altta ekranın %40'ı kadar 
 
 Sokak listesinin üstündeki düğme, telefonun GPS konumunu (`expo-location`) ruhsatlı kazı alanlarıyla karşılaştırır (`mobile/src/permits.ts`):
 
-- Konum bir alanın içindeyse ve o sokakta süren ya da planlı iş varsa: "Kayıtlı: kurum, iş, bitiş tarihi".
+- Konum bir alanın içindeyse ve o sokakta süren ya da planlı iş varsa: "Kayıtlı: kurum, iş, bitiş tarihi". Konum birden çok işli sokağın alanındaysa (ör. kavşak) en yakın sokağın işi gösterilir.
 - Değilse: "Bu konumda kayıtlı kazı yok. Ruhsatsız olabilir. 153'e bildir." ve 153'ü arayan düğme.
+
+Uygulama hassas konum ister (`Location.Accuracy.High`). GPS hata payı (`coords.accuracy`) 20 m tampondan büyükse ya da bilinmiyorsa sonuç vermez; "Konum yeterince hassas değil" der. Böylece ruhsatlı bir kazı yanlışlıkla ihbar edilmez.
 
 Kazı alanı, işi olan sokağın veritabanındaki çizgisine 20 m (`PERMIT_BUFFER_M`) mesafedeki bölgedir. Kontrol, noktanın sokak çizgisine uzaklığını metre cinsinden hesaplayan saf bir fonksiyondur. Uygulama yalnızca işaretler; karar AYKOME'dedir.
 
