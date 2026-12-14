@@ -168,6 +168,9 @@ function OptionCard({ option: o, recommended, span, streetId }: { option: Option
           <span className="text-label-lg">Gerekçe: </span>
           {o.rationale}
         </p>
+        {o.savings !== undefined && (
+          <p className="text-body-sm text-success-text">Ayrı yapılsaydı +{tl(o.savings)} daha pahalı olurdu.</p>
+        )}
         {o.winterBan && <Badge tone="warning">Kış kazı yasağından etkileniyor</Badge>}
       </div>
 

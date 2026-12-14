@@ -201,6 +201,7 @@ function optionsFor(
     allowed: Rule[];
     why: (p: Plan) => string;
     jobs?: Job[];
+    savings?: (p: Plan) => number;
   }[] = [
     {
       id: 'A',
@@ -230,24 +231,27 @@ function optionsFor(
   const excluded: ExcludedOption[] = [];
   if (!near.length) excluded.push({ id: 'D', reason: `${delayed.type} işinin sokağında ileri tarihli iş yok.` });
   else if (savedDigs <= 0) excluded.push({ id: 'D', reason: 'İleri tarihli işi öne çekmek kazı sayısını azaltmıyor.' });
-  else
+  else {
+    // Karşılaştırma: C seçeneği + ileri tarihli işlerin her biri kendi kazısı ve yeniden asfaltıyla.
+    const separately =
+      withDelayCost(cPlan) + near.reduce((sum, j) => sum + j.cost + EXCAVATION_COST + REASPHALT_COST, 0);
+    const savings = (p: Plan) => separately - p.cost;
     candidates.push({
       id: 'D',
       title: 'İleri tarihli işi öne çek, aynı hendeği kullan',
       plan: dPlan,
       jobs: all,
       allowed: [],
+      savings,
       why: (p) => {
-        // Karşılaştırma: C seçeneği + ileri tarihli işlerin her biri kendi kazısı ve yeniden asfaltıyla.
-        const separately =
-          withDelayCost(cPlan) + near.reduce((sum, j) => sum + j.cost + EXCAVATION_COST + REASPHALT_COST, 0);
         const planned = near.map((j) => `${j.type} (${j.plannedDay ?? '?'}. gün planlı)`).join(', ');
         return (
           `${planned} öne çekilir, ${delayed.type} gecikmesiyle açılan hendekte yapılır: ` +
-          `${savedDigs} kazı ve ${(separately - p.cost).toLocaleString('tr-TR')} TL tasarruf. Kurallara uygundur.`
+          `${savedDigs} kazı ve ${savings(p).toLocaleString('tr-TR')} TL tasarruf. Kurallara uygundur.`
         );
       },
     });
+  }
 
   const options: Option[] = [];
   for (const c of candidates) {
@@ -281,6 +285,7 @@ function optionsFor(
       cost: p.cost,
       violations,
       winterBan: banned.length > 0,
+      ...(c.savings && { savings: c.savings(p) }),
       rationale: [
         c.why(p),
         banned.length
