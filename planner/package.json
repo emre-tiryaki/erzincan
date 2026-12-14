@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8"
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
   }
 }
