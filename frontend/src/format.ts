@@ -4,15 +4,6 @@ export const tl = (n: number) => `${n.toLocaleString('tr-TR')} TL`;
 
 type Tone = 'accent' | 'warning' | 'danger' | 'success';
 
-const icons: Record<string, string> = {
-  'dogalgaz-ariza': 'local_fire_department',
-  'icme-suyu': 'water_drop',
-  kanalizasyon: 'plumbing',
-  elektrik: 'bolt',
-  fiber: 'lan',
-  asfalt: 'road',
-};
-
 // Job types the map form offers. Only the kind of work; agency, duration and cost come from the user.
 export const jobKinds: { type: string; depth: Job['depth']; icon: string; urgent?: true; finalAsphalt?: true }[] = [
   { type: 'Doğalgaz arıza onarımı', depth: 'shallow', icon: 'local_fire_department', urgent: true },
@@ -23,7 +14,7 @@ export const jobKinds: { type: string; depth: Job['depth']; icon: string; urgent
   { type: 'Nihai asfalt', depth: 'surface', icon: 'road', finalAsphalt: true },
 ];
 
-export const jobIcon = (j: Job) => icons[j.id] ?? jobKinds.find((k) => k.type === j.type)?.icon ?? 'construction';
+export const jobIcon = (j: Job) => jobKinds.find((k) => k.type === j.type)?.icon ?? 'construction';
 
 export const jobTone = (j: Pick<Job, 'urgent' | 'finalAsphalt' | 'depth'>): Tone =>
   j.urgent ? 'danger' : j.finalAsphalt || j.depth === 'surface' ? 'success' : j.depth === 'deep' ? 'accent' : 'warning';
