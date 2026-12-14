@@ -27,6 +27,21 @@ A 3-person team works in this repo. Follow these rules exactly so everyone's wor
 - Write every commit in Conventional Commits format: `<type>(<optional scope>): <description>`, e.g. `feat(auth): add login endpoint`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `style`, `perf`, `build`, `ci`.
 - Keep each change minimal: write the least code that fully delivers what was asked. No speculative abstractions, no unrequested features, no refactors outside the task's scope.
 
+## Issue Workflow
+
+Work happens one GitHub issue at a time, step by step. Start an issue with `/issue <number>` (see `.claude/skills/issue/SKILL.md`).
+
+- **One issue at a time.** Work only on the issue you were asked for. Never move on to the next issue by yourself, and never do another issue "while you're at it".
+- **Branch:** `<type>/<issue-number>-<short-name>`, e.g. `feat/12-api-skeleton`, cut from the latest `main`.
+- **Scope:** Do exactly the issue's "Yapılacaklar" and "Tamamlanma ölçütü", nothing more. If you notice out-of-scope work, suggest a new issue instead of writing code.
+- **Order:** Before starting, check the order written in the parent issue (e.g. #2: #12 → #13, #18 → #14, #15, #17 → #16 → #19 → #20) and any `blocked-by`. If a dependency is still open, stop and ask the user.
+- **Tests are required.** Every issue that touches code ships with its own tests. Write the tests first and see them fail, then write the code (TDD). Never open a PR without tests. Tests cover that issue's behavior:
+  - API: each endpoint via Fastify `inject`, for the success response and the error cases.
+  - Data and algorithm: unit tests, especially for the scheduling rules (emergency repairs never postponed, deep lines first, final asphalt last).
+  - Frontend: component tests.
+  - Exception: the test setup arrives in #13. For #12, verify `/health` with curl; its test is added in #13.
+- **Finish:** The full test suite and lint pass and the completion criterion is verified by a command. Then open a PR whose body contains `Closes #<number>`, the added tests and the test output, and **stop**. Report the PR link and suggest the next issue. A human reviews and merges.
+
 ## Documentation
 
 - Keep all project documentation as Markdown (`.md`) files under `docs/`, except `README.md` and `CLAUDE.md`, which stay in the root.
