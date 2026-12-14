@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip } from 'react-leaflet';
 import { divIcon, latLngBounds, type LeafletEvent, type Map as LeafletMap, type Path } from 'leaflet';
@@ -7,7 +7,17 @@ import { depthLabel, jobIcon, jobKinds, jobTone, toneClass } from '../format.ts'
 import { dayDate, shortDayDate } from '../demo-date.ts';
 import { go } from '../route.ts';
 import { usePlanData, useSetPlanData } from '../plan-data.tsx';
-import { ApiError, createJob, loadDemo, type Job, type PlanData, type Street } from '../api.ts';
+import {
+  ApiError,
+  createJob,
+  loadDemo,
+  previewJob,
+  type Job,
+  type JobPreview,
+  type NewJob,
+  type PlanData,
+  type Street,
+} from '../api.ts';
 import { Button, Icon, IconButton } from '../components/ui.tsx';
 import { ConflictCheck } from '../components/ConflictCheck.tsx';
 import { DayDial } from '../components/DayDial.tsx';
@@ -255,7 +265,7 @@ const field =
 
 // Form to define a job on the selected street; saved to the database with POST /jobs.
 function JobForm({ road }: { road: Street | undefined }) {
-  const { agencies, startDate } = usePlanData();
+  const { agencies, startDate, jobs } = usePlanData();
   const setPlanData = useSetPlanData();
   const [type, setType] = useState('');
   const [agencyChoice, setAgencyChoice] = useState('');
@@ -273,24 +283,49 @@ function JobForm({ road }: { road: Street | undefined }) {
   const canSave =
     !!road && !!kind && agencyName.trim() !== '' && Number.isInteger(durationDays) && durationDays >= 1 && cost !== '' && Number(cost) >= 0;
 
+  const job: NewJob | undefined =
+    road && kind && canSave
+      ? {
+          streetId: road.id,
+          agencyName: agencyName.trim(),
+          type: kind.type,
+          depth: kind.depth,
+          depthMeters: kind.depthMeters,
+          durationDays,
+          cost: Number(cost),
+          urgent: !!kind.urgent,
+          ...(kind.finalAsphalt && { finalAsphalt: true }),
+          ...(startDay > 0 && (separate ? { plannedDay: startDay } : { earliestDay: startDay })),
+        }
+      : undefined;
+  const jobKey = job && JSON.stringify(job);
+
+  // Before saving, ask the planner where the job lands and which jobs it pushes later (POST /jobs/preview).
+  const [preview, setPreview] = useState<JobPreview>();
+  const [previewError, setPreviewError] = useState<string>();
+  useEffect(() => {
+    setPreview(undefined);
+    setPreviewError(undefined);
+    if (!jobKey) return;
+    let current = true;
+    previewJob(JSON.parse(jobKey) as NewJob).then(
+      (p) => current && setPreview(p),
+      (err) => current && setPreviewError(err instanceof ApiError ? err.message : undefined),
+    );
+    return () => {
+      current = false;
+    };
+  }, [jobKey, jobs]);
+  // Days the planner starts the job after the date picked on the dial (none when the planner picks).
+  const late = preview && startDay > 0 ? preview.startDay - startDay : 0;
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!road || !kind || !canSave) return;
+    if (!job) return;
     setSaving(true);
     setError(undefined);
     try {
-      const plan = await createJob({
-        streetId: road.id,
-        agencyName: agencyName.trim(),
-        type: kind.type,
-        depth: kind.depth,
-        depthMeters: kind.depthMeters,
-        durationDays,
-        cost: Number(cost),
-        urgent: !!kind.urgent,
-        ...(kind.finalAsphalt && { finalAsphalt: true }),
-        ...(startDay > 0 && (separate ? { plannedDay: startDay } : { earliestDay: startDay })),
-      });
+      const plan = await createJob(job);
       setPlanData(plan);
       setType('');
       setDuration('');
@@ -429,9 +464,38 @@ function JobForm({ road }: { road: Street | undefined }) {
         </label>
       </div>
 
-      {error && (
+      {preview && (
+        <div
+          role="status"
+          aria-label="Plan önizlemesi"
+          className={`flex flex-col gap-1 rounded border p-3 text-body-sm ${
+            late > 0 || preview.shifted.length ? 'border-warning bg-warning-tint text-warning-text' : 'border-outline-variant'
+          }`}
+        >
+          <p className="flex items-center gap-1">
+            <Icon name={late > 0 ? 'schedule' : 'event_available'} className="text-[16px]" />
+            {late > 0
+              ? `Seçilen tarihten ${late} gün sonra başlayacak: ${dayDate(startDate, preview.startDay)}.`
+              : `${dayDate(startDate, preview.startDay)} tarihinde başlayacak.`}
+          </p>
+          {preview.shifted.length > 0 && (
+            <>
+              <p>Bu iş şu işleri ileri kaydıracak:</p>
+              <ul className="flex flex-col gap-1 tabular-nums">
+                {preview.shifted.map((s) => (
+                  <li key={s.jobId}>
+                    {jobs.find((j) => j.id === s.jobId)?.type ?? s.jobId}: {shortDayDate(startDate, s.fromDay)} →{' '}
+                    {shortDayDate(startDate, s.toDay)} (+{s.toDay - s.fromDay} gün)
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      {(error ?? previewError) && (
         <p role="alert" className="text-body-sm text-danger">
-          {error}
+          {error ?? previewError}
         </p>
       )}
       <Button type="submit" disabled={!canSave || saving} className="w-full disabled:opacity-40">

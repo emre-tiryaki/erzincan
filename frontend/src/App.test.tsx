@@ -74,6 +74,37 @@ describe('App demo flow', () => {
     expect(await screen.findByRole('row', { name: 'Fiber hat: gün 1–3' })).toBeInTheDocument();
   });
 
+  it('warns before saving that a job will start later than chosen or push other jobs back', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
+    open('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    const fill = async (kind: RegExp, days: number, startDay: number) => {
+      await userEvent.click(screen.getByRole('radio', { name: kind }));
+      await userEvent.selectOptions(screen.getByLabelText('Kurum'), 'Yeni kurum…');
+      await userEvent.type(screen.getByLabelText('Yeni kurum adı'), 'Erzincan Belediyesi');
+      await userEvent.type(screen.getByLabelText('Süre (gün)'), String(days));
+      await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '1000');
+      for (let i = 0; i < startDay; i++)
+        fireEvent.keyDown(screen.getByRole('slider', { name: 'Başlangıç tarihi' }), { key: 'ArrowRight' });
+    };
+    await fill(/Fiber hat/, 2, 0);
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+    await waitFor(() => expect(screen.getByLabelText('Süre (gün)')).toHaveValue(null));
+
+    // The street is dug for the fiber line on days 0–1: a shallow job chosen for day 1 waits until day 2.
+    await fill(/Elektrik/, 1, 1);
+    const preview = () => screen.getByRole('status', { name: 'Plan önizlemesi' });
+    await waitFor(() => expect(preview()).toHaveTextContent('Seçilen tarihten 1 gün sonra başlayacak'));
+    expect((await fetchPlan()).jobs).toHaveLength(1);
+
+    // A deep line goes first and pushes the fiber line back.
+    await userEvent.click(screen.getByRole('radio', { name: /İçme suyu/ }));
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Başlangıç tarihi' }), { key: 'ArrowLeft' });
+    await waitFor(() => expect(preview()).toHaveTextContent('Fiber hat'));
+    expect(preview()).toHaveTextContent('+1 gün');
+    expect(preview()).not.toHaveTextContent('Seçilen tarihten');
+  });
+
   it('offers a job saved on the map for a delay without a reload', async () => {
     useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
     open('');
