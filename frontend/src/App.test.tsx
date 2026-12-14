@@ -32,14 +32,14 @@ describe('App demo flow', () => {
     open('plan');
     await userEvent.click(await screen.findByRole('button', { name: /Gecikme Bildir/ }));
     expect(await screen.findByText('Plan bozuldu')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Plan 6 gün uzuyor');
+    expect(screen.getByRole('alert')).toHaveTextContent('Plan 97 gün uzuyor');
   });
 
   it('updates the impact when the delay changes', async () => {
     open('gecikme');
     await userEvent.click(await screen.findByRole('button', { name: 'Gecikmeyi azalt' }));
     expect(screen.getByRole('status', { name: 'Gecikme süresi' })).toHaveTextContent('5 gün');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Plan 5 gün uzuyor'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Plan 97 gün uzuyor')); // any delay pushes work into the winter ban
     expect((await fetchOptions()).delay).toEqual({ jobId: 'icme-suyu', days: 5 });
   });
 

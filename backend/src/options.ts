@@ -1,12 +1,24 @@
 import type { FastifyInstance } from 'fastify';
 import { generateOptions } from '../../planner/src/planner.ts';
+import { demoWinterBan } from '../../shared/demo-data.ts';
 import { delaySchema } from './delay.ts';
 import type { DemoStore } from './demo-store.ts';
 import { planSchema } from './plan.ts';
 
 const optionSchema = {
   type: 'object',
-  required: ['id', 'title', 'plan', 'finishDay', 'delayDays', 'excavationCount', 'cost', 'violations', 'rationale'],
+  required: [
+    'id',
+    'title',
+    'plan',
+    'finishDay',
+    'delayDays',
+    'excavationCount',
+    'cost',
+    'violations',
+    'rationale',
+    'winterBan',
+  ],
   properties: {
     id: { type: 'string', enum: ['A', 'B', 'C'] },
     title: { type: 'string' },
@@ -24,6 +36,7 @@ const optionSchema = {
       },
     },
     rationale: { type: 'string' },
+    winterBan: { type: 'boolean' },
   },
 } as const;
 
@@ -47,7 +60,7 @@ export async function optionsRoutes(app: FastifyInstance, { store }: { store: De
     },
     async () => {
       const { jobs, activeDelay } = store.getState();
-      return { delay: activeDelay, options: activeDelay ? generateOptions(jobs, activeDelay) : [] };
+      return { delay: activeDelay, options: activeDelay ? generateOptions(jobs, activeDelay, demoWinterBan) : [] };
     },
   );
 }

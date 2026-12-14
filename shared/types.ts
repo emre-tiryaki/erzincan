@@ -38,6 +38,12 @@ export interface Plan {
   cost: number;
 }
 
+// Kış kazı yasağı: [startDay, endDay) aralığında acil olmayan iş yapılamaz.
+export interface WinterBan {
+  startDay: number;
+  endDay: number;
+}
+
 export interface Delay {
   jobId: string;
   days: number;
@@ -61,4 +67,5 @@ export interface Option {
   cost: number;
   violations: Violation[];
   rationale: string;
+  winterBan: boolean; // seçenekte en az bir iş kış yasağı yüzünden bahara kaydı
 }
