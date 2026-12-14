@@ -56,7 +56,7 @@ describe('file-backed demo database', () => {
     });
 
     await withApp(async (app) => {
-      expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [], excluded: [] });
+      expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [], excluded: [], streetIds: [] });
     });
   });
 
@@ -98,7 +98,7 @@ describe('file-backed demo database', () => {
       }
       expect(plan.plan.jobs).toEqual([]);
       expect(plan.startDate).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date()));
-      expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [], excluded: [] });
+      expect((await app.inject('/options')).json()).toEqual({ delay: null, options: [], excluded: [], streetIds: [] });
       const delay = await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
       expect(delay.statusCode).toBe(400);
     } finally {
