@@ -236,3 +236,34 @@ test('demo verisi: doğalgaz ve elektrik çakışır, diğer hatlar çakışmaz'
     [['dogalgaz-ariza', 'elektrik']],
   );
 });
+
+const withEarliest = (days: Record<string, number>): Job[] =>
+  demoJobs.map((j) => (j.id in days ? { ...j, earliestDay: days[j.id] } : j));
+const startOf = (p: { jobs: { jobId: string; startDay: number }[] }, id: string) =>
+  p.jobs.find((s) => s.jobId === id)!.startDay;
+
+test('earliest day: a job never starts before it, in the initial plan and in every option', () => {
+  const jobs = withEarliest({ fiber: 20 });
+  const plan = buildInitialPlan(jobs);
+  assert.equal(startOf(plan, 'fiber'), 20);
+  assert.deepEqual(checkRules(jobs, plan), []);
+  const options = generateOptions(jobs, demoDelay);
+  assert.ok(options.length > 0);
+  for (const o of options) assert.ok(startOf(o.plan, 'fiber') >= 20, o.id);
+});
+
+test('earliest day: an urgent job still goes ahead of waiting work once it can start', () => {
+  const jobs = withEarliest({ 'dogalgaz-ariza': 5, fiber: 5 });
+  const plan = buildInitialPlan(jobs);
+  assert.equal(startOf(plan, 'dogalgaz-ariza'), 5);
+  assert.ok(startOf(plan, 'dogalgaz-ariza') < startOf(plan, 'kanalizasyon'));
+  assert.deepEqual(checkRules(jobs, plan), []);
+});
+
+test('earliest day: final asphalt stays last even when it could start earlier', () => {
+  const jobs = withEarliest({ asfalt: 0, fiber: 30 });
+  const plan = buildInitialPlan(jobs);
+  assert.deepEqual(order(plan).at(-1), 'asfalt');
+  assert.equal(startOf(plan, 'asfalt'), 32);
+  assert.deepEqual(checkRules(jobs, plan), []);
+});

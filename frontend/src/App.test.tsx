@@ -47,6 +47,33 @@ describe('App demo flow', () => {
     expect(agencies).toMatchObject([{ name: 'Bulut Örgü Telekom' }]);
   });
 
+  it('plans a job saved with a start date and shows it on the Gantt chart', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
+    open('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    const save = async (kind: RegExp, days: number, startDay: number, separate = false) => {
+      await userEvent.click(screen.getByRole('radio', { name: kind }));
+      await userEvent.selectOptions(screen.getByLabelText('Kurum'), 'Yeni kurum…');
+      await userEvent.type(screen.getByLabelText('Yeni kurum adı'), 'Erzincan Belediyesi');
+      await userEvent.type(screen.getByLabelText('Süre (gün)'), String(days));
+      await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '1000');
+      for (let i = 0; i < startDay; i++)
+        fireEvent.keyDown(screen.getByRole('slider', { name: 'Başlangıç tarihi' }), { key: 'ArrowRight' });
+      if (separate) await userEvent.click(screen.getByRole('checkbox', { name: 'Ayrı kazı olarak planla (ileri tarihli)' }));
+      await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+      await waitFor(() => expect(screen.getByLabelText('Süre (gün)')).toHaveValue(null));
+    };
+    await save(/Doğalgaz/, 1, 0);
+    await save(/Fiber hat/, 2, 1);
+    await save(/Elektrik/, 3, 1, true);
+
+    const { jobs, futureJobs } = await fetchPlan();
+    expect(jobs.map((j) => j.type)).toEqual(['Doğalgaz arıza onarımı', 'Fiber hat']);
+    expect(futureJobs).toMatchObject([{ type: 'Elektrik kablosu', plannedDay: 1 }]);
+    window.location.hash = 'plan';
+    expect(await screen.findByRole('row', { name: 'Fiber hat: gün 1–3' })).toBeInTheDocument();
+  });
+
   it('offers a job saved on the map for a delay without a reload', async () => {
     useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
     open('');

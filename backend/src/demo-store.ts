@@ -13,8 +13,12 @@ import {
 import { demoAgencies, demoDelay, demoFutureJobs, demoJobs } from '../../shared/test-data.ts';
 import { insert, openDatabase, type DatabaseContent } from './database.ts';
 
-interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'dependsOn' | 'depthMeters'> {
+interface JobRow extends Omit<
+  Job,
+  'urgent' | 'finalAsphalt' | 'earliestDay' | 'plannedDay' | 'dependsOn' | 'depthMeters'
+> {
   depthMeters: number | null;
+  earliestDay: number | null;
   urgent: number;
   finalAsphalt: number | null;
   plannedDay: number | null;
@@ -45,7 +49,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   const selectJobs = db.prepare(`
     SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth, depth_meters AS depthMeters,
            duration_days AS durationDays, cost, urgent,
-           final_asphalt AS finalAsphalt, planned_day AS plannedDay
+           final_asphalt AS finalAsphalt, earliest_day AS earliestDay, planned_day AS plannedDay
     FROM jobs ORDER BY position, id
   `);
   const selectDependencies = db.prepare(`
@@ -72,8 +76,9 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   const insertAgency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
   const insertJob = db.prepare(`
     INSERT INTO jobs
-      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, planned_day, position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM jobs))
+      (id, street_id, agency_id, type, depth, depth_meters, duration_days, cost, urgent, final_asphalt, earliest_day,
+       planned_day, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM jobs))
   `);
 
   const countJobs = db.prepare('SELECT COUNT(*) AS n FROM jobs');
@@ -127,6 +132,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
         job.cost,
         Number(job.urgent),
         job.finalAsphalt === undefined ? null : Number(job.finalAsphalt),
+        job.earliestDay ?? null,
         job.plannedDay ?? null,
       );
       // Never keep a job the planner cannot schedule (e.g. a second final asphalt on the street): /plan would break.
@@ -162,12 +168,13 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
       const jobs: Job[] = [];
       const futureJobs: Job[] = [];
       for (const row of selectJobs.all() as unknown as JobRow[]) {
-        const { urgent, finalAsphalt, plannedDay, depthMeters, ...fields } = row;
+        const { urgent, finalAsphalt, earliestDay, plannedDay, depthMeters, ...fields } = row;
         const job: Job = { ...fields, urgent: urgent === 1 };
         const dependsOn = dependencies.get(job.id);
         if (dependsOn) job.dependsOn = dependsOn;
         if (depthMeters !== null) job.depthMeters = depthMeters;
         if (finalAsphalt !== null) job.finalAsphalt = finalAsphalt === 1;
+        if (earliestDay !== null) job.earliestDay = earliestDay;
         if (plannedDay !== null) {
           job.plannedDay = plannedDay;
           futureJobs.push(job);

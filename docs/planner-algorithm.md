@@ -55,6 +55,14 @@ Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winte
 
 Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkları bitmiş ve hazır olan işler arasından en öncelikliyi seçer. Öncelik sırası: acil, derin, sığ, yüzey, nihai asfalt.
 
+### En erken başlangıç günü (`Job.earliestDay`)
+
+Haritadaki formda seçilen tarih varsayılan olarak işin en erken başlangıç günüdür. İş ilk plana girer, ama bu günden önce başlamaz. Planlayıcı bu günleri gecikme için kullanılan hazır olma günleriyle (`Ready`) aynı yoldan verir: ilk planda, A/B/C/D seçeneklerinde ve kırılma noktalarında geçerlidir. Gecikmeli işin hazır olma günü bunun üstüne yazılır.
+
+- Kurallar aynen geçerlidir: sığ hat, sokaktaki derin hat bitmeden başlamaz; nihai asfalt yine en sondadır; kış yasağı ve bağımlılıklar uygulanır.
+- Acil iş, hazır olduğu gün bekleyen işlerin önüne geçer. `urgent-first` yalnızca acil işin en erken gününde ya da sonrasında başlayıp onu geciktiren acil olmayan işleri ihlal sayar; acil iş hazır olmadan başlamış iş ihlal değildir.
+- Ayrı kazı isteniyorsa iş `plannedDay` ile kaydedilir (ileri tarihli iş, aşağıdaki D seçeneği).
+
 ## Seçenekler: `generateOptions(jobs, delay, ban?, future?)`
 
 | Seçenek | Ne yapar | İzin verilen ihlal |

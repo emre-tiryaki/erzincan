@@ -157,6 +157,7 @@ describe('file-backed demo database', () => {
       DELETE FROM streets;
       INSERT INTO streets VALUES ('kendi-sokak', 'Kendi Sokağım', '[]');
       ALTER TABLE jobs DROP COLUMN depth_meters;
+      ALTER TABLE jobs DROP COLUMN earliest_day;
       PRAGMA user_version = 2;
     `);
     db.close();
@@ -194,7 +195,9 @@ describe('file-backed demo database', () => {
   it('adds the line depth column to a version 3 file and keeps its jobs', async () => {
     await withApp(async () => {});
     const db = new DatabaseSync(path);
-    db.exec('ALTER TABLE jobs DROP COLUMN depth_meters; PRAGMA user_version = 3;');
+    db.exec(
+      'ALTER TABLE jobs DROP COLUMN depth_meters; ALTER TABLE jobs DROP COLUMN earliest_day; PRAGMA user_version = 3;',
+    );
     db.close();
     await withApp(async (app) => {
       const jobs = (await app.inject('/plan')).json().jobs as { id: string; depthMeters?: number }[];
@@ -202,7 +205,27 @@ describe('file-backed demo database', () => {
       expect(jobs.every((j) => j.depthMeters === undefined)).toBe(true);
     });
     const reopened = new DatabaseSync(path);
-    expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 });
+    expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 });
+    reopened.close();
+  });
+
+  it('adds the earliest start day column to a version 4 file and keeps its jobs', async () => {
+    await withApp(async () => {});
+    const db = new DatabaseSync(path);
+    db.exec('ALTER TABLE jobs DROP COLUMN earliest_day; PRAGMA user_version = 4;');
+    db.close();
+    await withApp(async (app) => {
+      const body = (await app.inject('/plan')).json();
+      expect(body.jobs.map((j: { id: string }) => j.id)).toEqual(demoJobs.map((j) => j.id));
+      const res = await app.inject({
+        method: 'POST',
+        url: '/jobs',
+        payload: { ...demoJobs[4], id: undefined, agencyId: undefined, agencyName: 'Telekom', earliestDay: 30 },
+      });
+      expect(res.json().jobs.at(-1)).toMatchObject({ earliestDay: 30 });
+    });
+    const reopened = new DatabaseSync(path);
+    expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 });
     reopened.close();
   });
 

@@ -17,6 +17,7 @@ const jobSchema = {
     urgent: { type: 'boolean' },
     dependsOn: { type: 'array', items: { type: 'string' } },
     finalAsphalt: { type: 'boolean' },
+    earliestDay: { type: 'integer' },
     plannedDay: { type: 'integer' },
   },
 } as const;

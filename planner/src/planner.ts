@@ -4,6 +4,10 @@ import { DELAY_DAY_COST, EXCAVATION_COST, REASPHALT_COST } from './cost-paramete
 
 type Ready = Record<string, number>; // işin başlayabileceği en erken gün
 
+// Start days the jobs were entered with: the planner never starts a job before its earliestDay.
+const earliest = (jobs: Job[]): Ready =>
+  Object.fromEntries(jobs.flatMap((j) => (j.earliestDay ? [[j.id, j.earliestDay]] : [])));
+
 const rank = (j: Job) => (j.urgent ? 0 : j.finalAsphalt ? 4 : { deep: 1, shallow: 2, surface: 3 }[j.depth]);
 
 // Acil olmayan iş yasak dönemine taşarsa dönem sonuna kayar. Acil işler muaf.
@@ -70,7 +74,7 @@ function toPlan(jobs: Job[], scheduled: ScheduledJob[]): Plan {
 }
 
 export function buildInitialPlan(jobs: Job[], ban?: WinterBan): Plan {
-  return toPlan(jobs, greedy(jobs, {}, false, ban));
+  return toPlan(jobs, greedy(jobs, earliest(jobs), false, ban));
 }
 
 export function checkRules(jobs: Job[], plan: Plan): Violation[] {
@@ -81,7 +85,9 @@ export function checkRules(jobs: Job[], plan: Plan): Violation[] {
 
   for (const s of plan.jobs) {
     const j = byId.get(s.jobId)!;
-    if (j.urgent && plan.jobs.some((o) => !byId.get(o.jobId)!.urgent && o.startDay < s.startDay))
+    // Work started before the urgent job could start does not postpone it.
+    const postpones = (o: ScheduledJob) => o.startDay >= (j.earliestDay ?? 0) && o.startDay < s.startDay;
+    if (j.urgent && plan.jobs.some((o) => !byId.get(o.jobId)!.urgent && postpones(o)))
       add('urgent-first', j.id, `Acil iş (${j.type}) başka bir işin arkasına ertelenmiş.`);
     if (!j.urgent && j.depth === 'shallow')
       for (const o of plan.jobs)
@@ -140,7 +146,7 @@ function optionsFor(jobs: Job[], delay: Delay, ban?: WinterBan, future: Job[] = 
 
   const initial = buildInitialPlan(jobs, ban);
   const readyDay = initial.jobs.find((s) => s.jobId === delay.jobId)!.startDay + delay.days;
-  const ready: Ready = { [delay.jobId]: readyDay };
+  const ready: Ready = { ...earliest(jobs), [delay.jobId]: readyDay };
   const initialOrder = initial.jobs.map((s) => byId.get(s.jobId)!);
 
   // Gecikmeli işin önüne alınan işler (ilk planda arkasındaydılar).
