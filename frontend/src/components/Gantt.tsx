@@ -5,6 +5,9 @@ import { depthLabel, jobIcon, jobTone, toneClass, type Tone } from '../format.ts
 import { Badge, Icon } from './ui.tsx';
 
 const spring = { type: 'spring', bounce: 0, duration: 0.5 } as const;
+// Dashed edge and striped fill: a separate dig outside the coordinated plan.
+export const futureBar =
+  'border-2 border-dashed border-on-surface/60 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.35)_6px_12px)]';
 const pct = (day: number, span: number) => `${(day / span) * 100}%`;
 
 type Props = {
@@ -14,10 +17,11 @@ type Props = {
   tone?: (jobId: string) => Tone | undefined; // overrides the job's own color
   marker?: { day: number; label: string };
   compact?: boolean;
+  showFuture?: boolean; // draw later dated jobs missing from the plan at their plannedDay (plan page only)
 };
 
 // Gantt-style timeline. Rows follow the job list order so bars slide sideways when the plan changes.
-export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Props) {
+export function Gantt({ plan, span, ghost, tone, marker, compact = false, showFuture = false }: Props) {
   const { jobs, futureJobs, agencies } = usePlanData();
   const step = compact ? 5 : span > 24 ? 2 : 1;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
@@ -73,7 +77,10 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
         </div>
 
         {[...jobs, ...futureJobs].map((job) => {
-          const s = plan.jobs.find((x) => x.jobId === job.id);
+          const later = showFuture && job.plannedDay != null && !plan.jobs.some((x) => x.jobId === job.id);
+          const s = later
+            ? { startDay: job.plannedDay!, endDay: job.plannedDay! + job.durationDays }
+            : plan.jobs.find((x) => x.jobId === job.id);
           const g = ghost?.jobs.find((x) => x.jobId === job.id);
           if (!s) return null;
           const t = tone?.(job.id) ?? jobTone(job);
@@ -100,6 +107,7 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
                     <span className="truncate">{job.type}</span>
                     {!compact && job.urgent && <Badge tone="danger">Acil</Badge>}
                     {!compact && job.finalAsphalt && <Badge tone="success">Son iş</Badge>}
+                    {later && <Badge>İleri tarihli · ayrı kazı</Badge>}
                   </span>
                   {!compact && (
                     <span className="truncate text-body-sm text-on-surface-variant" title={agencyName(job, agencies)}>
@@ -120,7 +128,7 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
                 <motion.div
                   className={`absolute z-10 flex items-center justify-between gap-1 overflow-visible rounded px-2 text-white shadow-control ${
                     compact ? 'h-5 rounded-sm' : 'h-9'
-                  } ${toneClass[t].bar}`}
+                  } ${toneClass[t].bar} ${later ? futureBar : ''}`}
                   initial={g ? { left: pct(g.startDay, span), width: pct(g.endDay - g.startDay, span) } : false}
                   animate={{ left: pct(s.startDay, span), width: pct(s.endDay - s.startDay, span) }}
                   transition={spring}

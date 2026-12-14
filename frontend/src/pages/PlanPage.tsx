@@ -1,35 +1,13 @@
 import { tl } from '../format.ts';
-import { dayDate, finishDate } from '../demo-date.ts';
+import { finishDate } from '../demo-date.ts';
 import { go } from '../route.ts';
-import { Gantt } from '../components/Gantt.tsx';
+import { futureBar, Gantt } from '../components/Gantt.tsx';
 import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
-// Jobs with their own date (plannedDay): outside the initial plan, dug separately on that day.
-function FutureJobs() {
-  const { futureJobs, streets, startDate } = usePlanData();
-  if (futureJobs.length === 0) return null;
-  return (
-    <Card aria-label="İleri tarihli" className="flex flex-col gap-3 p-6">
-      <h2 className="text-title-md">İleri tarihli işler</h2>
-      <ul aria-label="İleri tarihli işler" className="flex flex-col gap-2">
-        {futureJobs.map((j) => (
-          <li key={j.id} className="flex items-center justify-between gap-4 text-body-md">
-            <span>
-              {j.type} · {streets.find((s) => s.id === j.streetId)?.name ?? j.streetId}
-            </span>
-            <span className="text-on-surface-variant tabular-nums">
-              {dayDate(startDate, j.plannedDay!)} – {dayDate(startDate, j.plannedDay! + j.durationDays - 1)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
 export function PlanPage() {
   const { plan, startDate, streets, futureJobs } = usePlanData();
+  const span = Math.max(plan.finishDay, ...futureJobs.map((j) => j.plannedDay! + j.durationDays));
   if (plan.jobs.length === 0) {
     return (
       <main className="flex min-h-screen flex-1 flex-col gap-6 p-8">
@@ -37,7 +15,12 @@ export function PlanPage() {
         <p className="text-body-md text-on-surface-variant">
           {futureJobs.length ? 'İlk planda iş yok.' : 'Veritabanında kayıtlı iş yok.'}
         </p>
-        <FutureJobs />
+        {futureJobs.length > 0 && (
+          <Card aria-label="Zaman çizelgesi" className="flex flex-col gap-6 p-6">
+            <Legend future />
+            <Gantt plan={plan} span={span} showFuture />
+          </Card>
+        )}
       </main>
     );
   }
@@ -81,9 +64,9 @@ export function PlanPage() {
               Gün 0 – {plan.finishDay} · {plan.jobs.length} iş, tek ekip, ardışık
             </p>
           </div>
-          <Legend />
+          <Legend future={futureJobs.length > 0} />
         </div>
-        <Gantt plan={plan} span={plan.finishDay} />
+        <Gantt plan={plan} span={span} showFuture />
         <div className="flex items-center gap-2 border-t border-outline-variant pt-4">
           <Icon name="info" className="text-[18px] text-accent" />
           <span className="text-body-sm text-on-surface-variant">
@@ -91,12 +74,11 @@ export function PlanPage() {
           </span>
         </div>
       </Card>
-      <FutureJobs />
     </main>
   );
 }
 
-export function Legend() {
+export function Legend({ future = false }: { future?: boolean }) {
   const items = [
     ['bg-danger', 'Acil'],
     ['bg-primary', 'Derin hat'],
@@ -111,6 +93,12 @@ export function Legend() {
           {l}
         </span>
       ))}
+      {future && (
+        <span className="flex items-center gap-1 text-label-sm text-on-surface-variant">
+          <span className={`inline-block h-2.5 w-4 rounded-sm bg-on-surface-variant ${futureBar}`} aria-hidden="true" />
+          İleri tarihli (ayrı kazı)
+        </span>
+      )}
     </div>
   );
 }
