@@ -7,7 +7,7 @@ import { color, radius } from './theme.ts';
 function summary(s: StreetWorks) {
   const active = s.works.find((w) => w.status === 'active');
   if (active) return `${active.job.type} · ${formatDate(active.end)} tarihine kadar`;
-  const next = s.works.find((w) => w.status === 'planned');
+  const next = [...s.works, ...s.later].find((w) => w.status === 'planned');
   if (next) return `${formatDate(next.start)} tarihinde başlıyor`;
   return `${formatDate(s.finish)} tarihinde bitti`;
 }
