@@ -1,7 +1,7 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyServerOptions } from 'fastify';
 
-export function buildApp() {
-  const app = Fastify({ logger: true });
+export function buildApp(opts: FastifyServerOptions = { logger: true }) {
+  const app = Fastify(opts);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
