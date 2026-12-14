@@ -12,7 +12,8 @@ import {
 } from '../../shared/types.ts';
 import { openDatabase } from './database.ts';
 
-interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'dependsOn'> {
+interface JobRow extends Omit<Job, 'urgent' | 'finalAsphalt' | 'plannedDay' | 'dependsOn' | 'depthMeters'> {
+  depthMeters: number | null;
   urgent: number;
   finalAsphalt: number | null;
   plannedDay: number | null;
@@ -29,7 +30,7 @@ interface SettingsRow {
 export function createDemoStore(path = ':memory:') {
   const db = openDatabase(path);
   const selectJobs = db.prepare(`
-    SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth,
+    SELECT id, street_id AS streetId, agency_id AS agencyId, type, depth, depth_meters AS depthMeters,
            duration_days AS durationDays, cost, urgent,
            final_asphalt AS finalAsphalt, planned_day AS plannedDay
     FROM jobs ORDER BY position, id
@@ -70,10 +71,11 @@ export function createDemoStore(path = ':memory:') {
       const jobs: Job[] = [];
       const futureJobs: Job[] = [];
       for (const row of selectJobs.all() as unknown as JobRow[]) {
-        const { urgent, finalAsphalt, plannedDay, ...fields } = row;
+        const { urgent, finalAsphalt, plannedDay, depthMeters, ...fields } = row;
         const job: Job = { ...fields, urgent: urgent === 1 };
         const dependsOn = dependencies.get(job.id);
         if (dependsOn) job.dependsOn = dependsOn;
+        if (depthMeters !== null) job.depthMeters = depthMeters;
         if (finalAsphalt !== null) job.finalAsphalt = finalAsphalt === 1;
         if (plannedDay !== null) {
           job.plannedDay = plannedDay;
