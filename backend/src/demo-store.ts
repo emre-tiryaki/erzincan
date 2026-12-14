@@ -11,7 +11,14 @@ import {
   type Street,
   type WinterBan,
 } from '../../shared/types.ts';
-import { demoAgencies, demoDelay, demoFutureJobs, demoJobs } from '../../shared/test-data.ts';
+import {
+  demoAgencies,
+  demoDelay,
+  demoFutureJobs,
+  demoJobs,
+  demoStartDate,
+  demoWinterBan,
+} from '../../shared/test-data.ts';
 import { insert, openDatabase, type DatabaseContent } from './database.ts';
 
 interface JobRow extends Omit<
@@ -80,11 +87,13 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   `);
 
   const countJobs = db.prepare('SELECT COUNT(*) AS n FROM jobs');
-  const setSuggestedDelay = db.prepare(
-    'UPDATE plan_settings SET suggested_job_id = ?, suggested_days = ? WHERE id = 1',
-  );
+  const setDemoSettings = db.prepare(`
+    UPDATE plan_settings
+    SET start_date = ?, winter_start_day = ?, winter_end_day = ?, suggested_job_id = ?, suggested_days = ?
+    WHERE id = 1
+  `);
 
-  // Jury demo: the demo jobs on one real street, with the suggested water delay. Only into a database without
+  // Jury demo: the demo jobs on one real street, with the demo start date, winter ban and suggested water delay. Only into a database without
   // jobs, so it never mixes with recorded work; returns false otherwise.
   function loadDemo(streetId: string): boolean {
     db.exec('BEGIN IMMEDIATE');
@@ -95,7 +104,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
       }
       const jobs = [...demoJobs, ...demoFutureJobs].map((job) => ({ ...job, streetId }));
       insert(db, { streets: [], agencies: demoAgencies, jobs });
-      setSuggestedDelay.run(demoDelay.jobId, demoDelay.days);
+      setDemoSettings.run(demoStartDate, demoWinterBan.startDay, demoWinterBan.endDay, demoDelay.jobId, demoDelay.days);
       db.exec('COMMIT');
       return true;
     } catch (error) {
@@ -135,10 +144,11 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
         job.earliestDay ?? null,
         job.plannedDay ?? null,
       );
-      // Never keep a job the planner cannot schedule (e.g. a second final asphalt on the street): /plan would break.
       let after: State;
       try {
         after = load();
+        // Option D can bring future jobs into the plan, so check them before committing.
+        buildInitialPlan([...after.jobs, ...after.futureJobs], after.winterBan);
       } catch (error) {
         throw new RangeError(error instanceof Error ? error.message : 'Plan kurulamadı', { cause: error });
       }

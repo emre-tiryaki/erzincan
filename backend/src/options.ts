@@ -37,6 +37,7 @@ const optionSchema = {
     rationale: { type: 'string' },
     winterBan: { type: 'boolean' },
     savings: { type: 'number' },
+    decideBy: { type: 'integer' },
   },
 } as const;
 

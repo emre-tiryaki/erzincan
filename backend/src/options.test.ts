@@ -76,6 +76,17 @@ describe('GET /options', () => {
     expect(options.find((o) => o.id === 'B')!.winterBan).toBe(false);
   });
 
+  it('returns the last day to decide on every option but A', async () => {
+    const { options } = (await optionsAfterDemoDelay()).json() as { options: Option[] };
+
+    expect(options.map((o) => [o.id, o.decideBy])).toEqual([
+      ['A', undefined],
+      ['B', 0],
+      ['C', 0],
+      ['D', 0],
+    ]);
+  });
+
   it('offers to pull the future fiber job forward into the same trench (D)', async () => {
     const { options } = (await optionsAfterDemoDelay()).json() as { options: Option[] };
     const c = options.find((o) => o.id === 'C')!;

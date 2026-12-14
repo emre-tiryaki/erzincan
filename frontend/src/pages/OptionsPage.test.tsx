@@ -4,6 +4,7 @@ import { explainOptions } from '../../../planner/src/planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../../shared/test-data.ts';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
+import { dayDate } from '../demo-date.ts';
 import { OptionsPage } from './OptionsPage.tsx';
 
 it('names the street of the delayed job in the header', () => {
@@ -126,4 +127,20 @@ it('shows every violation message under the warning on the affected card', () =>
   expect(alert.getByText('Teknik uygunluk doğrulanmadı')).toBeVisible();
   expect(alert.getAllByRole('listitem').map((item) => item.textContent)).toEqual(violations.map(({ message }) => message));
   expect(card.queryByText('Kurallara uygun')).toBeNull();
+});
+
+it('shows the last day to decide on every card but A', () => {
+  const delay = { jobId: 'elektrik', days: 3 };
+  render(
+    <PlanDataProvider value={demoPlanFixture}>
+      <OptionsPage
+        data={{ delay, ...explainOptions(demoJobs, delay, demoWinterBan, demoFutureJobs), streetIds: ['demo-sokak'] }}
+        onReset={() => {}}
+        resetting={false}
+      />
+    </PlanDataProvider>,
+  );
+  const c = within(screen.getByRole('article', { name: 'Seçenek C' }));
+  expect(c.getByText(`Son karar günü: ${dayDate(demoPlanFixture.startDate, 9)}`)).toBeVisible();
+  expect(within(screen.getByRole('article', { name: 'Seçenek A' })).queryByText(/Son karar günü/)).toBeNull();
 });

@@ -18,6 +18,17 @@ Tipler `shared/types.ts` içinde. Backend işleri ve plan ayarlarını SQLite'ta
 - Demo planı 9 Kasım 2026'da başlar (gün 0). Gün indeksi bu tarihe göre sayılır.
 - Gecikme `{ jobId, days }` şeklinde verilir. `days`, 1 ile 14 arasında bir tam sayıdır. İş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
 
+### Bilinen sınırlamalar
+
+Bu model hackathon kapsamı için bilinçli olarak basit tutuldu. Sonuçları yorumlarken şunları bilin:
+
+- **Kazı sayımı ortak hendek varsayar.** Aynı sokakta arada boş gün kalmadan art arda yapılan işler, farklı kurumların olsalar da tek kazı sayılır. Demo ilk planında beş kurumun altı işi 1 kazıdır.
+- **Tek günlük boşluk bile yeni kazıdır.** İki iş arasında 1 gün boşluk kalırsa sonraki iş yeni kazı ve yeniden asfalt sayılır (50.000 + 25.000 = 75.000 TL). Bir gecikme günü ise 10.000 TL'dir. Bu yüzden sonuçlar küçük boşluklara çok duyarlıdır.
+- **Gecikme yalnızca başlangıç kaymasıdır.** İşin süresinin uzaması modellenmez.
+- **Aynı anda tek aktif gecikme vardır.** Yeni gecikme bildirimi öncekinin yerine geçer (`POST /delay`).
+- **"Bugün" kavramı yoktur.** Yeniden planlama 0. günden yapılır; gecikme bildirildiğinde geçmişte kalmış işler kilitlenmez. Demo verisinde bu bir fark yaratmaz.
+- **Tek kış yasağı dönemi vardır.** Plan bir yıldan uzun sürerse sonraki kış modellenmez.
+
 ## Tahmini maliyet
 
 Tutarlar sentetiktir ve TL cinsindendir. Birim tutarlar `planner/src/cost-parameters.ts` dosyasında tanımlıdır.
@@ -71,6 +82,8 @@ Haritadaki formda seçilen tarih varsayılan olarak işin en erken başlangıç 
 | B: Doğrulanmamış B | Bekleme süresi sığ hatlarla da doldurulur. Sığ hatlar derin hattan önce yapılabilir. | `deep-first` |
 | C: Kurallara uygun yeniden sırala | Bekleme süresi yalnızca kurallara uyan işlerle (ör. başka derin hatlar) doldurulur. | Yok |
 | D: İleri tarihli işi öne çek | Gecikmeli işin sokağındaki ileri tarihli işler (`future`) C gibi kurallara uygun sıralanıp aynı hendeğe alınır. | Yok |
+
+A dışındaki her seçenek ayrıca `decideBy` taşır: A'dan farklı başlayan ilk işinin başlangıcından bir gün öncesi, en erken 0. gün. Seçenek bu günden sonra seçilirse uygulanamaz.
 
 Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni), `winterBan` (kış yasağına giren iş var mı).
 
