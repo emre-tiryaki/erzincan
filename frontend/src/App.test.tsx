@@ -23,7 +23,7 @@ describe('App demo flow', () => {
   it('draws the streets from the database and lists the jobs recorded on them', async () => {
     open('');
     expect(await screen.findByText('1 planlı sokak')).toBeInTheDocument();
-    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     expect(await screen.findByRole('heading', { name: 'Renkli Çakıl Sokağı' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Elektrik kablosu');
   });
@@ -31,7 +31,7 @@ describe('App demo flow', () => {
   it('defines a job on a street from the map and saves it to the database', async () => {
     useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
     open('');
-    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
     await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
@@ -49,7 +49,7 @@ describe('App demo flow', () => {
   it('offers a job saved on the map for a delay without a reload', async () => {
     useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
     open('');
-    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
     await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
     await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
@@ -63,7 +63,7 @@ describe('App demo flow', () => {
 
   it('shows the server error when a job cannot be saved', async () => {
     open('');
-    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     await userEvent.click(screen.getByRole('radio', { name: /Nihai asfalt/ }));
     await userEvent.type(screen.getByLabelText('Kurum'), 'Belediye');
     await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');

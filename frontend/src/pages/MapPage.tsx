@@ -94,13 +94,20 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
   const [map, setMap] = useState<LeafletMap | null>(null);
   const data = usePlanData();
   const { streets } = data;
-  const bounds = boundsOf(streets);
-  // Computed once per data change, not on every hover re-render.
+  const bounds = useMemo(() => boundsOf(streets), [streets]);
   const icons = useMemo(
-    () => new Map(streets.map((s) => [s.id, jobsOnStreet(data, s.id).map((w) => jobIcon(w.job))])),
+    () => {
+      const result = new Map<string, string[]>();
+      const streetIds = new Set([...data.jobs, ...data.futureJobs].map((job) => job.streetId));
+      for (const id of streetIds) result.set(id, jobsOnStreet(data, id).map((work) => jobIcon(work.job)));
+      return result;
+    },
     [data],
   );
-  const planned = streets.filter((s) => icons.get(s.id)!.length > 0);
+  const planned = streets.filter((s) => icons.get(s.id)?.length);
+  const [streetQuery, setStreetQuery] = useState('');
+  const query = streetQuery.trim().toLocaleLowerCase('tr-TR');
+  const matches = query ? streets.filter((street) => street.name.toLocaleLowerCase('tr-TR').includes(query)) : [];
   const setPlanData = useSetPlanData();
   const [modelOpen, setModelOpen] = useState(false);
   const [demoError, setDemoError] = useState<string>();
@@ -113,6 +120,9 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
         <div className="relative isolate flex-1 overflow-hidden rounded-lg border border-outline-variant shadow-card">
           <MapContainer
             {...(bounds ? { bounds, boundsOptions: { padding: [32, 32] } } : { center: CENTER, zoom: 14 })}
+            maxBounds={bounds?.pad(0.2)}
+            minZoom={11}
+            maxZoom={19}
             zoomControl={false}
             ref={setMap}
             className="absolute inset-0 h-full w-full"
@@ -125,7 +135,7 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
             />
             {streets.map((r) => {
               const selected = r.id === roadId;
-              const color = selected ? '#007AFF' : icons.get(r.id)!.length > 0 ? '#FF9500' : '#8E8E93';
+              const color = selected ? '#007AFF' : icons.get(r.id)?.length ? '#FF9500' : '#8E8E93';
               const lift = selected || hover === r.id ? 2 : 0;
               return (
                 <Polyline
@@ -134,7 +144,7 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
                   pathOptions={{ color, weight: (selected ? 7 : 5) + lift, opacity: selected ? 1 : 0.75, lineCap: 'round' }}
                   eventHandlers={{
                     add: asButton(r.name, () => onSelect(r.id)),
-                    mousedown: () => onSelect(r.id),
+                    click: () => onSelect(r.id),
                     mouseover: () => setHover(r.id),
                     mouseout: () => setHover((h) => (h === r.id ? null : h)),
                   }}
@@ -160,6 +170,37 @@ export function MapPage({ roadId, onSelect }: { roadId: string | null; onSelect:
 
           <div className="absolute right-4 bottom-8 z-[1000] flex items-center gap-2">
             <ZoomControls map={map} roadId={roadId} />
+          </div>
+
+          <div className="glass absolute top-20 left-4 z-[1000] w-64 rounded-lg border border-outline-variant bg-surface/95 p-2 shadow-card">
+            <input
+              type="search"
+              aria-label="Sokak veya cadde ara"
+              placeholder="Sokak veya cadde ara"
+              className={field}
+              value={streetQuery}
+              onChange={(event) => setStreetQuery(event.target.value)}
+            />
+            {query && (matches.length ? (
+              <ul aria-label="Sokak arama sonuçları" className="mt-1 max-h-56 overflow-y-auto">
+                {matches.map((street) => (
+                  <li key={street.id}>
+                    <button
+                      type="button"
+                      className="w-full rounded px-2 py-2 text-left text-body-sm hover:bg-accent-tint"
+                      onClick={() => {
+                        onSelect(street.id);
+                        setStreetQuery('');
+                        const target = boundsOf([street]);
+                        if (target) map?.flyToBounds(target, { padding: [48, 48], maxZoom: 17 });
+                      }}
+                    >
+                      {street.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p role="status" className="px-2 py-2 text-body-sm">Sokak bulunamadı.</p>)}
           </div>
 
           <div className="absolute top-4 right-4 z-[1000]">

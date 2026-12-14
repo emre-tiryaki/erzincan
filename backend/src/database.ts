@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { MAX_DELAY_DAYS, type Agency, type Delay, type Job, type Street, type WinterBan } from '../../shared/types.ts';
-// Erzincan city-centre main streets, a static snapshot of OpenStreetMap data (© OpenStreetMap contributors,
-// ODbL). Real geometry, not synthetic: the only records the app writes into a new database.
+// Named roads in the Erzincan urban core, from © OpenStreetMap contributors (ODbL).
+// https://api.openstreetmap.org/api/0.6/map.json?bbox=39.47,39.73,39.51,39.76
 import erzincanStreets from './erzincan-streets.json' with { type: 'json' };
 
 const VERSION = 4;
