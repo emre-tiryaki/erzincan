@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from './App';
 import { delayed, onTime } from './src/fixtures.ts';
 import type { ServerData } from './src/neighborhood.ts';
@@ -71,6 +71,16 @@ describe('App', () => {
     serve(delayed);
     await fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
     expect(await screen.findByText('Renkli Çakıl Sokağı')).toBeTruthy();
+  });
+
+  it('warns when a refresh fails after the first load and keeps the last data', async () => {
+    await render(<App />);
+    expect(await screen.findByText('Renkli Çakıl Sokağı')).toBeTruthy();
+    globalThis.fetch = jest.fn(() => Promise.reject(new TypeError('Network request failed'))) as jest.Mock;
+    const [sheet] = screen.container.queryAll((n) => n.props.refreshControl != null);
+    await act(() => sheet.props.refreshControl.props.onRefresh());
+    expect(screen.getByText('Güncellenemedi, son veri gösteriliyor')).toBeTruthy();
+    expect(screen.getByText('Renkli Çakıl Sokağı')).toBeTruthy();
   });
 
   it('shows only what the database has: nothing when it is empty', async () => {

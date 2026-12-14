@@ -34,7 +34,9 @@ export function StreetMap({ data, selected, onSelect, top, bottom }: Props) {
       animated: true,
     });
   };
-  useEffect(fit, [selected, top, bottom, data]);
+  // Refit on selection and layout changes, but only on the first data load: a refresh keeps the user's view.
+  const hasData = data !== null;
+  useEffect(fit, [selected, top, bottom, hasData]);
 
   return (
     <MapView
