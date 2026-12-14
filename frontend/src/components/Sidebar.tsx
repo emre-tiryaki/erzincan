@@ -11,7 +11,7 @@ const items: { route: Route; label: string; icon: string }[] = [
 
 export function Sidebar({ route }: { route: Route }) {
   return (
-    <aside className="glass sticky top-0 z-20 flex h-screen w-64 shrink-0 flex-col justify-between border-r border-outline-variant bg-surface/80 shadow-[1px_0_12px_rgba(0,0,0,0.04)] p-4 backdrop-blur-md backdrop-saturate-150">
+    <aside className="glass sticky top-0 z-20 flex h-screen w-64 shrink-0 flex-col justify-between rounded-r-3xl border border-l-0 border-outline-variant bg-surface/80 shadow-[1px_0_12px_rgba(0,0,0,0.04)] p-4 backdrop-blur-md backdrop-saturate-150">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 px-2 pt-1">
           <div className="flex items-center gap-2">
