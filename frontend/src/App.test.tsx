@@ -166,7 +166,9 @@ describe('App demo flow', () => {
 
   it('compares options, highlights the recommended one and shows the AYKOME note', async () => {
     open('gecikme');
-    await userEvent.click(await screen.findByRole('button', { name: 'Yeniden Planla' }));
+    // The button stays disabled until the delay is replanned.
+    await screen.findByText('Plan bozuldu');
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden Planla' }));
     const a = await screen.findByRole('article', { name: 'Seçenek A' });
     const b = screen.getByRole('article', { name: 'Seçenek B' });
     const c = screen.getByRole('article', { name: 'Seçenek C' });
@@ -202,7 +204,8 @@ describe('App demo flow', () => {
 
   it('resets back to the initial plan', async () => {
     open('gecikme');
-    await userEvent.click(await screen.findByRole('button', { name: 'Yeniden Planla' }));
+    await screen.findByText('Plan bozuldu');
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden Planla' }));
     await userEvent.click(await screen.findByRole('button', { name: /Sıfırla/ }));
     expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
     expect(screen.queryByText('Plan bozuldu')).toBeNull();
