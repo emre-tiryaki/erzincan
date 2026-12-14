@@ -7,15 +7,26 @@ import { buildInitialPlan, generateOptions } from '../planner/src/planner.ts';
 import type { Job, Delay, Option } from '../shared/types.ts';
 ```
 
-Tipler `planner/src/types.ts` içinde. Sentetik demo verisi `planner/src/demo-data.ts` içinde (`demoJobs`, `demoDelay`).
+Tipler `shared/types.ts` içinde. Sentetik demo verisi `shared/demo-data.ts` içinde (`demoJobs`, `demoDelay`).
 
 ## Varsayımlar
 
-- Tek sokak ve tek ekip var. İşler ardışık yürür.
+- Tek ekip varsayımıyla işler ardışık yürür. Demo tek sokakta geçer.
 - Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
 - İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
 - Gecikme `{ jobId, days }` şeklinde verilir. `days` pozitif tam sayıdır. Anlamı: iş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
-- Maliyet = işlerin maliyeti + kazı sayısı × `EXCAVATION_COST` + bitiş günü × `DAILY_COST`. Tüm değerler sentetiktir.
+
+## Tahmini maliyet
+
+Tutarlar sentetiktir ve TL cinsindendir. Birim tutarlar `planner/src/cost-parameters.ts` dosyasında tanımlıdır.
+
+| Kalem | Birim tutar | Uygulama |
+| --- | ---: | --- |
+| Kazı ve geçici kapatma | 50.000 TL | Her sokağın ilk kazısına ve sonraki her kazısına |
+| Gecikme | 10.000 TL | Seçeneğin ilk plana göre geç bittiği her gün için |
+| Yeniden asfaltlama | 25.000 TL | Geçici kapatmadan sonra aynı sokağın her yeniden kazısında |
+
+Toplam maliyet, iş bedelleri ile bu üç kalemin toplamıdır. Nihai asfalt iş bedellerine dahildir. İlk plan için gecikme sıfırdır.
 
 ## Kurallar
 
@@ -56,7 +67,7 @@ Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: a
 
 | | Bitiş | Gecikme | Kazı | Maliyet |
 | --- | --- | --- | --- | --- |
-| İlk plan | 17. gün | – | 1 | – |
-| A | 23. gün | +6 | 2 | 1.230.000 TL |
-| B | 17. gün | +0 | 1 | 1.120.000 TL |
-| C | 19. gün | +2 | 2 | 1.190.000 TL |
+| İlk plan | 17. gün | – | 1 | 950.000 TL |
+| A | 23. gün | +6 | 2 | 1.085.000 TL |
+| B | 17. gün | +0 | 1 | 950.000 TL |
+| C | 19. gün | +2 | 2 | 1.045.000 TL |
