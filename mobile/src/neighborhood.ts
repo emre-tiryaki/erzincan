@@ -1,8 +1,8 @@
-import { brokenPlan, streetFinishDay, type Delay, type Job, type Option, type Plan, type PlanData, type Street } from './shared.ts';
+import { brokenPlan, daysToWinterBan, streetFinishDay, type Delay, type Job, type Option, type Plan, type PlanData, type Street } from './shared.ts';
 
 // What the app loads from the API: GET /plan plus GET /options (the active delay and its options).
 export interface ServerData extends Pick<PlanData, 'jobs' | 'plan' | 'agencies' | 'streets' | 'startDate'>,
-    Partial<Pick<PlanData, 'futureJobs'>> {
+    Partial<Pick<PlanData, 'futureJobs' | 'winterBan'>> {
   delay: Delay | null;
   options: Option[];
 }
@@ -24,8 +24,12 @@ export interface StreetWorks {
   finish: Date; // day the street's final asphalt (else its last plan work) is done
   delayDays: number;
   delayedJob?: Job;
+  daysToWinterBan?: number; // set only when this few more days of delay push the street into the winter ban
   distance?: number; // metres from the citizen, when their location is known
 }
+
+// Warn only when the ban is this close; further off it is not news for residents.
+const WINTER_WARN_DAYS = 14;
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
@@ -64,6 +68,9 @@ export function streetWorks(streetId: string, data: ServerData, today = new Date
     .map((j) => toWork({ job: j, startDay: j.plannedDay!, endDay: j.plannedDay! + j.durationDays }))
     .sort((a, b) => a.start.getTime() - b.start.getTime());
   const delayDays = Math.max(0, streetFinishDay(plan, onStreet) - streetFinishDay(initial, onStreet));
+  // Urgent repairs are exempt from the ban, so only the street's other open work counts.
+  const open = onStreet.filter((j) => !j.urgent && works.some((w) => w.job.id === j.id && w.status !== 'done'));
+  const toBan = open.length > 0 ? daysToWinterBan(streetFinishDay(plan, open), data.winterBan) : null;
   const asphalt = works.find((w) => w.job.finalAsphalt) ?? works.at(-1) ?? later.at(-1);
 
   return {
@@ -72,6 +79,7 @@ export function streetWorks(streetId: string, data: ServerData, today = new Date
     later,
     finish: asphalt?.end ?? base,
     delayDays,
+    daysToWinterBan: toBan !== null && toBan <= WINTER_WARN_DAYS ? toBan : undefined,
     delayedJob: late && delayDays > 0 ? data.jobs.find((j) => j.id === late.jobId) : undefined,
   };
 }

@@ -16,4 +16,5 @@ export {
   type PlanData,
   type Street,
 } from '../../frontend/src/api.ts';
+export { daysToWinterBan } from '../../planner/src/planner.ts';
 export { jobTone, type Tone } from '../../frontend/src/format.ts';

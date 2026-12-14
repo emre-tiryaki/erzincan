@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInitialPlan, checkRules, explainOptions, findBreakpoints, findDepthConflicts, generateOptions } from './planner.ts';
+import { buildInitialPlan, checkRules, daysToWinterBan, explainOptions, findBreakpoints, findDepthConflicts, generateOptions, recommend } from './planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../shared/test-data.ts';
 import type { Job } from '../../shared/types.ts';
 import { MAX_DELAY_DAYS } from '../../shared/types.ts';
@@ -169,6 +169,23 @@ test('öne çekme: başka sokaktaki ileri tarihli iş öne çekilmez', () => {
   const future = demoFutureJobs.map((j) => ({ ...j, streetId: 'baska-sokak' }));
   assert.ok(!generateOptions(demoJobs, demoDelay, demoWinterBan, future).some((o) => o.id === 'D'));
   assert.ok(!generateOptions(demoJobs, demoDelay).some((o) => o.id === 'D'));
+});
+
+test('recommend keeps input order when eligible options have the same cost', () => {
+  const [option] = generateOptions(demoJobs, demoDelay);
+  const first = { ...option, id: 'C' as const, finishDay: 30 };
+  const second = { ...option, id: 'A' as const, finishDay: 20 };
+
+  assert.equal(recommend([first, second]), 'C');
+  assert.equal(recommend([second, first]), 'A');
+});
+
+test('recommend returns no option when none are eligible', () => {
+  const options = generateOptions(demoJobs, demoDelay, demoWinterBan);
+  const violations = options.find((option) => option.violations.length > 0)!.violations;
+
+  assert.equal(recommend([]), undefined);
+  assert.equal(recommend(options.map((option) => ({ ...option, violations }))), undefined);
 });
 
 // Kırılma noktaları (#52): 0–60 gün gecikme taranır, sonucun değiştiği yerler aralık olarak döner.
@@ -417,4 +434,11 @@ test('decideBy: the day before the first job that starts differently from A; A h
 test('decideBy: never before the first day of the plan', () => {
   const options = generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs);
   for (const o of options.filter((o) => o.id !== 'A')) assert.equal(o.decideBy, 0, o.id); // kanalizasyon 1. güne alınır
+});
+
+test('daysToWinterBan: the extra delay that pushes the street into the ban; none once past it', () => {
+  assert.equal(daysToWinterBan(17, demoWinterBan), 6); // asphalt ends on day 17, the ban starts on day 22
+  assert.equal(daysToWinterBan(22, demoWinterBan), 1);
+  assert.equal(daysToWinterBan(23, demoWinterBan), null);
+  assert.equal(daysToWinterBan(17, undefined), null);
 });

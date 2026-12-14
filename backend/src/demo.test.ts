@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoDelay, demoFutureJobs, demoJobs, demoStartDate } from '../../shared/test-data.ts';
+import { demoDelay, demoFutureJobs, demoJobs, demoStartDate, demoWinterBan } from '../../shared/test-data.ts';
 import { buildApp } from './app.ts';
 
 const loadDemo = (app: ReturnType<typeof buildApp>) => app.inject({ method: 'POST', url: '/demo' });
@@ -18,6 +18,7 @@ describe('POST /demo', () => {
     );
     expect(body.jobs.find((j: { id: string }) => j.id === 'icme-suyu').depthMeters).toBe(1.5);
     expect(body.suggestedDelay).toEqual(demoDelay);
+    expect(body.winterBan).toEqual(demoWinterBan);
     expect(body.plan.jobs).toHaveLength(demoJobs.length);
     expect((await app.inject('/plan')).json()).toEqual(body);
   });

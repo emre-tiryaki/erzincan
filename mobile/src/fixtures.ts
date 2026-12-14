@@ -21,6 +21,7 @@ export const onTime: ServerData = {
   agencies: demoAgencies,
   streets: [...demoStreets, quietStreet],
   startDate: demoStartDate,
+  winterBan: demoWinterBan,
   delay: null,
   options: [],
 };

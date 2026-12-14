@@ -2,6 +2,7 @@
 // by the mobile app. Errors carry the API's error code: { error: { code, message } }.
 import type { Agency, Breakpoint, Delay, ExcludedOption, Job, JobPreview, LatLng, NewJob, Option, Plan, PlanData, ScheduledJob, Street } from '../../shared/types.ts';
 
+export { recommend } from '../../planner/src/planner.ts';
 export type { Agency, Breakpoint, Delay, Job, JobPreview, LatLng, NewJob, Option, Plan, PlanData, Street };
 
 export interface OptionsData {
@@ -113,7 +114,3 @@ export const streetFinishDay = (plan: Plan, jobsOnStreet: Job[]): number => {
   const ids = new Set(jobsOnStreet.map((job) => job.id));
   return Math.max(0, ...plan.jobs.filter((job) => ids.has(job.jobId)).map((job) => job.endDay));
 };
-
-// Recommend the cheapest option that breaks no rule. Only a suggestion; AYKOME decides.
-export const recommend = (options: Option[]): Option['id'] | undefined =>
-  options.filter((o) => o.violations.length === 0).sort((a, b) => a.cost - b.cost)[0]?.id;
