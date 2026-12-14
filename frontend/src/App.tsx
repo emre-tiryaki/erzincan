@@ -62,7 +62,6 @@ function DemoWorkspace({ activeDelay }: { activeDelay: Delay | null }) {
     harita: (
       <MapPanel
         roadId={roadId}
-        onRoadChange={setRoadId}
         assignments={assignments}
         onAssign={(a) => setAssignments((list) => [...list, a])}
       />

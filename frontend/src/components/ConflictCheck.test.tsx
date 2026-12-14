@@ -15,10 +15,10 @@ describe('ConflictCheck', () => {
     render(
       <ConflictCheck
         assignments={[
-          { roadId: a.id, jobId: 'dogalgaz-ariza' },
-          { roadId: a.id, jobId: 'elektrik' },
-          { roadId: a.id, jobId: 'fiber' },
-          { roadId: b.id, jobId: 'dogalgaz-ariza' },
+          { roadId: a.id, jobId: 'dogalgaz-ariza', startDay: 0 },
+          { roadId: a.id, jobId: 'elektrik', startDay: 0 },
+          { roadId: a.id, jobId: 'fiber', startDay: 0 },
+          { roadId: b.id, jobId: 'dogalgaz-ariza', startDay: 0 },
         ]}
       />,
     );
@@ -31,8 +31,8 @@ describe('ConflictCheck', () => {
     render(
       <ConflictCheck
         assignments={[
-          { roadId: a.id, jobId: 'dogalgaz-ariza' },
-          { roadId: a.id, jobId: 'elektrik' },
+          { roadId: a.id, jobId: 'dogalgaz-ariza', startDay: 0 },
+          { roadId: a.id, jobId: 'elektrik', startDay: 0 },
         ]}
       />,
     );
