@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
-import { fetchOptions, replan } from './api.ts';
+import { fetchOptions, fetchPlan, replan } from './api.ts';
+import { demoStreets } from '../../shared/test-data.ts';
 import { useBackendFetch } from './backend-fetch.ts';
 
 const open = (hash: string) => {
@@ -25,6 +26,35 @@ describe('App demo flow', () => {
     fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
     expect(await screen.findByRole('heading', { name: 'Renkli Çakıl Sokağı' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Elektrik kablosu');
+  });
+
+  it('defines a job on a street from the map and saves it to the database', async () => {
+    useBackendFetch({ streets: [demoStreets[0]], agencies: [], jobs: [] });
+    open('');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: /Fiber hat/ }));
+    await userEvent.type(screen.getByLabelText('Kurum'), 'Bulut Örgü Telekom');
+    await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
+    await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '60000');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+
+    expect(await screen.findByRole('list', { name: 'Kayıtlı işler' })).toHaveTextContent('Fiber hat');
+    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+    const { jobs, agencies } = await fetchPlan();
+    expect(jobs).toMatchObject([{ type: 'Fiber hat', depth: 'shallow', durationDays: 2, cost: 60000 }]);
+    expect(agencies).toMatchObject([{ name: 'Bulut Örgü Telekom' }]);
+  });
+
+  it('shows the server error when a job cannot be saved', async () => {
+    open('');
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'Renkli Çakıl Sokağı' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Nihai asfalt/ }));
+    await userEvent.type(screen.getByLabelText('Kurum'), 'Belediye');
+    await userEvent.type(screen.getByLabelText('Süre (gün)'), '2');
+    await userEvent.type(screen.getByLabelText('Maliyet (TL)'), '1000');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Kaydet' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Plan kurulamadı');
   });
 
   it('shows nothing made up when the database is empty', async () => {

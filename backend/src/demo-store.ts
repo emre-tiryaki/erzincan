@@ -5,6 +5,7 @@ import {
   type Agency,
   type Delay,
   type Job,
+  type NewJob,
   type PlanData,
   type Street,
   type WinterBan,
@@ -27,6 +28,15 @@ interface SettingsRow {
 
 // Without a plan_settings row the plan starts today (UTC) with no winter ban and no suggested delay.
 const today = () => new Date().toISOString().slice(0, 10);
+
+// Readable id from a display name: "İçme suyu hattı" -> "icme-suyu-hatti".
+const slug = (text: string) =>
+  text
+    .toLocaleLowerCase('tr-TR')
+    .replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[c]!)
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'kayit';
 
 export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
   const db = openDatabase(path, content);
@@ -54,9 +64,66 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
     ON CONFLICT (id) DO UPDATE SET job_id = excluded.job_id, days = excluded.days
   `);
 
-  function readState(): PlanData & { activeDelay: Delay | null; winterBan?: WinterBan } {
-    db.exec('BEGIN');
+  const hasStreet = db.prepare('SELECT 1 FROM streets WHERE id = ?');
+  const agencyByName = db.prepare('SELECT id FROM agencies WHERE name = ?');
+  const hasAgency = db.prepare('SELECT 1 FROM agencies WHERE id = ?');
+  const hasJob = db.prepare('SELECT 1 FROM jobs WHERE id = ?');
+  const insertAgency = db.prepare('INSERT INTO agencies (id, name) VALUES (?, ?)');
+  const insertJob = db.prepare(`
+    INSERT INTO jobs
+      (id, street_id, agency_id, type, depth, duration_days, cost, urgent, final_asphalt, planned_day, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM jobs))
+  `);
+
+  // First free id: base, base-2, base-3, ...
+  const freeId = (base: string, taken: { get: (id: string) => unknown }) => {
+    let id = base;
+    for (let n = 2; taken.get(id); n++) id = `${base}-${n}`;
+    return id;
+  };
+
+  function addJob(job: NewJob): string {
+    if (!hasStreet.get(job.streetId)) throw new RangeError(`Unknown street: ${job.streetId}`);
+    db.exec('BEGIN IMMEDIATE');
     try {
+      const name = job.agencyName.trim();
+      let agencyId = (agencyByName.get(name) as { id: string } | undefined)?.id;
+      if (!agencyId) {
+        agencyId = freeId(slug(name), hasAgency);
+        insertAgency.run(agencyId, name);
+      }
+      const id = freeId(slug(job.type), hasJob);
+      insertJob.run(
+        id,
+        job.streetId,
+        agencyId,
+        job.type.trim(),
+        job.depth,
+        job.durationDays,
+        job.cost,
+        Number(job.urgent),
+        job.finalAsphalt === undefined ? null : Number(job.finalAsphalt),
+        job.plannedDay ?? null,
+      );
+      // Never keep a job the planner cannot schedule (e.g. a second final asphalt on the street): /plan would break.
+      try {
+        load();
+      } catch (error) {
+        throw new RangeError(error instanceof Error ? error.message : 'Plan kurulamadı', { cause: error });
+      }
+      db.exec('COMMIT');
+      return id;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  type State = PlanData & { activeDelay: Delay | null; winterBan?: WinterBan };
+
+  // Reads everything and builds the initial plan; call inside a transaction.
+  function load(): State {
+    {
       const settings = selectSettings.get() as unknown as SettingsRow | undefined;
       const winterBan =
         settings?.winterStartDay != null && settings.winterEndDay != null
@@ -99,6 +166,14 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
         plan: buildInitialPlan(jobs, winterBan),
         activeDelay: delay ? { ...delay } : null,
       };
+      return state;
+    }
+  }
+
+  function readState(): State {
+    db.exec('BEGIN');
+    try {
+      const state = load();
       db.exec('COMMIT');
       return state;
     } catch (error) {
@@ -113,6 +188,7 @@ export function createDemoStore(path = ':memory:', content?: DatabaseContent) {
       return { jobs, plan, streets, agencies, futureJobs, startDate, suggestedDelay };
     },
     getState: readState,
+    addJob,
     applyDelay({ jobId, days }: Delay) {
       if (!isValidDelayDays(days)) {
         throw new RangeError(`Delay days must be an integer from 1 to ${MAX_DELAY_DAYS}`);

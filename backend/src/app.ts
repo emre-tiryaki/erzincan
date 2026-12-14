@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { breakpointsRoutes } from './breakpoints.ts';
 import { delayRoutes } from './delay.ts';
+import { jobsRoutes } from './jobs.ts';
 import type { DatabaseContent } from './database.ts';
 import { createDemoStore } from './demo-store.ts';
 import { optionsRoutes } from './options.ts';
@@ -47,6 +48,7 @@ export function buildApp(
   app.register(resetRoutes, { store });
   app.register(optionsRoutes, { store });
   app.register(breakpointsRoutes, { store });
+  app.register(jobsRoutes, { store });
 
   return app;
 }

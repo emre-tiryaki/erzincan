@@ -16,6 +16,7 @@ Alanların anlamları ve TypeScript tipleri için [veri modeli](data-model.md) b
 | --- | --- | --- |
 | `GET` | `/health` | Sunucu ayakta mı? |
 | `GET` | `/plan` | Demo işleri ve ilk plan. |
+| `POST` | `/jobs` | Haritada tanımlanan işi veritabanına yazar, plan verisini döndürür. |
 | `POST` | `/delay` | Gecikmeyi kaydeder, bozulan planı ve çakışmaları döndürür. |
 | `GET` | `/options` | Aktif gecikme için A/B/C/D seçenekleri. |
 | `POST` | `/reset` | Gecikmeyi temizler, ilk planı döndürür. |
@@ -94,6 +95,23 @@ Aşağıdaki örnekte listeler kısaltılmıştır. Plan toplamları tüm ilk pl
 ```
 
 İsteğe bağlı iş alanları (`dependsOn`, `finalAsphalt`, `plannedDay`) değer taşıdıklarında gelir. D seçeneğindeki iş kimlikleri için `futureJobs` listesini de kullanın.
+
+## POST /jobs
+
+Web haritasında bir sokağa tanımlanan işi veritabanına yazar ve `GET /plan` ile aynı biçimde güncel plan verisini `201` ile döndürür. Kurum `agencyName` ile aranır; yoksa oluşturulur. İş kimliği türden üretilir (`icme-suyu-hatti`, `icme-suyu-hatti-2`). `plannedDay` verilirse iş ilk plana girmez, o günde ayrı kazıyla yapılacak ileri tarihli iş olur (`futureJobs`).
+
+```bash
+curl -X POST localhost:3000/jobs -H 'content-type: application/json' \
+  -d '{"streetId":"fevzi-pasa-caddesi","agencyName":"Erzincan Belediyesi","type":"İçme suyu hattı","depth":"deep","durationDays":5,"cost":300000,"urgent":false}'
+```
+
+Zorunlu alanlar: `streetId`, `agencyName`, `type`, `depth` (`deep`, `shallow`, `surface`), `durationDays` (1 veya üstü tam sayı), `cost` (0 veya üstü), `urgent`. İsteğe bağlı: `finalAsphalt`, `plannedDay` (0 veya üstü tam sayı).
+
+| İstek | Durum | Yanıt |
+| --- | --- | --- |
+| Bilinmeyen `streetId` | 400 | `{"error":{"code":"BAD_REQUEST","message":"Unknown street: yok-sokak"}}` |
+| Planlayıcının yerleştiremediği iş (ör. aynı sokağa ikinci nihai asfalt) | 400 | `BAD_REQUEST`, kayıt yazılmaz |
+| `durationDays: 0` veya eksik alan | 400 | `VALIDATION_ERROR` |
 
 ## POST /delay
 

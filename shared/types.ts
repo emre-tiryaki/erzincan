@@ -59,6 +59,14 @@ export interface Delay {
   days: number;
 }
 
+// A job defined from the web map: POST /jobs. The agency is found or created by name; a plannedDay makes it a
+// later dated job outside the initial plan.
+export interface NewJob extends Pick<Job, 'streetId' | 'type' | 'depth' | 'durationDays' | 'cost' | 'urgent'> {
+  agencyName: string;
+  finalAsphalt?: boolean;
+  plannedDay?: number;
+}
+
 export interface PlanData {
   jobs: Job[];
   plan: Plan;

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PlanDataProvider } from '../plan-data.tsx';
 import { demoPlanFixture } from '../plan-fixture.ts';
@@ -40,9 +40,16 @@ describe('MapPanel', () => {
     expect(list).toHaveTextContent('Fiber hat genişletme');
   });
 
-  it('says when the street has no recorded jobs and offers no way to add one', () => {
+  it('says when the street has no recorded jobs', () => {
     render(<MapPanel roadId={quiet.id} />);
     expect(screen.getByText('Bu sokakta kayıtlı iş yok.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'İşi Ata' })).toBeNull();
+  });
+
+  it('offers each job type with its own icon and keeps the form closed until a street is picked', () => {
+    render(<MapPanel roadId={null} />);
+    const choices = screen.getByRole('radiogroup', { name: 'İş türü' });
+    expect(within(choices).getByRole('radio', { name: /Fiber hat/ }).closest('label')).toHaveTextContent('lan');
+    expect(within(choices).getByRole('radio', { name: /İçme suyu hattı/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'İşi Kaydet' })).toBeDisabled();
   });
 });

@@ -13,9 +13,19 @@ const icons: Record<string, string> = {
   asfalt: 'road',
 };
 
-export const jobIcon = (j: Job) => icons[j.id] ?? 'construction';
+// Job types the map form offers. Only the kind of work; agency, duration and cost come from the user.
+export const jobKinds: { type: string; depth: Job['depth']; icon: string; urgent?: true; finalAsphalt?: true }[] = [
+  { type: 'Doğalgaz arıza onarımı', depth: 'shallow', icon: 'local_fire_department', urgent: true },
+  { type: 'İçme suyu hattı', depth: 'deep', icon: 'water_drop' },
+  { type: 'Kanalizasyon hattı', depth: 'deep', icon: 'plumbing' },
+  { type: 'Elektrik kablosu', depth: 'shallow', icon: 'bolt' },
+  { type: 'Fiber hat', depth: 'shallow', icon: 'lan' },
+  { type: 'Nihai asfalt', depth: 'surface', icon: 'road', finalAsphalt: true },
+];
 
-export const jobTone = (j: Job): Tone =>
+export const jobIcon = (j: Job) => icons[j.id] ?? jobKinds.find((k) => k.type === j.type)?.icon ?? 'construction';
+
+export const jobTone = (j: Pick<Job, 'urgent' | 'finalAsphalt' | 'depth'>): Tone =>
   j.urgent ? 'danger' : j.finalAsphalt || j.depth === 'surface' ? 'success' : j.depth === 'deep' ? 'accent' : 'warning';
 
 export const depthLabel = { deep: 'Derin hat', shallow: 'Sığ hat', surface: 'Yüzey' } as const;
