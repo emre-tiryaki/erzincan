@@ -26,8 +26,8 @@ export const Button = ({ variant = 'primary', className = '', ...rest }: ButtonP
     type="button"
     className={`pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded px-6 py-2 text-label-lg focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none ${
       variant === 'primary'
-        ? 'bg-primary text-white hover:opacity-90'
-        : 'border border-outline bg-surface text-on-surface shadow-[0_1px_4px_rgba(0,0,0,0.03)] hover:bg-surface-variant'
+        ? 'bg-primary text-white shadow-primary hover:opacity-90'
+        : 'border border-outline bg-surface text-on-surface shadow-control hover:bg-surface-variant'
     } ${className}`}
     {...rest}
   />
@@ -37,7 +37,7 @@ export const IconButton = ({ icon, label, ...rest }: ButtonHTMLAttributes<HTMLBu
   <button
     type="button"
     aria-label={label}
-    className="pressable inline-flex h-9 w-9 items-center justify-center rounded-sm border border-outline-variant bg-surface text-on-surface shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:bg-surface-variant focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
+    className="pressable inline-flex h-9 w-9 items-center justify-center rounded-sm border border-outline-variant bg-surface text-on-surface shadow-control hover:bg-surface-variant focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
     {...rest}
   >
     <Icon name={icon} className="text-[18px]" />
@@ -66,7 +66,7 @@ export function StatCard({
   aside?: ReactNode;
 }) {
   return (
-    <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-outline-variant bg-surface p-6 shadow-card">
+    <article className="flex h-full flex-col justify-between gap-2 rounded-lg border border-outline-variant bg-surface p-6 shadow-card transition-shadow duration-200 hover:shadow-card-hover">
       <div className="flex items-center justify-between gap-2">
         <span className="text-body-sm text-on-surface-variant">{label}</span>
         <Icon name={icon} className={`text-[18px] ${iconClass}`} />

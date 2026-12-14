@@ -116,7 +116,7 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
                   />
                 )}
                 <motion.div
-                  className={`absolute z-10 flex items-center justify-between gap-1 overflow-visible rounded px-2 text-white shadow-[0_1px_4px_rgba(0,0,0,0.08)] ${
+                  className={`absolute z-10 flex items-center justify-between gap-1 overflow-visible rounded px-2 text-white shadow-control ${
                     compact ? 'h-5 rounded-sm' : 'h-9'
                   } ${toneClass[t].bar}`}
                   initial={g ? { left: pct(g.startDay, span), width: pct(g.endDay - g.startDay, span) } : false}

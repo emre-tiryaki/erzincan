@@ -105,7 +105,7 @@ export function MapPage() {
               <h3 className="text-label-sm tracking-wide text-on-surface-variant uppercase">Planlı İşler</h3>
               <div className="flex flex-col gap-2">
                 {jobs.map((j) => (
-                  <article key={j.id} className="flex flex-col gap-2 rounded border border-outline-variant bg-bg p-4">
+                  <article key={j.id} className="flex flex-col gap-2 rounded border border-outline-variant bg-surface p-4 shadow-tile">
                     <header className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <Icon name={jobIcon(j)} className={`text-[18px] ${toneClass[jobTone(j)].text}`} />

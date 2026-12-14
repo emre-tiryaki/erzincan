@@ -77,7 +77,7 @@ function OptionCard({ option: o, recommended, span }: { option: Option; recommen
   return (
     <article
       aria-label={`Seçenek ${o.id}`}
-      className={`flex h-full flex-col justify-between gap-6 rounded-lg bg-surface p-6 shadow-card ${
+      className={`flex h-full flex-col justify-between gap-6 rounded-lg bg-surface p-6 shadow-card transition-shadow duration-200 hover:shadow-card-hover ${
         recommended ? 'border-2 border-accent' : 'border border-outline-variant'
       }`}
     >
@@ -96,7 +96,7 @@ function OptionCard({ option: o, recommended, span }: { option: Option; recommen
           {recommended && <Badge tone="accent">Önerilen</Badge>}
         </header>
 
-        <div className="flex flex-col gap-2 rounded border border-outline-variant bg-bg p-4">
+        <div className="flex flex-col gap-2 rounded border border-outline-variant bg-bg p-4 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
           <span className="text-label-sm text-on-surface-variant">Mini Zaman Çizelgesi</span>
           <Gantt plan={o.plan} span={span} compact />
         </div>

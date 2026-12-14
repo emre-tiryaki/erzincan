@@ -100,7 +100,7 @@ export function DelayPage({ delay, onChange, onReplan }: Props) {
                 <select
                   value={delay.jobId}
                   onChange={(e) => onChange({ ...delay, jobId: e.target.value })}
-                  className="w-full rounded border border-outline-variant bg-bg px-4 py-2.5 text-body-md focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+                  className="w-full rounded border border-outline-variant bg-bg px-4 py-2.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] text-body-md focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
                 >
                   {jobs.map((j) => (
                     <option key={j.id} value={j.id}>
@@ -112,7 +112,7 @@ export function DelayPage({ delay, onChange, onReplan }: Props) {
 
               <div className="flex flex-col gap-1">
                 <span className="text-label-sm text-on-surface-variant">Gecikme</span>
-                <div className="flex items-center justify-between rounded border border-outline-variant bg-bg p-1">
+                <div className="flex items-center justify-between rounded border border-outline-variant bg-bg p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)]">
                   <IconButton
                     icon="remove"
                     label="Gecikmeyi azalt"
