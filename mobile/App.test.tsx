@@ -9,7 +9,7 @@ const respond = (body: unknown, status = 200) => Promise.resolve(new Response(JS
 function serve(data: ServerData) {
   globalThis.fetch = jest.fn((url: string) =>
     String(url).endsWith('/plan')
-      ? respond({ jobs: data.jobs, plan: data.plan })
+      ? respond({ jobs: data.jobs, plan: data.plan, agencies: data.agencies, streetScenarios: data.streetScenarios })
       : respond({ delay: data.delay, options: data.options }),
   ) as jest.Mock;
 }
@@ -49,6 +49,13 @@ describe('App', () => {
     await render(<App />);
     await fireEvent.press(await screen.findByText('Fevzi Paşa Caddesi'));
     expect(screen.queryByText(/gecikti/)).toBeNull();
+  });
+
+  it('uses the agency name returned by the API', async () => {
+    serve({ ...onTime, agencies: [{ id: 'su-kanalizasyon', name: 'Yeni Su Kurumu' }] });
+    await render(<App />);
+    await fireEvent.press(await screen.findByText('Ordu Caddesi'));
+    expect(screen.getByText(/Yeni Su Kurumu/)).toBeTruthy();
   });
 
   it('goes back to the street list', async () => {

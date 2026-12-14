@@ -1,5 +1,8 @@
 // Test helper: routes fetch to a fresh in-process backend (Fastify inject), so tests run the real API.
-import { buildApp } from '../../backend/src/app.ts';
+import { createRequire } from 'node:module';
+
+// The backend uses Node's native SQLite module. Load it in Node rather than through jsdom's Vite transform.
+const { buildApp } = createRequire(import.meta.url)('../../backend/src/app.ts') as typeof import('../../backend/src/app.ts');
 
 export function useBackendFetch() {
   const app = buildApp({ logger: false });

@@ -26,4 +26,4 @@ API adresi `mobile/src/api-base.ts` içinde belirlenir: `EXPO_PUBLIC_API_URL` ve
 
 ## Sentetik senaryo
 
-`mobile/src/neighborhood.ts` dört sokağa API'den gelen planı bugüne göre farklı başlangıçlarla yerleştirir. Sunucuda aktif gecikme varsa Fevzi Paşa Caddesi onu gösterir (A seçeneği planı: sıra korunur, beklenir); yoksa orada da gecikme görünmez.
+`mobile/src/neighborhood.ts`, API'den gelen sokak senaryolarına göre planı bugüne göre farklı başlangıçlarla gösterir. Kurum adları da `GET /plan` yanıtından gelir. Sunucuda aktif gecikme varsa seed verisindeki Fevzi Paşa Caddesi bunu A seçeneğiyle gösterir. Gecikme sıfırlanınca bu gösterim de temizlenir.

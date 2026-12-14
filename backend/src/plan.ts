@@ -16,6 +16,7 @@ const jobSchema = {
     urgent: { type: 'boolean' },
     dependsOn: { type: 'array', items: { type: 'string' } },
     finalAsphalt: { type: 'boolean' },
+    plannedDay: { type: 'integer' },
   },
 } as const;
 
@@ -42,10 +43,36 @@ export const planSchema = {
 } as const;
 
 // GET /plan and POST /reset both return the jobs and their initial plan.
+const namedRecordSchema = {
+  type: 'object',
+  required: ['id', 'name'],
+  properties: { id: { type: 'string' }, name: { type: 'string' } },
+} as const;
+
 export const planResponseSchema = {
   type: 'object',
-  required: ['jobs', 'plan'],
-  properties: { jobs: { type: 'array', items: jobSchema }, plan: planSchema },
+  required: ['jobs', 'plan', 'streets', 'agencies', 'futureJobs', 'startDate', 'suggestedDelay', 'streetScenarios'],
+  properties: {
+    jobs: { type: 'array', items: jobSchema },
+    plan: planSchema,
+    streets: { type: 'array', items: namedRecordSchema },
+    agencies: { type: 'array', items: namedRecordSchema },
+    futureJobs: { type: 'array', items: jobSchema },
+    startDate: { type: 'string' },
+    suggestedDelay: {
+      type: ['object', 'null'],
+      required: ['jobId', 'days'],
+      properties: { jobId: { type: 'string' }, days: { type: 'integer' } },
+    },
+    streetScenarios: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['roadId', 'startedDaysAgo', 'delayed'],
+        properties: { roadId: { type: 'string' }, startedDaysAgo: { type: 'integer' }, delayed: { type: 'boolean' } },
+      },
+    },
+  },
 } as const;
 
 export async function planRoutes(app: FastifyInstance, { store }: { store: DemoStore }) {

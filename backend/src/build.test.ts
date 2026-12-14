@@ -17,7 +17,7 @@ describe('build', () => {
     const [cmd, ...args] = startScript.split(' ');
     const server = spawn(cmd === 'node' ? process.execPath : cmd, args, {
       cwd: backendDir,
-      env: { ...process.env, PORT: port },
+      env: { ...process.env, PORT: port, DB_PATH: ':memory:' },
     });
     try {
       let res: Response | undefined;

@@ -1,23 +1,24 @@
 import { motion } from 'motion/react';
-import { recommend, type Delay, type Option } from '../api.ts';
-import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
+import { recommend, type Option, type OptionsData } from '../api.ts';
+import { Notice, usePlanData } from '../plan-data.tsx';
 import { tl } from '../format.ts';
 import { finishDate } from '../demo-date.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
 import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
 
-type Props = { delay: Delay; reported: boolean; replanned: Replanned; onReset: () => void; resetting: boolean; resetError?: string };
+type Props = { data?: OptionsData; error?: string; onReset: () => void; resetting: boolean; resetError?: string };
 
-export function OptionsPage({ delay, reported, replanned, onReset, resetting, resetError }: Props) {
+export function OptionsPage({ data, error, onReset, resetting, resetError }: Props) {
   const { jobs } = usePlanData();
-  const job = jobs.find((j) => j.id === delay.jobId)!;
+  const delay = data?.delay;
+  const job = jobs.find((j) => j.id === delay?.jobId);
 
   return (
     <main className="flex min-h-screen flex-1 flex-col justify-between gap-6 overflow-x-hidden p-8">
       <div className="flex flex-col gap-6">
-        <PageHeader crumb={reported ? `${job.type} gecikmesi: ${delay.days} gün` : 'Gecikme yok'} title="Seçenekler">
-          {reported && (
+        <PageHeader crumb={delay ? `${job?.type ?? delay.jobId} gecikmesi: ${delay.days} gün` : 'Gecikme yok'} title="Seçenekler">
+          {delay && (
             <Button variant="secondary" onClick={onReset} disabled={resetting}>
               <Icon name="restart_alt" className="text-[18px]" />
               Sıfırla
@@ -25,7 +26,7 @@ export function OptionsPage({ delay, reported, replanned, onReset, resetting, re
           )}
         </PageHeader>
         {resetError && <p role="alert">{resetError}</p>}
-        {!reported ? <Empty /> : replanned.result ? <Compare options={replanned.result.options} /> : <Notice error={replanned.error} />}
+        {!data ? <Notice error={error} /> : delay ? <Compare options={data.options} /> : <Empty />}
       </div>
       <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
         <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
@@ -70,8 +71,9 @@ function Compare({ options }: { options: Option[] }) {
 }
 
 function OptionCard({ option: o, recommended, span }: { option: Option; recommended: boolean; span: number }) {
+  const { startDate } = usePlanData();
   const metrics = [
-    { label: 'Bitiş', value: finishDate(o.finishDay), cls: 'text-on-surface' },
+    { label: 'Bitiş', value: finishDate(startDate, o.finishDay), cls: 'text-on-surface' },
     { label: 'Gecikme', value: `${o.delayDays} gün`, cls: o.delayDays > 0 ? 'text-warning-text' : 'text-success-text' },
     { label: 'Kazı', value: o.excavationCount, cls: o.excavationCount > 1 ? 'text-warning-text' : 'text-success-text' },
     { label: 'Maliyet', value: tl(o.cost), cls: 'text-on-surface' },

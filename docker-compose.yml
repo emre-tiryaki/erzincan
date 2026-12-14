@@ -9,6 +9,8 @@ services:
       - '3000:3000'
     environment:
       CORS_ORIGIN: http://localhost:8080
+    volumes:
+      - backend-data:/app/backend/data
 
   frontend:
     build:
@@ -20,3 +22,6 @@ services:
       - '8080:80'
     depends_on:
       - backend
+
+volumes:
+  backend-data:

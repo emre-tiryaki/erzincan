@@ -12,18 +12,19 @@ export function DelayPage({ replanned }: { replanned: Replanned }) {
 }
 
 function DelayImpact({ impact }: { impact: DelayImpactData }) {
-  const { jobs, plan: initial } = usePlanData();
+  const { jobs, streets, plan: initial } = usePlanData();
   const finish = Math.max(...impact.jobs.map((job) => job.endDay));
   const extraDays = Math.max(0, finish - initial.finishDay);
   const conflictIds = new Set(impact.conflicts.flatMap(({ jobId, withJobId }) => [jobId, withJobId]));
   const isBroken = impact.conflicts.length > 0 || extraDays > 0;
   const span = Math.max(finish, initial.finishDay);
   const jobName = (id: string) => jobs.find((job) => job.id === id)?.type ?? id;
+  const streetId = jobs.find((job) => job.id === impact.delay.jobId)?.streetId;
 
   return (
     <div className="flex min-h-screen flex-1">
       <main className="flex min-w-0 flex-1 flex-col gap-6 overflow-x-hidden p-6">
-        <PageHeader crumb="Merkez Bölge" title="Plan">
+        <PageHeader crumb={streets.find((street) => street.id === streetId)?.name ?? 'Kazı planı'} title="Plan">
           {isBroken ? <Badge tone="danger">Plan bozuldu</Badge> : <Badge tone="success">Plan geçerli</Badge>}
         </PageHeader>
 
@@ -96,7 +97,9 @@ type PanelProps = { delay: Delay; replanned: Replanned; onChange: (d: Delay) => 
 // Shown in the app's right rail, beside the content sheet.
 export function DelayPanel({ replanned, ...props }: PanelProps) {
   const { delay, onChange, onReplan } = props;
-  const { jobs } = usePlanData();
+  const { jobs, agencies, streets } = usePlanData();
+  const streetId = jobs.find((job) => job.id === delay.jobId)?.streetId;
+  const street = streets.find(({ id }) => id === streetId);
 
   return (
         <section aria-label="Gecikme Bildir" className="flex flex-1 flex-col justify-between gap-6">
@@ -104,7 +107,9 @@ export function DelayPanel({ replanned, ...props }: PanelProps) {
             <header className="flex items-center justify-between gap-2 border-b border-black/10 pb-4">
               <div className="flex flex-col gap-1">
                 <h2 className="text-headline-md">Gecikme Bildir</h2>
-                <p className="text-body-sm text-on-surface-variant">Örnek Sokak · Etki önizlemesi</p>
+                <p className="text-body-sm text-on-surface-variant">
+                  {street ? `${street.name} · Etki önizlemesi` : 'Etki önizlemesi'}
+                </p>
               </div>
               <IconButton icon="close" label="Kapat" onClick={() => go('plan')} />
             </header>
@@ -119,7 +124,7 @@ export function DelayPanel({ replanned, ...props }: PanelProps) {
                 >
                   {jobs.map((j) => (
                     <option key={j.id} value={j.id}>
-                      {j.type} ({agencyName(j)})
+                      {j.type} ({agencyName(j, agencies)})
                     </option>
                   ))}
                 </select>

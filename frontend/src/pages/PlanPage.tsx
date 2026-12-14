@@ -6,10 +6,10 @@ import { usePlanData } from '../plan-data.tsx';
 import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
 
 export function PlanPage() {
-  const { plan } = usePlanData();
+  const { plan, startDate, streets } = usePlanData();
   return (
     <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
-      <PageHeader crumb="Merkez Bölge" title="Plan">
+      <PageHeader crumb={streets.length === 1 ? streets[0].name : 'Kazı planı'} title="Plan">
         <Button variant="secondary" onClick={() => go('gecikme')}>
           <Icon name="report_problem" className="text-[18px] text-warning" />
           Gecikme Bildir
@@ -29,7 +29,7 @@ export function PlanPage() {
           icon="check_circle"
           iconClass="text-success"
           value={`${plan.finishDay}. gün`}
-          aside={<span className="text-body-sm text-on-surface-variant">{finishDate(plan.finishDay)}</span>}
+          aside={<span className="text-body-sm text-on-surface-variant">{finishDate(startDate, plan.finishDay)}</span>}
         />
         <StatCard
           label="Tahmini maliyet"

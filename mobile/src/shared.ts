@@ -6,10 +6,12 @@ export {
   fetchOptions,
   fetchPlan,
   setApiBase,
+  type Agency,
   type Delay,
   type Job,
   type Option,
   type Plan,
+  type PlanData,
 } from '../../frontend/src/api.ts';
 export { jobTone, type Tone } from '../../frontend/src/format.ts';
 export { roadById, roads, type Road } from '../../frontend/src/data/roads.ts';

@@ -18,7 +18,7 @@ type Props = {
 
 // Gantt-style timeline. Rows follow the job list order so bars slide sideways when the plan changes.
 export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Props) {
-  const { jobs } = usePlanData();
+  const { jobs, futureJobs, agencies } = usePlanData();
   const step = compact ? 5 : span > 24 ? 2 : 1;
   const ticks = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step);
   const cols = compact ? 'grid-cols-[124px_1fr]' : 'grid-cols-[240px_1fr]';
@@ -72,7 +72,7 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
           </div>
         </div>
 
-        {jobs.map((job) => {
+        {[...jobs, ...futureJobs].map((job) => {
           const s = plan.jobs.find((x) => x.jobId === job.id);
           const g = ghost?.jobs.find((x) => x.jobId === job.id);
           if (!s) return null;
@@ -102,8 +102,8 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
                     {!compact && job.finalAsphalt && <Badge tone="success">Son iş</Badge>}
                   </span>
                   {!compact && (
-                    <span className="truncate text-body-sm text-on-surface-variant" title={agencyName(job)}>
-                      {depthLabel[job.depth]} · {agencyName(job)}
+                    <span className="truncate text-body-sm text-on-surface-variant" title={agencyName(job, agencies)}>
+                      {depthLabel[job.depth]} · {agencyName(job, agencies)}
                     </span>
                   )}
                 </div>

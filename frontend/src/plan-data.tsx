@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ApiError, fetchPlan, replan, type Delay, type ReplanResult, type PlanData } from './api.ts';
+import {
+  ApiError, fetchOptions, fetchPlan, replan, type Delay, type OptionsData, type ReplanResult, type PlanData,
+} from './api.ts';
 import { Icon } from './components/ui.tsx';
 
 const PlanDataContext = createContext<PlanData | null>(null);
@@ -23,16 +25,36 @@ export function Notice({ error }: { error?: string }) {
 
 const offline = 'Sunucuya ulaşılamadı. Backend çalışıyor mu?';
 
-export function PlanDataLoader({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<PlanData | null>(null);
+export function PlanDataLoader({ children }: { children: (activeDelay: Delay | null) => ReactNode }) {
+  const [data, setData] = useState<{ plan: PlanData; delay: Delay | null }>();
   const [error, setError] = useState<string>();
   useEffect(() => {
-    fetchPlan().then(setData, () => setError(offline));
+    Promise.all([fetchPlan(), fetchOptions()]).then(
+      ([plan, { delay }]) => setData({ plan, delay }),
+      () => setError(offline),
+    );
   }, []);
-  return data ? <PlanDataProvider value={data}>{children}</PlanDataProvider> : <Notice error={error} />;
+  return data ? <PlanDataProvider value={data.plan}>{children(data.delay)}</PlanDataProvider> : <Notice error={error} />;
 }
 
 export type Replanned = { result?: ReplanResult; error?: string; pending: boolean };
+
+export function useOptions(active: boolean) {
+  const [state, setState] = useState<{ data?: OptionsData; error?: string }>({});
+  useEffect(() => {
+    setState({});
+    if (!active) return;
+    let stale = false;
+    fetchOptions().then(
+      (data) => !stale && setState({ data }),
+      () => !stale && setState({ error: offline }),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [active]);
+  return state;
+}
 
 // Sends the delay to the server and loads its options. A null delay sends nothing.
 export function useReplan(delay: Delay | null): Replanned {

@@ -56,6 +56,23 @@ export interface Delay {
   days: number;
 }
 
+export interface StreetScenario {
+  roadId: string;
+  startedDaysAgo: number;
+  delayed: boolean;
+}
+
+export interface PlanData {
+  jobs: Job[];
+  plan: Plan;
+  streets: Street[];
+  agencies: Agency[];
+  futureJobs: Job[];
+  startDate: string;
+  suggestedDelay: Delay | null;
+  streetScenarios: StreetScenario[];
+}
+
 export type Rule = 'urgent-first' | 'deep-first' | 'asphalt-last' | 'dependency';
 
 export interface Violation {

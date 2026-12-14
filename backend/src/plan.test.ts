@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildInitialPlan } from '../../planner/src/planner.ts';
-import { demoJobs } from '../../shared/demo-data.ts';
+import {
+  demoAgencies,
+  demoDelay,
+  demoFutureJobs,
+  demoJobs,
+  demoStartDate,
+  demoStreets,
+} from '../../shared/demo-data.ts';
 import { buildApp } from './app.ts';
 
 describe('GET /plan', () => {
@@ -9,7 +16,15 @@ describe('GET /plan', () => {
     const res = await app.inject({ method: 'GET', url: '/plan' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ jobs: demoJobs, plan: buildInitialPlan(demoJobs) });
+    expect(res.json()).toMatchObject({
+      jobs: demoJobs,
+      plan: buildInitialPlan(demoJobs),
+      streets: demoStreets,
+      agencies: demoAgencies,
+      futureJobs: demoFutureJobs,
+      startDate: demoStartDate,
+      suggestedDelay: demoDelay,
+    });
   });
 
   it('puts the final asphalt last in the returned plan', async () => {

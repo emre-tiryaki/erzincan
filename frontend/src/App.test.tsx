@@ -1,8 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
-import { fetchOptions } from './api.ts';
+import { fetchOptions, replan } from './api.ts';
 
 const open = (hash: string) => {
   window.location.hash = hash;
@@ -67,6 +67,19 @@ describe('App demo flow', () => {
   it('asks for a delay before showing options', async () => {
     open('secenekler');
     expect(await screen.findByText(/önce bir gecikme bildirin/)).toBeInTheDocument();
+  });
+
+  it('shows the saved delay when reopening the options page without applying it again', async () => {
+    await replan({ jobId: 'icme-suyu', days: 5 });
+    const requests = vi.spyOn(globalThis, 'fetch');
+    try {
+      open('secenekler');
+      expect(await screen.findByText('İçme suyu hattı gecikmesi: 5 gün')).toBeInTheDocument();
+      expect(await screen.findByRole('article', { name: 'Seçenek A' })).toBeInTheDocument();
+      expect(requests.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+    } finally {
+      requests.mockRestore();
+    }
   });
 
   it('resets back to the initial plan', async () => {

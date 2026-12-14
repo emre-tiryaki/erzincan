@@ -12,7 +12,7 @@ function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }
 
-export function buildApp(opts: FastifyServerOptions = { logger: true }) {
+export function buildApp(opts: FastifyServerOptions = { logger: true }, dbPath = ':memory:') {
   const app = Fastify(opts);
 
   app.register(cors, { origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173' });
@@ -34,7 +34,8 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }) {
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-  const store = createDemoStore();
+  const store = createDemoStore(dbPath);
+  app.addHook('onClose', async () => store.close());
   app.register(planRoutes, { store });
   app.register(delayRoutes, { store });
   app.register(resetRoutes, { store });

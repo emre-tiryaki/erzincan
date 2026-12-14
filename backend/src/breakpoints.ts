@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { findBreakpoints } from '../../planner/src/planner.ts';
-import { demoWinterBan } from '../../shared/demo-data.ts';
 import type { DemoStore } from './demo-store.ts';
 
 const MAX_DAYS = 60;
@@ -43,10 +42,10 @@ export async function breakpointsRoutes(app: FastifyInstance, { store }: { store
     },
     async (req) => {
       const { jobId } = req.query;
-      const { jobs } = store.getState();
+      const { jobs, winterBan } = store.getState();
       if (!jobs.some((j) => j.id === jobId))
         throw Object.assign(new Error(`Unknown job: ${jobId}`), { statusCode: 400 });
-      return { jobId, maxDays: MAX_DAYS, bands: findBreakpoints(jobs, jobId, demoWinterBan, MAX_DAYS) };
+      return { jobId, maxDays: MAX_DAYS, bands: findBreakpoints(jobs, jobId, winterBan, MAX_DAYS) };
     },
   );
 }

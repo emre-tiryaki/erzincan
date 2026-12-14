@@ -27,6 +27,8 @@ npm run dev --prefix frontend -- --strictPort
 
 Arayüzü `http://localhost:5173`, API sağlık kontrolünü `http://localhost:3000/health` adresinden açın. Varsayılanları değiştirirseniz backend'de `PORT` ve `CORS_ORIGIN`, frontend'de `VITE_API_URL` değerlerini eşleştirin. Harita altlığı internet bağlantısı kullanır.
 
+Backend ilk açılışta `backend/data/demo.sqlite` dosyasını oluşturup demo kayıtlarını yükler. Başka bir konum için sunucuyu başlatmadan önce `DB_PATH` ayarlayın. Gecikmeler sunucu yeniden başlatıldığında korunur. **Sıfırla** yalnızca aktif gecikmeyi temizler.
+
 ## Docker ile çalıştırma
 
 Yalnızca Docker (Compose ile) gerekir. Depo kökünde çalıştırın.
@@ -35,7 +37,7 @@ Yalnızca Docker (Compose ile) gerekir. Depo kökünde çalıştırın.
 docker compose up --build
 ```
 
-Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir (sağlık kontrolü: `curl localhost:3000/health`). Durdurmak için `docker compose down`. Mobil uygulama Docker'a dahil değildir; Expo Go ile çalışır ve 3000 portundaki API'ye bağlanır.
+Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağlık kontrolü için `curl localhost:3000/health` kullanın. `docker compose down` servisleri durdurur. SQLite dosyası `backend-data` adlı Docker volume'ünde kalır. Mobil uygulama Expo Go ile çalışır ve 3000 portundaki API'ye bağlanır.
 
 ## Demo provası
 
