@@ -50,8 +50,15 @@ Work happens one GitHub issue at a time, step by step. Start an issue with `/iss
 
 ## Commands
 
-None yet. When the backend and frontend are scaffolded, record the build, lint, test, and single-test commands here.
+Planner (`planner/`, Node 22.18+ runs its TypeScript natively, no install needed):
+
+- Test: `cd planner && npm test`
+- Single test: `cd planner && node --test --test-name-pattern="<name>" src/planner.test.ts`
+
+Backend and frontend commands: add them here when those apps are scaffolded.
 
 ## Architecture
 
-Not yet defined. Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
+Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
+
+- `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).

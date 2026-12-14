@@ -1,0 +1,59 @@
+# Planlama algoritması (`planner/`)
+
+Gecikme sonrası yeniden planlama yapan modül. Saf TypeScript ile yazıldı, framework bağımlılığı yok. Backend doğrudan import eder:
+
+```ts
+import { buildInitialPlan, generateOptions } from '../planner/src/planner.ts';
+import type { Job, Delay, Option } from '../planner/src/types.ts';
+```
+
+Tipler `planner/src/types.ts` içinde. Sentetik demo verisi `planner/src/demo-data.ts` içinde (`demoJobs`, `demoDelay`).
+
+## Varsayımlar
+
+- Tek sokak ve tek ekip var. İşler ardışık yürür.
+- Günler gün indeksidir (0 = ilk gün). Takvim tarihine çevirmek arayüzün işidir.
+- İki iş arasında boş gün kalırsa sokak geçici olarak kapatılır. Sonraki iş yeni bir kazı sayılır.
+- Gecikme `{ jobId, days }` şeklinde verilir. Anlamı: iş, ilk plandaki başlangıcından `days` gün sonra başlayabilir.
+- Maliyet = işlerin maliyeti + kazı sayısı × `EXCAVATION_COST` + bitiş günü × `DAILY_COST`. Tüm değerler sentetiktir.
+
+## Kurallar
+
+1. **`urgent-first`**: Acil iş ertelenmez. Hiçbir acil olmayan iş, acil işten önce başlayamaz.
+2. **`deep-first`**: Derin hat, sığ hattan önce yapılır. Bu kural yalnızca B seçeneğinde esnetilebilir.
+3. **`asphalt-last`**: Nihai asfalt her zaman en son atılır.
+4. **`dependency`**: Bir iş, `dependsOn` listesindeki işler bitmeden başlayamaz.
+
+`checkRules(jobs, plan)` bir planın ihlallerini listeler.
+
+## İlk plan: `buildInitialPlan(jobs)`
+
+Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkları bitmiş ve hazır olan işler arasından en öncelikliyi seçer. Öncelik sırası: acil, derin, sığ, yüzey, nihai asfalt.
+
+## Seçenekler: `generateOptions(jobs, delay)`
+
+| Seçenek | Ne yapar | İzin verilen ihlal |
+|---|---|---|
+| A: Bekle, sırayı koru | İlk plandaki sıra korunur. Gecikmeli iş hazır olana kadar beklenir. | Yok |
+| B: Doğrulanmamış B | Bekleme süresi sığ hatlarla da doldurulur. Sığ hatlar derin hattan önce yapılabilir. | `deep-first` |
+| C: Kurallara uygun yeniden sırala | Bekleme süresi yalnızca kurallara uyan işlerle (ör. başka derin hatlar) doldurulur. | Yok |
+
+Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni).
+
+Eleme kuralları:
+- İzin verilmeyen bir kuralı ihlal eden seçenek elenir.
+- B, gerçekten istisnaya ihtiyaç duymuyorsa (ihlali yoksa) elenir.
+- Daha önce üretilmiş bir planın aynısı olan seçenek elenir.
+
+**Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
+
+## Demo senaryosu
+
+İçme suyu işi 6 gün gecikir:
+
+| | Bitiş | Gecikme | Kazı | Maliyet |
+|---|---|---|---|---|
+| İlk plan | 17. gün | – | 1 | – |
+| A | 23. gün | +6 | 2 | 1.230.000 TL |
+| B | 17. gün | +0 | 1 | 1.120.000 TL |
+| C | 19. gün | +2 | 2 | 1.190.000 TL |
