@@ -22,7 +22,7 @@ function DelayImpact({ impact }: { impact: DelayImpactData }) {
   const streetId = jobs.find((job) => job.id === impact.delay.jobId)?.streetId;
 
   return (
-    <div className="flex min-h-screen flex-1">
+    <div className="flex min-h-screen min-w-0 flex-1">
       <main className="flex min-w-0 flex-1 flex-col gap-6 overflow-x-hidden p-6">
         <PageHeader crumb={streets.find((street) => street.id === streetId)?.name ?? 'Kazı planı'} title="Plan">
           {isBroken ? <Badge tone="danger">Plan bozuldu</Badge> : <Badge tone="success">Plan geçerli</Badge>}
