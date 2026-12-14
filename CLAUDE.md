@@ -59,10 +59,11 @@ Planner (`planner/`, Node 22.18+ runs its TypeScript natively, no install needed
 Backend (`backend/`, Fastify; run `npm install` first):
 
 - Dev server (watch mode, port 3000 or `PORT`; CORS allows `CORS_ORIGIN`, default `http://localhost:5173`): `cd backend && npm run dev`
-- Build to `dist/`: `cd backend && npm run build`
+- Build to `dist/` (compiled from the repo root, so it includes `planner/` and `shared/`): `cd backend && npm run build`
 - Start the built server: `cd backend && npm start`
 - Health check: `curl localhost:3000/health`
 - Test (Vitest; API tests use Fastify `inject` on `buildApp({ logger: false })`): `cd backend && npm test`
+  `src/build.test.ts` also builds and starts the compiled server on port 3999.
 - Single test: `cd backend && npx vitest run -t "<name>"`
 - Lint (ESLint + Prettier check): `cd backend && npm run lint`
 - Format with Prettier: `cd backend && npm run format`
