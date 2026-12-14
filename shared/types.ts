@@ -76,3 +76,12 @@ export interface Option {
   rationale: string;
   winterBan: boolean; // seçenekte en az bir iş kış yasağı yüzünden bahara kaydı
 }
+
+// Kırılma noktası: [fromDays, toDays] gün gecikmede plan aynı sonucu verir.
+export interface Breakpoint {
+  fromDays: number;
+  toDays: number;
+  kind: 'absorbed' | 'extra-digs' | 'winter-ban';
+  extraDigs: number; // yalnızca 'extra-digs' için: ilk plana göre ek kazı
+  label: string;
+}
