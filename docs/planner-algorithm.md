@@ -54,13 +54,14 @@ Gecikme, yasaktan önce biten bir planı yasağa taşıdıysa seçeneğin `winte
 
 Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkları bitmiş ve hazır olan işler arasından en öncelikliyi seçer. Öncelik sırası: acil, derin, sığ, yüzey, nihai asfalt.
 
-## Seçenekler: `generateOptions(jobs, delay, ban?)`
+## Seçenekler: `generateOptions(jobs, delay, ban?, future?)`
 
 | Seçenek | Ne yapar | İzin verilen ihlal |
 | --- | --- | --- |
 | A: Bekle, sırayı koru | İlk plandaki sıra korunur. Gecikmeli iş hazır olana kadar beklenir. | Yok |
 | B: Doğrulanmamış B | Bekleme süresi sığ hatlarla da doldurulur. Sığ hatlar derin hattan önce yapılabilir. | `deep-first` |
 | C: Kurallara uygun yeniden sırala | Bekleme süresi yalnızca kurallara uyan işlerle (ör. başka derin hatlar) doldurulur. | Yok |
+| D: İleri tarihli işi öne çek | Gecikmeli işin sokağındaki ileri tarihli işler (`future`) C gibi kurallara uygun sıralanıp aynı hendeğe alınır. | Yok |
 
 Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni), `winterBan` (kış yasağına giren iş var mı).
 
@@ -69,8 +70,24 @@ Eleme kuralları:
 - İzin verilmeyen bir kuralı ihlal eden seçenek elenir.
 - B, gerçekten istisnaya ihtiyaç duymuyorsa (ihlali yoksa) elenir.
 - Daha önce üretilmiş bir planın aynısı olan seçenek elenir.
+- D, ileri tarihli işi öne çekmek kazı sayısını azaltmıyorsa üretilmez.
 
 Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: acil iş, fiber ya da asfalt gecikirse bekleme süresi kurallara uygun biçimde doldurulamaz.
+
+### D: Gecikmeyi fırsata çevir
+
+İleri tarihli işler (`Job.plannedDay`), ilk planın dışında, kendi kazısıyla o günde yapılacak işlerdir. Demo: `demoFutureJobs` içinde 150. günde (≈5 ay sonra) planlı "Fiber hat genişletme". Backend `/options` için bunları verir.
+
+D, C ile karşılaştırılır. D yoksa ileri tarihli her iş ayrıca bir kazı ve yeniden asfaltlama demektir:
+
+- Kazı kazancı = C'nin kazıları + ileri tarihli iş sayısı − D'nin kazıları
+- Tasarruf = (C maliyeti + ileri tarihli işlerin bedeli + her biri için kazı ve yeniden asfaltlama) − D maliyeti
+
+Gerekçe ikisini yazar: "… öne çekilir, İçme suyu hattı gecikmesiyle açılan hendekte yapılır: 1 kazı ve 55.000 TL tasarruf."
+
+Not: D'nin `cost` alanı ileri tarihli işin bedelini de içerdiği için diğer seçeneklerle doğrudan karşılaştırılamaz. Tasarruf gerekçede yazılır.
+
+Bu genel ortak hendek optimizasyonu değildir. Yalnızca gecikme anında, aynı sokaktaki ileri tarihli işi öne çekme önerisidir.
 
 **Doğrulanmamış B istisnasının tanımı (varsayım, ekipçe teyit edilmeli):** Sığ hat, derin hattan önce döşenir. Bu yalnızca derin kazının yeni sığ hatlara zarar vermeyeceği sahada doğrulanırsa uygulanabilir. B'nin gerekçe metni bunu açıkça yazar. B'nin `violations` alanı da `deep-first` ihlallerini taşır.
 
@@ -84,3 +101,6 @@ Bu yüzden tek seçenek (yalnızca A) dönmesi geçerli bir sonuçtur. Örnek: a
 | A | 114. gün | +97 | 3 | 2.070.000 TL | Elektrik, fiber, asfalt kayar |
 | B | 17. gün | +0 | 1 | 950.000 TL | Girmez |
 | C | 109. gün | +92 | 3 | 2.020.000 TL | Asfalt kayar |
+| D | 111. gün | +94 | 3 | 2.100.000 TL | Fiber genişletme, asfalt kayar |
+
+D, 150. günde ayrı kazıyla yapılacak fiber genişletmeyi C'nin hendeğine alır: C + ayrı fiber kazısı 4 kazı ve 2.155.000 TL tutarken D 3 kazı ve 2.100.000 TL tutar (1 kazı, 55.000 TL tasarruf).

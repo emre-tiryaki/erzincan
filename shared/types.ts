@@ -23,6 +23,7 @@ export interface Job {
   urgent: boolean;
   dependsOn?: string[];
   finalAsphalt?: boolean;
+  plannedDay?: number; // ileri tarihli iş: planın dışında, bu günde kendi kazısıyla yapılacak
 }
 
 export interface ScheduledJob {
@@ -58,7 +59,7 @@ export interface Violation {
 }
 
 export interface Option {
-  id: 'A' | 'B' | 'C';
+  id: 'A' | 'B' | 'C' | 'D';
   title: string;
   plan: Plan;
   finishDay: number;

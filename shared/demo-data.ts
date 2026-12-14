@@ -77,6 +77,21 @@ export const demoJobs: Job[] = [
   },
 ];
 
+// İleri tarihli işler: aynı sokakta ~5 ay sonra ayrı kazıyla yapılacak. Gecikmede öne çekilebilir (D seçeneği).
+export const demoFutureJobs: Job[] = [
+  {
+    id: 'fiber-genisleme',
+    streetId: 'demo-sokak',
+    agencyId: 'telekom',
+    type: 'Fiber hat genişletme',
+    depth: 'shallow',
+    durationDays: 2,
+    cost: 60_000,
+    urgent: false,
+    plannedDay: 150,
+  },
+];
+
 // Demo gecikmesi: su işi 6 gün gecikir.
 export const demoDelay: Delay = { jobId: 'icme-suyu', days: 6 };
 
