@@ -44,7 +44,7 @@ Yalnızca Docker (Compose ile) gerekir. Depo kökünde çalıştırın.
 docker compose up --build
 ```
 
-Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağlık kontrolü için `curl localhost:3000/health` kullanın. `docker compose down` servisleri durdurur. SQLite dosyası `backend-data` adlı Docker volume'ünde kalır. Mobil uygulama Expo Go ile çalışır ve 3000 portundaki API'ye bağlanır.
+Arayüz `http://localhost:8080`, API `http://localhost:3000` adresindedir. Sağlık kontrolü için `curl localhost:3000/health` kullanın. `docker compose down` servisleri durdurur. SQLite dosyası host'taki `backend/data/demo.sqlite` dosyasıdır; `npm run dev` ile aynı veritabanını kullanır. Mobil uygulama Expo Go ile çalışır ve 3000 portundaki API'ye bağlanır.
 
 ## Demo provası
 

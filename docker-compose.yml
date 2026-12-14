@@ -9,8 +9,9 @@ services:
       - '3000:3000'
     environment:
       CORS_ORIGIN: http://localhost:8080
+    # Same SQLite file as `npm run dev` (backend/data/demo.sqlite), so both see the same records.
     volumes:
-      - backend-data:/app/backend/data
+      - ./backend/data:/app/backend/data
 
   frontend:
     build:
@@ -22,6 +23,3 @@ services:
       - '8080:80'
     depends_on:
       - backend
-
-volumes:
-  backend-data:
