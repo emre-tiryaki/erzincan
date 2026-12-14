@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { explainOptions } from '../../../planner/src/planner.ts';
 import { demoDelay, demoFutureJobs, demoJobs, demoWinterBan } from '../../../shared/test-data.ts';
@@ -143,4 +143,30 @@ it('shows the last day to decide on every card but A', () => {
   const c = within(screen.getByRole('article', { name: 'Seçenek C' }));
   expect(c.getByText(`Son karar günü: ${dayDate(demoPlanFixture.startDate, 9)}`)).toBeVisible();
   expect(within(screen.getByRole('article', { name: 'Seçenek A' })).queryByText(/Son karar günü/)).toBeNull();
+});
+
+it('lets the user pick any option, keeping the recommended badge where it is', () => {
+  render(
+    <PlanDataProvider value={demoPlanFixture}>
+      <OptionsPage
+        data={{ delay: demoDelay, ...explainOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs), streetIds: ['demo-sokak'] }}
+        onReset={() => {}}
+        resetting={false}
+      />
+    </PlanDataProvider>,
+  );
+  const b = within(screen.getByRole('article', { name: 'Seçenek B' }));
+  const c = within(screen.getByRole('article', { name: 'Seçenek C' }));
+  expect(screen.queryByText('Seçilen')).toBeNull();
+
+  fireEvent.click(b.getByRole('button', { name: 'Bu seçeneği seç' }));
+
+  expect(b.getByText('Seçilen')).toBeVisible();
+  expect(b.getByRole('button', { name: 'Bu seçeneği seç' })).toHaveAttribute('aria-pressed', 'true');
+  expect(c.getByText('Önerilen')).toBeVisible();
+  expect(c.queryByText('Seçilen')).toBeNull();
+
+  fireEvent.click(c.getByRole('button', { name: 'Bu seçeneği seç' }));
+  expect(c.getByText('Seçilen')).toBeVisible();
+  expect(b.queryByText('Seçilen')).toBeNull();
 });
