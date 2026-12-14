@@ -74,5 +74,5 @@ Frontend commands: add them here when the app is scaffolded.
 
 Detailed architecture belongs in `docs/` (see Documentation); keep only a short overview with links here.
 
-- `backend/`: Fastify API. `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema).
+- `backend/`: Fastify API. `src/app.ts` builds the app (`buildApp`: CORS, routes, and the shared error shape `{ error: { code, message } }`), `src/server.ts` starts it. `src/plan.ts`: `GET /plan` (demo jobs and their initial plan, with a response schema). `src/delay.ts`: `POST /delay` (records the delay in the store and returns the broken plan: the delayed job shifted, plus the jobs it now overlaps).
 - `planner/`: framework-free TypeScript that builds the initial plan and post-delay options. See [docs/planner-algorithm.md](docs/planner-algorithm.md).

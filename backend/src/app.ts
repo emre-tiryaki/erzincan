@@ -1,5 +1,6 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
+import { delayRoutes } from './delay.ts';
 import { createDemoStore } from './demo-store.ts';
 import { planRoutes } from './plan.ts';
 
@@ -30,7 +31,9 @@ export function buildApp(opts: FastifyServerOptions = { logger: true }) {
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-  app.register(planRoutes, { store: createDemoStore() });
+  const store = createDemoStore();
+  app.register(planRoutes, { store });
+  app.register(delayRoutes, { store });
 
   return app;
 }
