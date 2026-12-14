@@ -28,7 +28,7 @@ const scheduledJobSchema = {
   properties: { jobId: { type: 'string' }, startDay: { type: 'integer' }, endDay: { type: 'integer' } },
 } as const;
 
-const delaySchema = {
+export const delaySchema = {
   type: 'object',
   required: ['jobId', 'days'],
   properties: { jobId: { type: 'string', minLength: 1 }, days: { type: 'integer', minimum: 1 } },

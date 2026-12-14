@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { generateOptions } from '../../planner/src/planner.ts';
+import { demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import { buildApp } from './app.ts';
+import type { Option } from './domain/types.ts';
+
+async function optionsAfterDemoDelay() {
+  const app = buildApp({ logger: false });
+  await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
+  return app.inject({ method: 'GET', url: '/options' });
+}
+
+describe('GET /options', () => {
+  it('returns no options and a null delay before any delay', async () => {
+    const app = buildApp({ logger: false });
+    const res = await app.inject({ method: 'GET', url: '/options' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ delay: null, options: [] });
+  });
+
+  it('returns the planner options for the active delay', async () => {
+    const res = await optionsAfterDemoDelay();
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ delay: demoDelay, options: generateOptions(demoJobs, demoDelay) });
+  });
+
+  it('returns at least two options, each with finish day, delay days, digs, cost and rationale', async () => {
+    const { options } = (await optionsAfterDemoDelay()).json() as { options: Option[] };
+
+    expect(options.length).toBeGreaterThanOrEqual(2);
+    for (const o of options) {
+      expect(o).toMatchObject({
+        finishDay: expect.any(Number),
+        delayDays: expect.any(Number),
+        excavationCount: expect.any(Number),
+        cost: expect.any(Number),
+        rationale: expect.stringMatching(/\S/),
+      });
+    }
+  });
+
+  it('keeps the scheduling rules in every option', async () => {
+    const { options } = (await optionsAfterDemoDelay()).json() as { options: Option[] };
+    const urgent = demoJobs.find((j) => j.urgent)!;
+    const asphalt = demoJobs.find((j) => j.finalAsphalt)!;
+
+    for (const o of options) {
+      expect(o.plan.jobs.find((s) => s.jobId === urgent.id)!.startDay).toBe(0); // emergency repair is never postponed
+      expect(o.plan.jobs.at(-1)!.jobId).toBe(asphalt.id); // final asphalt is last
+      // deep-first may only be relaxed by the unverified option B
+      expect(o.violations.every((v) => o.id === 'B' && v.rule === 'deep-first')).toBe(true);
+    }
+  });
+
+  it('returns no options again after a reset', async () => {
+    const app = buildApp({ logger: false });
+    await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
+    await app.inject({ method: 'POST', url: '/reset' });
+
+    expect((await app.inject({ method: 'GET', url: '/options' })).json()).toEqual({ delay: null, options: [] });
+  });
+
+  it('returns 404 in the common format for POST /options', async () => {
+    const app = buildApp({ logger: false });
+    const res = await app.inject({ method: 'POST', url: '/options' });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('NOT_FOUND');
+  });
+});
