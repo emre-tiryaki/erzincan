@@ -34,9 +34,11 @@ describe('POST /demo', () => {
     expect((await loadDemo(app)).json().startDate).toBe(demoStartDate);
     await app.inject({ method: 'POST', url: '/delay', payload: demoDelay });
     const { options } = (await app.inject('/options')).json();
-    expect(options.some((o: { winterBan: boolean }) => o.winterBan)).toBe(true);
+    // Waiting (A) slips into spring; the rule-compliant C finishes before the ban.
+    const winter = Object.fromEntries(options.map((o: { id: string; winterBan: boolean }) => [o.id, o.winterBan]));
+    expect(winter).toMatchObject({ A: true, C: false });
     const { bands } = (await app.inject(`/breakpoints?jobId=${demoDelay.jobId}`)).json();
-    expect(bands.find((b: { kind: string }) => b.kind === 'winter-ban').fromDays).toBeLessThanOrEqual(5);
+    expect(bands.find((b: { kind: string }) => b.kind === 'winter-ban').fromDays).toBe(10);
   });
 
   it('refuses with 409 in the common error shape when the database already has jobs', async () => {
