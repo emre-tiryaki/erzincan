@@ -31,3 +31,15 @@ export const delayed: ServerData = {
   delay: demoDelay,
   options: generateOptions(demoJobs, demoDelay, demoWinterBan, demoFutureJobs),
 };
+
+// onTime plus a street the given metres north of the test street, with a copy of its active sewer work.
+export function withSideStreet(metres: number): ServerData {
+  const side = {
+    id: 'yan-sokak',
+    name: 'Yan Sokak',
+    lines: onTime.streets[0].lines.map((l) => l.map(([lat, lng]) => [lat + metres / 111_320, lng] as [number, number])),
+  };
+  const job = { ...onTime.jobs.find((j) => j.id === 'kanalizasyon')!, id: 'yan-kanal', streetId: side.id };
+  const slot = { ...onTime.plan.jobs.find((s) => s.jobId === 'kanalizasyon')!, jobId: job.id };
+  return { ...onTime, streets: [...onTime.streets, side], jobs: [...onTime.jobs, job], plan: { ...onTime.plan, jobs: [...onTime.plan.jobs, slot] } };
+}

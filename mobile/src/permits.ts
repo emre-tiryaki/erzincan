@@ -1,4 +1,4 @@
-import { streetWorks, type ServerData, type Work } from './neighborhood.ts';
+import { streetWorks, type ServerData, type StreetWorks, type Work } from './neighborhood.ts';
 import type { LatLng, Street } from './shared.ts';
 
 export type { LatLng };
@@ -28,6 +28,12 @@ export function distanceToStreet(point: LatLng, street: Street): number {
   }
   return best;
 }
+
+// Streets nearest first, each with its distance from the point.
+export const byDistance = (streets: StreetWorks[], point: LatLng): StreetWorks[] =>
+  streets
+    .map((s) => ({ ...s, distance: distanceToStreet(point, s.road) }))
+    .sort((a, b) => a.distance - b.distance || 0); // || 0: two streets without geometry (Infinity - Infinity)
 
 export interface Permit {
   road: Street;

@@ -25,6 +25,7 @@ export interface StreetWorks {
   delayDays: number;
   delayedJob?: Job;
   daysToWinterBan?: number; // set only when this few more days of delay push the street into the winter ban
+  distance?: number; // metres from the citizen, when their location is known
 }
 
 // Warn only when the ban is this close; further off it is not news for residents.

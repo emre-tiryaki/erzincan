@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { streetStatus, type StreetWorks } from './neighborhood.ts';
-import { StatusPill, formatDate } from './ui.tsx';
+import { StatusPill, formatDate, formatDistance } from './ui.tsx';
 import { color, radius } from './theme.ts';
 
 function summary(s: StreetWorks) {
@@ -30,6 +30,7 @@ export function StreetList({ streets, onSelect }: { streets: StreetWorks[]; onSe
             <View style={styles.pills}>
               <StatusPill status={streetStatus(s)} />
               {s.delayDays > 0 && <Text style={styles.delay}>+{s.delayDays} gün gecikme</Text>}
+              {s.distance !== undefined && Number.isFinite(s.distance) && <Text style={styles.sub}>{formatDistance(s.distance)}</Text>}
             </View>
           </View>
           <MaterialIcons name="chevron-right" size={22} color={color.muted} />
