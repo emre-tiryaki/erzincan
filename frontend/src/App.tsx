@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { defaultDelay, resetDelay, type Delay } from './api.ts';
+import { PlanDataLoader, useReplan } from './plan-data.tsx';
+import type { Assignment } from './data/roads.ts';
+import { go, useRoute } from './route.ts';
+import { Sidebar } from './components/Sidebar.tsx';
+import { MapPage, MapPanel } from './pages/MapPage.tsx';
+import { PlanPage } from './pages/PlanPage.tsx';
+import { DelayPage, DelayPanel } from './pages/DelayPage.tsx';
+import { OptionsPage } from './pages/OptionsPage.tsx';
+
+export function App() {
+  const route = useRoute();
+  const [delay, setDelay] = useState<Delay>(defaultDelay);
+  const [reported, setReported] = useState(false);
+  const [roadId, setRoadId] = useState<string | null>(null);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  // The server keeps the active delay: the delay page sends every change, options show the reported one.
+  const replanned = useReplan(route === 'gecikme' || (route === 'secenekler' && reported) ? delay : null);
+
+  const page = {
+    harita: <MapPage roadId={roadId} onSelect={setRoadId} assignments={assignments} />,
+    plan: <PlanPage />,
+    gecikme: <DelayPage delay={delay} replanned={replanned} />,
+    secenekler: (
+      <OptionsPage
+        delay={delay}
+        reported={reported}
+        replanned={replanned}
+        onReset={async () => {
+          await resetDelay();
+          setDelay(defaultDelay);
+          setReported(false);
+          go('plan');
+        }}
+      />
+    ),
+  }[route];
+
+  // Right rail: same flat material as the left sidebar, beside the sheet instead of a card inside it.
+  const panel = {
+    harita: (
+      <MapPanel
+        roadId={roadId}
+        onRoadChange={setRoadId}
+        assignments={assignments}
+        onAssign={(a) => setAssignments((list) => [...list, a])}
+      />
+    ),
+    gecikme: (
+      <DelayPanel
+        delay={delay}
+        replanned={replanned}
+        onChange={setDelay}
+        onReplan={() => {
+          setReported(true);
+          go('secenekler');
+        }}
+      />
+    ),
+  }[route as string];
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <PlanDataLoader>
+      <div className="flex h-screen w-full overflow-hidden bg-bg">
+        <Sidebar route={route} />
+        {/* Content sits on a white sheet with rounded corners; the sidebar color shows around them. */}
+        <div
+          className={`relative z-10 flex min-w-0 flex-1 overflow-y-auto rounded-l-3xl border-l border-outline-variant bg-white ${
+            panel ? 'rounded-r-3xl border-r shadow-[0_0_24px_rgba(0,0,0,0.06)]' : 'shadow-[-6px_0_24px_rgba(0,0,0,0.06)]'
+          }`}
+        >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={route}
+            className="flex min-w-0 flex-1"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+          >
+            {page}
+          </motion.div>
+        </AnimatePresence>
+        </div>
+        {/* The rail widens out of the right edge and closes back into it; its content swaps with the route. */}
+        <AnimatePresence initial={false}>
+          {panel && (
+            <motion.aside
+              key="rail"
+              className="flex h-full shrink-0 justify-end overflow-hidden"
+              initial={{ width: 0 }}
+              animate={{ width: 360 }}
+              exit={{ width: 0 }}
+              transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
+            >
+              <motion.div
+                key={route}
+                className="flex w-[360px] shrink-0 overflow-y-auto p-6"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.15, ease: 'easeOut' }}
+              >
+                {panel}
+              </motion.div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      </div>
+      </PlanDataLoader>
+    </MotionConfig>
+  );
+}

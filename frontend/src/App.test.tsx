@@ -1,0 +1,73 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { App } from './App.tsx';
+import { fetchOptions } from './api.ts';
+
+const open = (hash: string) => {
+  window.location.hash = hash;
+  return render(<App />);
+};
+
+describe('App demo flow', () => {
+  it('opens on the map and goes to the plan', async () => {
+    open('');
+    expect(await screen.findByRole('heading', { name: 'Harita' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Planı Gör' }));
+    expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+    expect(screen.getByText('17. gün')).toBeInTheDocument();
+  });
+
+  it('assigns a job to a real street on the map', async () => {
+    open('');
+    expect(await screen.findByText('0 planlı sokak')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Sokak'), 'Ordu Caddesi');
+    await userEvent.selectOptions(screen.getByLabelText('İş'), 'Elektrik kablosu');
+    await userEvent.click(screen.getByRole('button', { name: 'İşi Ata' }));
+    expect(screen.getByRole('list', { name: 'Atanan işler' })).toHaveTextContent('Elektrik kablosu');
+    expect(screen.getByText('1 planlı sokak')).toBeInTheDocument();
+  });
+
+  it('shows the broken plan after a delay', async () => {
+    open('plan');
+    await userEvent.click(await screen.findByRole('button', { name: /Gecikme Bildir/ }));
+    expect(await screen.findByText('Plan bozuldu')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Plan 6 gün uzuyor');
+  });
+
+  it('updates the impact when the delay changes', async () => {
+    open('gecikme');
+    await userEvent.click(await screen.findByRole('button', { name: 'Gecikmeyi azalt' }));
+    expect(screen.getByRole('status', { name: 'Gecikme süresi' })).toHaveTextContent('5 gün');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Plan 5 gün uzuyor'));
+    expect((await fetchOptions()).delay).toEqual({ jobId: 'icme-suyu', days: 5 });
+  });
+
+  it('compares options, highlights the recommended one and shows the AYKOME note', async () => {
+    open('gecikme');
+    await userEvent.click(await screen.findByRole('button', { name: 'Yeniden Planla' }));
+    const a = await screen.findByRole('article', { name: 'Seçenek A' });
+    const b = screen.getByRole('article', { name: 'Seçenek B' });
+    const c = screen.getByRole('article', { name: 'Seçenek C' });
+    expect(within(c).getByText('Önerilen')).toBeInTheDocument();
+    expect(within(a).queryByText('Önerilen')).toBeNull();
+    expect(within(b).getByRole('alert')).toHaveTextContent('Teknik uygunluk doğrulanmadı');
+    expect(within(c).getByText(/Gerekçe/)).toBeInTheDocument();
+    expect(screen.getByText(/karar ve izin AYKOME/)).toBeInTheDocument();
+    expect(screen.getByText(/sentetiktir/)).toBeInTheDocument();
+  });
+
+  it('asks for a delay before showing options', async () => {
+    open('secenekler');
+    expect(await screen.findByText(/önce bir gecikme bildirin/)).toBeInTheDocument();
+  });
+
+  it('resets back to the initial plan', async () => {
+    open('gecikme');
+    await userEvent.click(await screen.findByRole('button', { name: 'Yeniden Planla' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Sıfırla/ }));
+    expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+    expect(screen.queryByText('Plan bozuldu')).toBeNull();
+    expect((await fetchOptions()).delay).toBeNull();
+  });
+});

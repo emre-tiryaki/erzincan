@@ -1,0 +1,80 @@
+import { tl } from '../format.ts';
+import { go } from '../route.ts';
+import { Gantt } from '../components/Gantt.tsx';
+import { usePlanData } from '../plan-data.tsx';
+import { Badge, Button, Card, Icon, PageHeader, StatCard } from '../components/ui.tsx';
+
+export function PlanPage() {
+  const { plan } = usePlanData();
+  return (
+    <main className="flex min-h-screen flex-1 flex-col gap-6 overflow-x-hidden p-8">
+      <PageHeader crumb="Merkez Bölge" title="Plan">
+        <Button variant="secondary" onClick={() => go('gecikme')}>
+          <Icon name="report_problem" className="text-[18px] text-warning" />
+          Gecikme Bildir
+        </Button>
+      </PageHeader>
+
+      <section aria-label="Plan özeti" className="grid grid-cols-3 gap-4">
+        <StatCard
+          label="Kazı sayısı"
+          icon="construction"
+          iconClass="text-accent"
+          value={plan.excavationCount}
+          aside={plan.excavationCount === 1 && <Badge tone="success">Tek pencere</Badge>}
+        />
+        <StatCard
+          label="Bitiş"
+          icon="check_circle"
+          iconClass="text-success"
+          value={`${plan.finishDay}. gün`}
+          aside={<span className="text-body-sm text-on-surface-variant">Gecikme yok</span>}
+        />
+        <StatCard
+          label="Tahmini maliyet"
+          icon="payments"
+          value={tl(plan.cost)}
+          aside={<span className="text-body-sm text-on-surface-variant">Koordineli</span>}
+        />
+      </section>
+
+      <Card aria-label="Zaman çizelgesi" className="flex flex-1 flex-col gap-6 p-6">
+        <div className="flex items-center justify-between gap-4 border-b border-outline-variant pb-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-headline-md">Koordineli Zaman Çizelgesi</h2>
+            <p className="text-body-sm text-on-surface-variant tabular-nums">
+              Gün 0 – {plan.finishDay} · {plan.jobs.length} iş, tek ekip, ardışık
+            </p>
+          </div>
+          <Legend />
+        </div>
+        <Gantt plan={plan} span={plan.finishDay} />
+        <div className="flex items-center gap-2 border-t border-outline-variant pt-4">
+          <Icon name="info" className="text-[18px] text-accent" />
+          <span className="text-body-sm text-on-surface-variant">
+            Acil arıza önce, derin hatlar sığ hatlardan önce yapılır; nihai asfalt {plan.finishDay}. gün sonunda en son atılır.
+          </span>
+        </div>
+      </Card>
+    </main>
+  );
+}
+
+export function Legend() {
+  const items = [
+    ['bg-danger', 'Acil'],
+    ['bg-primary', 'Derin hat'],
+    ['bg-warning', 'Sığ hat'],
+    ['bg-success', 'Asfalt'],
+  ];
+  return (
+    <div className="flex items-center gap-4">
+      {items.map(([c, l]) => (
+        <span key={l} className="flex items-center gap-1 text-label-sm text-on-surface-variant">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} aria-hidden="true" />
+          {l}
+        </span>
+      ))}
+    </div>
+  );
+}

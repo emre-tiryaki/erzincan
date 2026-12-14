@@ -1,0 +1,133 @@
+import { motion } from 'motion/react';
+import { recommend, type Delay, type Option } from '../api.ts';
+import { Notice, usePlanData, type Replanned } from '../plan-data.tsx';
+import { tl } from '../format.ts';
+import { go } from '../route.ts';
+import { Gantt } from '../components/Gantt.tsx';
+import { Badge, Button, Card, Icon, PageHeader } from '../components/ui.tsx';
+
+type Props = { delay: Delay; reported: boolean; replanned: Replanned; onReset: () => void };
+
+export function OptionsPage({ delay, reported, replanned, onReset }: Props) {
+  const { jobs } = usePlanData();
+  const job = jobs.find((j) => j.id === delay.jobId)!;
+
+  return (
+    <main className="flex min-h-screen flex-1 flex-col justify-between gap-6 overflow-x-hidden p-8">
+      <div className="flex flex-col gap-6">
+        <PageHeader crumb={reported ? `${job.type} gecikmesi: ${delay.days} gün` : 'Gecikme yok'} title="Seçenekler">
+          {reported && (
+            <Button variant="secondary" onClick={onReset}>
+              <Icon name="restart_alt" className="text-[18px]" />
+              Sıfırla
+            </Button>
+          )}
+        </PageHeader>
+        {!reported ? <Empty /> : replanned.options ? <Compare options={replanned.options} /> : <Notice error={replanned.error} />}
+      </div>
+      <footer className="flex items-center justify-between border-t border-outline-variant pt-4 text-body-sm text-on-surface-variant">
+        <p>Sistem yalnızca öneri verir; karar ve izin AYKOME&apos;dedir.</p>
+        <p>Tüm veriler ve maliyetler sentetiktir.</p>
+      </footer>
+    </main>
+  );
+}
+
+function Empty() {
+  return (
+    <Card className="flex flex-col items-center gap-4 p-12 text-center">
+      <Icon name="schedule" className="text-[32px] text-on-surface-variant" />
+      <p className="text-body-md text-on-surface-variant">Seçenekleri görmek için önce bir gecikme bildirin.</p>
+      <Button onClick={() => go('gecikme')}>Gecikme Bildir</Button>
+    </Card>
+  );
+}
+
+function Compare({ options }: { options: Option[] }) {
+  const best = recommend(options);
+  const { plan: initial } = usePlanData();
+  const span = Math.max(initial.finishDay, ...options.map((o) => o.finishDay));
+
+  return (
+    <section
+      aria-label="Plan seçenekleri karşılaştırması"
+      className={`grid gap-6 ${options.length >= 3 ? 'grid-cols-3' : options.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
+    >
+      {options.map((o, i) => (
+        <motion.div
+          key={o.id}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', bounce: 0, duration: 0.45, delay: i * 0.06 }}
+        >
+          <OptionCard option={o} recommended={o.id === best} span={span} />
+        </motion.div>
+      ))}
+    </section>
+  );
+}
+
+function OptionCard({ option: o, recommended, span }: { option: Option; recommended: boolean; span: number }) {
+  const metrics = [
+    { label: 'Bitiş', value: `${o.finishDay}. gün`, cls: 'text-on-surface' },
+    { label: 'Gecikme', value: `${o.delayDays} gün`, cls: o.delayDays > 0 ? 'text-warning-text' : 'text-success-text' },
+    { label: 'Kazı', value: o.excavationCount, cls: o.excavationCount > 1 ? 'text-warning-text' : 'text-success-text' },
+    { label: 'Maliyet', value: tl(o.cost), cls: 'text-on-surface' },
+  ];
+
+  return (
+    <article
+      aria-label={`Seçenek ${o.id}`}
+      className={`flex h-full flex-col justify-between gap-6 rounded-lg bg-surface p-6 shadow-card transition-shadow duration-200 hover:shadow-card-hover ${
+        recommended ? 'border-2 border-accent' : 'border border-outline-variant'
+      }`}
+    >
+      <div className="flex flex-col gap-6">
+        <header className="flex items-start justify-between gap-2 border-b border-outline-variant pb-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-label-lg ${
+                recommended ? 'bg-primary text-white' : 'border border-outline-variant bg-surface-variant'
+              }`}
+            >
+              {o.id}
+            </span>
+            <h2 className="text-headline-md">{o.title}</h2>
+          </div>
+          {recommended && <Badge tone="accent">Önerilen</Badge>}
+        </header>
+
+        <div className="flex flex-col gap-2 rounded border border-outline-variant bg-bg p-4 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]">
+          <span className="text-label-sm text-on-surface-variant">Mini Zaman Çizelgesi</span>
+          <Gantt plan={o.plan} span={span} compact />
+        </div>
+
+        <dl className="grid grid-cols-2 gap-4">
+          {metrics.map((m) => (
+            <div key={m.label} className="flex flex-col gap-1 rounded bg-bg p-4">
+              <dt className="text-body-sm text-on-surface-variant">{m.label}</dt>
+              <dd className={`text-title-md tabular-nums ${m.cls}`}>{m.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <p className="text-body-sm text-on-surface">
+          <span className="text-label-lg">Gerekçe: </span>
+          {o.rationale}
+        </p>
+      </div>
+
+      {o.violations.length > 0 ? (
+        <div role="alert" className="flex items-center gap-2 rounded border border-outline-variant bg-warning-tint px-4 py-2">
+          <Icon name="warning" className="shrink-0 text-[18px] text-warning" />
+          <span className="text-label-lg text-warning-text">Teknik uygunluk doğrulanmadı</span>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between border-t border-outline-variant pt-4">
+          <span className={`text-body-sm ${recommended ? 'text-accent-text' : 'text-on-surface-variant'}`}>Kurallara uygun</span>
+          <Icon name="check_circle" fill className={`text-[20px] ${recommended ? 'text-accent' : 'text-success'}`} />
+        </div>
+      )}
+    </article>
+  );
+}
