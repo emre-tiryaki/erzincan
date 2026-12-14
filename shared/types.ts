@@ -114,6 +114,7 @@ export interface Option {
   violations: Violation[];
   rationale: string;
   winterBan: boolean; // seçenekte en az bir iş kış yasağı yüzünden bahara kaydı
+  savings?: number; // yalnızca D: ileri tarihli işler ayrı kazıyla yapılsaydı ne kadar pahalı olurdu (TL)
 }
 
 // A candidate option the planner left out, with a short Turkish reason.

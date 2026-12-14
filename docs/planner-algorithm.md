@@ -92,7 +92,7 @@ D, C ile karşılaştırılır. D yoksa ileri tarihli her iş ayrıca bir kazı 
 - Kazı kazancı = C'nin kazıları + ileri tarihli iş sayısı − D'nin kazıları
 - Tasarruf = (C maliyeti + ileri tarihli işlerin bedeli + her biri için kazı ve yeniden asfaltlama) − D maliyeti
 
-Gerekçe ikisini yazar: "… öne çekilir, İçme suyu hattı gecikmesiyle açılan hendekte yapılır: 1 kazı ve 55.000 TL tasarruf."
+Gerekçe ikisini yazar: "… öne çekilir, İçme suyu hattı gecikmesiyle açılan hendekte yapılır: 1 kazı ve 55.000 TL tasarruf." TL tasarrufu ayrıca D'nin `savings` alanında gelir; D'nin `cost` değeri öne çekilen işin bedelini de içerdiği için C'ninkiyle doğrudan karşılaştırılamaz. Seçenekler ekranı D kartında bunu "Ayrı yapılsaydı +55.000 TL daha pahalı olurdu." diye gösterir.
 
 Not: D'nin `cost` alanı ileri tarihli işin bedelini de içerdiği için diğer seçeneklerle doğrudan karşılaştırılamaz. Tasarruf gerekçede yazılır.
 
