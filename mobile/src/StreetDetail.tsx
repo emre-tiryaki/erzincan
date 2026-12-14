@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { agencyName } from './shared.ts';
 import { streetStatus, type StreetWorks } from './neighborhood.ts';
 import { Gantt } from './Gantt.tsx';
 import { Card, StatusPill, formatDate } from './ui.tsx';
@@ -34,7 +35,7 @@ export function StreetDetail({ street, onBack }: { street: StreetWorks; onBack: 
             </View>
           )}
           <Text style={styles.body}>
-            {active ? `Şu an: ${active.job.type} (${active.job.agency}). ` : ''}
+            {active ? `Şu an: ${active.job.type} (${agencyName(active.job)}). ` : ''}
             Asfalt ve sokağın açılması: <Text style={styles.strong}>{formatDate(street.finish)}</Text>
           </Text>
           <Card>

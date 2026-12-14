@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { jobs, type Plan } from '../api.ts';
+import { agencyName, jobs, type Plan } from '../api.ts';
 import { depthLabel, jobIcon, jobTone, toneClass, type Tone } from '../format.ts';
 import { Badge, Icon } from './ui.tsx';
 
@@ -100,8 +100,8 @@ export function Gantt({ plan, span, ghost, tone, marker, compact = false }: Prop
                     {!compact && job.finalAsphalt && <Badge tone="success">Son iş</Badge>}
                   </span>
                   {!compact && (
-                    <span className="truncate text-body-sm text-on-surface-variant" title={job.agency}>
-                      {depthLabel[job.depth]} · {job.agency}
+                    <span className="truncate text-body-sm text-on-surface-variant" title={agencyName(job)}>
+                      {depthLabel[job.depth]} · {agencyName(job)}
                     </span>
                   )}
                 </div>

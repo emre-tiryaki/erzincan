@@ -2,13 +2,15 @@
 // planner module directly. Swap these functions for HTTP calls once /plan,
 // /delay and /options exist; the components only depend on this file.
 import { buildInitialPlan, generateOptions } from '../../planner/src/planner.ts';
-import { demoDelay, demoJobs } from '../../planner/src/demo-data.ts';
-import type { Delay, Job, Option, Plan } from '../../planner/src/types.ts';
+import { demoAgencies, demoDelay, demoJobs } from '../../shared/demo-data.ts';
+import type { Delay, Job, Option, Plan } from '../../shared/types.ts';
 
 export type { Delay, Job, Option, Plan };
 
 export const jobs: Job[] = demoJobs;
 export const defaultDelay: Delay = demoDelay;
+
+export const agencyName = (j: Job) => demoAgencies.find((a) => a.id === j.agencyId)?.name ?? j.agencyId;
 
 export const getPlan = (): Plan => buildInitialPlan(jobs);
 

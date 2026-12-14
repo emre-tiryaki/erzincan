@@ -1,4 +1,4 @@
-import { getBrokenPlan, getPlan, jobs, type Delay } from '../api.ts';
+import { agencyName, getBrokenPlan, getPlan, jobs, type Delay } from '../api.ts';
 import { tl } from '../format.ts';
 import { go } from '../route.ts';
 import { Gantt } from '../components/Gantt.tsx';
@@ -109,7 +109,7 @@ export function DelayPanel({ delay, onChange, onReplan }: PanelProps) {
                 >
                   {jobs.map((j) => (
                     <option key={j.id} value={j.id}>
-                      {j.type} ({j.agency})
+                      {j.type} ({agencyName(j)})
                     </option>
                   ))}
                 </select>
