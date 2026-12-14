@@ -33,7 +33,7 @@ Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkl
 ## Seçenekler: `generateOptions(jobs, delay)`
 
 | Seçenek | Ne yapar | İzin verilen ihlal |
-|---|---|---|
+| --- | --- | --- |
 | A: Bekle, sırayı koru | İlk plandaki sıra korunur. Gecikmeli iş hazır olana kadar beklenir. | Yok |
 | B: Doğrulanmamış B | Bekleme süresi sığ hatlarla da doldurulur. Sığ hatlar derin hattan önce yapılabilir. | `deep-first` |
 | C: Kurallara uygun yeniden sırala | Bekleme süresi yalnızca kurallara uyan işlerle (ör. başka derin hatlar) doldurulur. | Yok |
@@ -41,6 +41,7 @@ Açgözlü (greedy) sıralama yapar. Her adımda kurallara uyan, bağımlılıkl
 Her seçenek şu alanları içerir: `finishDay`, `delayDays` (ilk plana göre), `excavationCount`, `cost`, `violations`, `rationale` (Türkçe gerekçe metni).
 
 Eleme kuralları:
+
 - İzin verilmeyen bir kuralı ihlal eden seçenek elenir.
 - B, gerçekten istisnaya ihtiyaç duymuyorsa (ihlali yoksa) elenir.
 - Daha önce üretilmiş bir planın aynısı olan seçenek elenir.
@@ -52,7 +53,7 @@ Eleme kuralları:
 İçme suyu işi 6 gün gecikir:
 
 | | Bitiş | Gecikme | Kazı | Maliyet |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | İlk plan | 17. gün | – | 1 | – |
 | A | 23. gün | +6 | 2 | 1.230.000 TL |
 | B | 17. gün | +0 | 1 | 1.120.000 TL |
